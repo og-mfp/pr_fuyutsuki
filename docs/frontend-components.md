@@ -298,46 +298,46 @@ shape of loading content is known.
 
 Import each UI group from `@/components/ui/<group>`.
 
-| Group | Exports and purpose |
-| --- | --- |
-| `alert` | `Alert`, `AlertTitle`, `AlertDescription` for status messages |
-| `avatar` | `Avatar`, `AvatarImage`, `AvatarFallback` for user images |
-| `badge` | `Badge` for compact statuses or labels |
-| `breadcrumb` | `Breadcrumb` and item/link/page/list/separator parts |
-| `button` | `Button` for buttons and `asChild` links |
-| `card` | `Card` and header/title/description/content/action/footer parts |
-| `checkbox` | `Checkbox` with bindable checked state |
-| `collapsible` | `Collapsible`, `CollapsibleTrigger`, `CollapsibleContent` |
-| `dialog` | Modal dialog root, trigger, content, title, description, footer, close |
-| `dropdown-menu` | Menu root, trigger, content, group, label, item, separator |
-| `input` | Styled native `Input` |
-| `input-otp` | One-time-code input, group, slots, and separator |
-| `label` | Styled native `Label` |
-| `navigation-menu` | Navigation root, list, item, and link |
-| `select` | Select root, trigger, content, items, groups, labels, separators |
-| `separator` | Horizontal or vertical `Separator` |
-| `sheet` | Side panel root, trigger, content, header/footer/title/description/close |
-| `sidebar` | Application sidebar provider, regions, menu parts, and trigger |
-| `skeleton` | Placeholder for loading content |
-| `sonner` | `Toaster`; already mounted by application layouts |
-| `spinner` | Animated loading indicator |
-| `tooltip` | `Tooltip`, `TooltipTrigger`, `TooltipContent` |
+| Group             | Exports and purpose                                                      |
+| ----------------- | ------------------------------------------------------------------------ |
+| `alert`           | `Alert`, `AlertTitle`, `AlertDescription` for status messages            |
+| `avatar`          | `Avatar`, `AvatarImage`, `AvatarFallback` for user images                |
+| `badge`           | `Badge` for compact statuses or labels                                   |
+| `breadcrumb`      | `Breadcrumb` and item/link/page/list/separator parts                     |
+| `button`          | `Button` for buttons and `asChild` links                                 |
+| `card`            | `Card` and header/title/description/content/action/footer parts          |
+| `checkbox`        | `Checkbox` with bindable checked state                                   |
+| `collapsible`     | `Collapsible`, `CollapsibleTrigger`, `CollapsibleContent`                |
+| `dialog`          | Modal dialog root, trigger, content, title, description, footer, close   |
+| `dropdown-menu`   | Menu root, trigger, content, group, label, item, separator               |
+| `input`           | Styled native `Input`                                                    |
+| `input-otp`       | One-time-code input, group, slots, and separator                         |
+| `label`           | Styled native `Label`                                                    |
+| `navigation-menu` | Navigation root, list, item, and link                                    |
+| `select`          | Select root, trigger, content, items, groups, labels, separators         |
+| `separator`       | Horizontal or vertical `Separator`                                       |
+| `sheet`           | Side panel root, trigger, content, header/footer/title/description/close |
+| `sidebar`         | Application sidebar provider, regions, menu parts, and trigger           |
+| `skeleton`        | Placeholder for loading content                                          |
+| `sonner`          | `Toaster`; already mounted by application layouts                        |
+| `spinner`         | Animated loading indicator                                               |
+| `tooltip`         | `Tooltip`, `TooltipTrigger`, `TooltipContent`                            |
 
 Project-level components are imported directly, for example
 `@/components/Heading.svelte`.
 
-| Component | Use |
-| --- | --- |
-| `AppHead` | Set the page title and optional extra `<svelte:head>` content |
-| `Heading` | Page/section heading; `variant="small"` for compact sections |
-| `InputError` | Render one validation error |
-| `AlertError` | Render a deduplicated error list |
-| `PasswordInput` | Password field with visibility toggle |
-| `TextLink` | Consistently styled Inertia link |
-| `Breadcrumbs` | Render a `BreadcrumbItem[]` list |
-| `AppearanceTabs` | Light, dark, and system theme selector |
-| `UserInfo` | User avatar, name, and optional email |
-| `PlaceholderPattern` | Decorative placeholder used by the starter dashboard |
+| Component            | Use                                                           |
+| -------------------- | ------------------------------------------------------------- |
+| `AppHead`            | Set the page title and optional extra `<svelte:head>` content |
+| `Heading`            | Page/section heading; `variant="small"` for compact sections  |
+| `InputError`         | Render one validation error                                   |
+| `AlertError`         | Render a deduplicated error list                              |
+| `PasswordInput`      | Password field with visibility toggle                         |
+| `TextLink`           | Consistently styled Inertia link                              |
+| `Breadcrumbs`        | Render a `BreadcrumbItem[]` list                              |
+| `AppearanceTabs`     | Light, dark, and system theme selector                        |
+| `UserInfo`           | User avatar, name, and optional email                         |
+| `PlaceholderPattern` | Decorative placeholder used by the starter dashboard          |
 
 The remaining `App*`, `Nav*`, `UserMenuContent`, sidebar, passkey, and
 two-factor components implement the application shell or complete account
