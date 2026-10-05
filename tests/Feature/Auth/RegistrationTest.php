@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Services\InstallationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
@@ -26,6 +27,12 @@ class RegistrationTest extends TestCase
 
     public function test_new_users_can_register()
     {
+        app(InstallationService::class)->install([
+            'name' => 'Super User',
+            'email' => 'admin@example.com',
+            'password' => 'password',
+        ]);
+
         $response = $this->post(route('register.store'), [
             'name' => 'Test User',
             'email' => 'test@example.com',
@@ -35,5 +42,12 @@ class RegistrationTest extends TestCase
 
         $this->assertAuthenticated();
         $response->assertRedirect(route('dashboard', absolute: false));
+    }
+
+    protected function tearDown(): void
+    {
+        @unlink(storage_path('app/private/installed.lock'));
+
+        parent::tearDown();
     }
 }
