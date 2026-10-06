@@ -20,10 +20,9 @@
         DropdownMenuTrigger,
     } from '@/components/ui/dropdown-menu';
     import {
-        NavigationMenu,
+        NavigationMenuRoot as NavigationMenu,
         NavigationMenuItem,
         NavigationMenuList,
-        navigationMenuTriggerStyle,
     } from '@/components/ui/navigation-menu';
     import {
         Sheet,
@@ -85,14 +84,14 @@
             <!-- Mobile Menu -->
             <div class="lg:hidden">
                 <Sheet>
-                    <SheetTrigger asChild>
-                        {#snippet children(props)}
+                    <SheetTrigger>
+                        {#snippet child({ props })}
                             <Button
                                 variant="ghost"
                                 size="icon"
                                 class="mr-2 h-9 w-9"
-                                onclick={props.onclick}
-                                aria-expanded={props['aria-expanded']}
+                                onclick={props.onclick as (event: MouseEvent) => void}
+                                aria-expanded={props['aria-expanded'] as boolean | undefined}
                             >
                                 <Menu class="h-5 w-5" />
                             </Button>
@@ -161,7 +160,7 @@
                                 class="relative flex h-full items-center"
                             >
                                 <Link
-                                    class="{navigationMenuTriggerStyle()} {url.whenCurrentUrl(
+                                    class="inline-flex h-9 cursor-pointer items-center rounded-md px-4 text-sm font-medium hover:bg-accent hover:text-accent-foreground {url.whenCurrentUrl(
                                         item.href,
                                         url.currentUrl,
                                         activeItemStyles,
@@ -229,15 +228,13 @@
                 </div>
 
                 <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        {#snippet children(props)}
+                    <DropdownMenuTrigger>
+                        {#snippet child({ props })}
                             <Button
+                                {...props}
                                 variant="ghost"
                                 size="icon"
                                 class="relative size-10 w-auto rounded-full p-1 focus-within:ring-2 focus-within:ring-primary"
-                                onclick={props.onclick}
-                                aria-expanded={props['aria-expanded']}
-                                data-state={props['data-state']}
                             >
                                 <Avatar
                                     class="size-8 overflow-hidden rounded-full"

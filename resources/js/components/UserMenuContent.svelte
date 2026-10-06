@@ -35,13 +35,13 @@
 </DropdownMenuLabel>
 <DropdownMenuSeparator />
 <DropdownMenuGroup>
-    <DropdownMenuItem asChild>
-        {#snippet children(props)}
+    <DropdownMenuItem>
+        {#snippet child({ props })}
             <Link
-                class={props.class}
+                class={props.class as string}
                 href={toUrl(edit())}
                 prefetch
-                onclick={props.onClick}
+                onclick={props.onClick as (() => void) | undefined}
             >
                 <Settings class="mr-2 h-4 w-4" />
                 Settings
@@ -50,13 +50,13 @@
     </DropdownMenuItem>
 </DropdownMenuGroup>
 <DropdownMenuSeparator />
-<DropdownMenuItem asChild>
-    {#snippet children(props)}
+<DropdownMenuItem>
+    {#snippet child({ props })}
         <Link
-            class={props.class}
+            class={props.class as string}
             href={logout()}
             as="button"
-            onclick={handleLogout(props.onClick)}
+            onclick={handleLogout(props.onClick as (() => void) | undefined)}
             data-test="logout-button"
         >
             <LogOut class="mr-2 h-4 w-4" />

@@ -10,6 +10,17 @@
 
 <script lang="ts">
     import { Form, page } from '@inertiajs/svelte';
+    import {
+        createColumnHelper,
+        createPaginatedRowModel,
+        createSortedRowModel,
+        createTable,
+        rowPaginationFeature,
+        rowSortingFeature,
+        sortFn_alphanumeric,
+        tableFeatures,
+    } from '@tanstack/svelte-table';
+    import ArrowUpDown from '@lucide/svelte/icons/arrow-up-down';
     import AppHead from '@/components/AppHead.svelte';
     import Heading from '@/components/Heading.svelte';
     import InputError from '@/components/InputError.svelte';
@@ -26,6 +37,7 @@
     } from '@/components/ui/dialog';
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
+    import * as Table from '@/components/ui/table';
     import { destroy, store, update } from '@/routes/access/users';
 
     type Group = { id: number; name: string };
@@ -49,6 +61,28 @@
             `${user.name} ${user.email}`.toLowerCase().includes(search.toLowerCase()),
         ),
     );
+
+    const features = tableFeatures({
+        rowPaginationFeature,
+        rowSortingFeature,
+        paginatedRowModel: createPaginatedRowModel(),
+        sortedRowModel: createSortedRowModel(),
+        sortFns: { alphanumeric: sortFn_alphanumeric },
+    });
+    const columnHelper = createColumnHelper<typeof features, ManagedUser>();
+    const columns = columnHelper.columns([
+        columnHelper.accessor('name', { header: 'Name' }),
+        columnHelper.accessor('email', { header: 'Email' }),
+        columnHelper.display({ id: 'groups', header: 'Groups' }),
+        columnHelper.display({ id: 'actions', header: 'Actions' }),
+    ]);
+    const table = createTable({
+        features,
+        get data() {
+            return filteredUsers;
+        },
+        columns,
+    });
 </script>
 
 <AppHead title="User management" />
@@ -61,8 +95,8 @@
         />
 
         <Dialog>
-            <DialogTrigger asChild>
-                {#snippet children(props)}
+            <DialogTrigger>
+                {#snippet child({ props })}
                     <Button {...props}>Create user</Button>
                 {/snippet}
             </DialogTrigger>
@@ -118,22 +152,31 @@
             <Input id="user-search" bind:value={search} placeholder="Search users..." class="max-w-sm" />
         </div>
 
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead class="border-y bg-muted/50 text-left">
-                    <tr>
-                        <th class="px-4 py-3 font-medium">Name</th>
-                        <th class="px-4 py-3 font-medium">Email</th>
-                        <th class="px-4 py-3 font-medium">Groups</th>
-                        <th class="px-4 py-3 text-right font-medium">Actions</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y">
-                    {#each filteredUsers as user (user.id)}
-                        <tr>
-                            <td class="px-4 py-3 font-medium">{user.name}</td>
-                            <td class="px-4 py-3 text-muted-foreground">{user.email}</td>
-                            <td class="px-4 py-3">
+        <div class="overflow-x-auto border-y">
+            <Table.Root>
+                <Table.Header class="bg-muted/50">
+                    <Table.Row>
+                        <Table.Head>
+                            <Button variant="ghost" onclick={table.getColumn('name')?.getToggleSortingHandler()}>
+                                Name <ArrowUpDown />
+                            </Button>
+                        </Table.Head>
+                        <Table.Head>
+                            <Button variant="ghost" onclick={table.getColumn('email')?.getToggleSortingHandler()}>
+                                Email <ArrowUpDown />
+                            </Button>
+                        </Table.Head>
+                        <Table.Head>Groups</Table.Head>
+                        <Table.Head class="text-right">Actions</Table.Head>
+                    </Table.Row>
+                </Table.Header>
+                <Table.Body>
+                    {#each table.getRowModel().rows as row (row.original.id)}
+                        {@const user = row.original}
+                        <Table.Row>
+                            <Table.Cell class="font-medium">{user.name}</Table.Cell>
+                            <Table.Cell class="text-muted-foreground">{user.email}</Table.Cell>
+                            <Table.Cell>
                                 <div class="flex flex-wrap gap-1">
                                     {#each user.roles as role (role.id)}
                                         <Badge variant="secondary">{role.name}</Badge>
@@ -141,12 +184,12 @@
                                         <span class="text-muted-foreground">None</span>
                                     {/each}
                                 </div>
-                            </td>
-                            <td class="px-4 py-3">
+                            </Table.Cell>
+                            <Table.Cell>
                                 <div class="flex justify-end gap-2">
                                     <Dialog>
-                                        <DialogTrigger asChild>
-                                            {#snippet children(props)}
+                                        <DialogTrigger>
+                                            {#snippet child({ props })}
                                                 <Button {...props} variant="outline" size="sm">Edit</Button>
                                             {/snippet}
                                         </DialogTrigger>
@@ -203,15 +246,29 @@
                                         </Form>
                                     {/if}
                                 </div>
-                            </td>
-                        </tr>
+                            </Table.Cell>
+                        </Table.Row>
                     {:else}
-                        <tr>
-                            <td colspan="4" class="px-4 py-8 text-center text-muted-foreground">No users found.</td>
-                        </tr>
+                        <Table.Row>
+                            <Table.Cell colspan={4} class="h-24 text-center text-muted-foreground">No users found.</Table.Cell>
+                        </Table.Row>
                     {/each}
-                </tbody>
-            </table>
+                </Table.Body>
+            </Table.Root>
+        </div>
+
+        <div class="flex items-center justify-between px-4 pb-4">
+            <p class="text-sm text-muted-foreground">
+                {table.getFilteredRowModel().rows.length} user(s)
+            </p>
+            <div class="flex gap-2">
+                <Button variant="outline" size="sm" disabled={!table.getCanPreviousPage()} onclick={() => table.previousPage()}>
+                    Previous
+                </Button>
+                <Button variant="outline" size="sm" disabled={!table.getCanNextPage()} onclick={() => table.nextPage()}>
+                    Next
+                </Button>
+            </div>
         </div>
     </div>
 </div>
