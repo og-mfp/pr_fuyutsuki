@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\FirstTimeSetupController;
+use App\Http\Controllers\Settings\AccessController;
 use App\Services\InstallationService;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -18,6 +19,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'Dashboard')
         ->middleware('permission:view dashboard')
         ->name('dashboard');
+
+    Route::get('super/rbac/users', [AccessController::class, 'users'])
+        ->middleware('permission:manage access')
+        ->name('super.rbac.users');
 });
 
 require __DIR__.'/settings.php';

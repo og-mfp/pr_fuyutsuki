@@ -29,6 +29,15 @@ class AccessController extends Controller
         ]);
     }
 
+    public function users(): Response
+    {
+        return Inertia::render('super/rbac/users', [
+            'users' => User::query()->with('roles:id,name')->orderBy('name')->get(['id', 'name', 'email']),
+            'groups' => Role::query()->orderBy('name')->get(['id', 'name']),
+            'passwordRules' => Password::defaults()->toPasswordRulesString(),
+        ]);
+    }
+
     public function storeUser(Request $request): RedirectResponse
     {
         $data = $request->validate([
