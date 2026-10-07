@@ -48,7 +48,11 @@ class FirstTimeSetupController extends Controller
             'password' => $this->passwordRules(),
         ])->validate();
 
-        $user = $this->installation->install($input);
+        $user = $this->installation->install([
+            'name' => $input['name'],
+            'email' => $input['email'],
+            'password' => $input['password'],
+        ]);
 
         if (! $user) {
             return redirect()->route('login');

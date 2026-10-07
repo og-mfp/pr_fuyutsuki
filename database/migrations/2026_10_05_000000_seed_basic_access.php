@@ -1,22 +1,20 @@
 <?php
 
+use App\Models\Group;
+use App\Models\Permission;
 use Illuminate\Database\Migrations\Migration;
-use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        $viewDashboard = Permission::findOrCreate('view dashboard');
-        $manageAccess = Permission::findOrCreate('manage access');
-
-        Role::findOrCreate('member')->syncPermissions([$viewDashboard]);
-        Role::findOrCreate('admin')->syncPermissions([$viewDashboard, $manageAccess]);
+        foreach (Permission::catalogSlugs() as $slug) {
+            Permission::firstOrCreate(['slug' => $slug], ['name' => str($slug)->replace('.', ' ')->title()]);
+        }
+        Group::firstOrCreate(['slug' => 'member'], ['name' => 'Member']);
+        $admin = Group::firstOrCreate(['slug' => 'admin'], ['name' => 'Administrator']);
+        $admin->permissions()->sync(Permission::pluck('id'));
     }
 
-    public function down(): void
-    {
-        // Roles may be assigned after deployment; the table migration owns cleanup.
-    }
+    public function down(): void {}
 };

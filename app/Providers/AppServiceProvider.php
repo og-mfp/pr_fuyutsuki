@@ -2,9 +2,14 @@
 
 namespace App\Providers;
 
+use App\Listeners\RejectFrozenLogin;
+use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -24,6 +29,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        Gate::define('access-admin', fn (User $user) => $user->hasPermission('admin.access'));
+        Event::listen(Login::class, RejectFrozenLogin::class);
     }
 
     /**

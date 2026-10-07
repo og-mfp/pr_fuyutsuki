@@ -12,6 +12,12 @@ class FirstTimeSetupTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->isolateInstallationStorage();
+    }
+
     public function test_first_time_setup_creates_the_only_superuser(): void
     {
         $this->get(route('setup.create'))
@@ -36,8 +42,8 @@ class FirstTimeSetupTest extends TestCase
 
         $response->assertRedirect(route('dashboard'));
         $this->assertAuthenticatedAs($user);
-        $this->assertTrue($user->hasRole('admin'));
-        $this->assertTrue($user->can('manage access'));
+        $this->assertTrue($user->groups()->where('slug', 'admin')->exists());
+        $this->assertTrue($user->can('access-admin'));
         $this->assertDatabaseCount('installation_metadata', 1);
         $this->assertFileExists(storage_path('app/private/installed.lock'));
     }
@@ -98,6 +104,9 @@ class FirstTimeSetupTest extends TestCase
         $checks = app(InstallationService::class)->checks();
 
         $this->assertFalse($checks[5]['ready']);
+        $this->assertTrue(app(InstallationService::class)->isInstalled());
+        $this->get(route('home'))->assertOk();
+        $this->get(route('setup.create'))->assertRedirect(route('login'));
     }
 
     protected function tearDown(): void

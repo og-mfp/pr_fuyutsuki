@@ -42,9 +42,13 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'auth' => [
                 'user' => $user ? [
-                    ...$user->toArray(),
-                    'groups' => $user->getRoleNames(),
-                    'permissions' => $user->getAllPermissions()->pluck('name'),
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'email_verified_at' => $user->email_verified_at,
+                    'two_factor_enabled' => (bool) $user->two_factor_confirmed_at,
+                    'groups' => $user->groups()->pluck('slug'),
+                    'permissions' => $user->permissionSlugs(),
                 ] : null,
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',

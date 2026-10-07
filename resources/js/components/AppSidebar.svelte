@@ -20,7 +20,10 @@
     } from '@/components/ui/sidebar';
     import { toUrl } from '@/lib/utils';
     import { dashboard } from '@/routes';
-    import { users as manageUsers } from '@/routes/super/rbac';
+    import { index as users } from '@/routes/admin/users';
+    import { index as groups } from '@/routes/admin/groups';
+    import { index as permissions } from '@/routes/admin/permissions';
+    import { can } from '@/lib/can';
     import type { NavItem } from '@/types';
 
     let {
@@ -29,22 +32,19 @@
         children?: Snippet;
     } = $props();
 
-    const mainNavItems: NavItem[] = [
+    const mainNavItems: NavItem[] = $derived([
         {
             title: 'Dashboard',
             href: dashboard(),
             icon: LayoutGrid,
         },
-        ...(page.props.auth.user.permissions.includes('manage access')
-            ? [
-                  {
-                      title: 'User management',
-                      href: manageUsers(),
-                      icon: Users,
-                  },
-              ]
-            : []),
-    ];
+        ...(can(page.props.auth.user.permissions, 'admin.access') && can(page.props.auth.user.permissions, 'users.view')
+            ? [{ title: 'Users', href: users(), icon: Users }] : []),
+        ...(can(page.props.auth.user.permissions, 'admin.access') && can(page.props.auth.user.permissions, 'groups.view')
+            ? [{ title: 'Groups', href: groups(), icon: Users }] : []),
+        ...(can(page.props.auth.user.permissions, 'admin.access') && can(page.props.auth.user.permissions, 'permissions.view')
+            ? [{ title: 'Permissions', href: permissions(), icon: Users }] : []),
+    ]);
 
     const footerNavItems: NavItem[] = [
         {

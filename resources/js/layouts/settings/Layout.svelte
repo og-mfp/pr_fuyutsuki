@@ -6,7 +6,6 @@
     import { Separator } from '@/components/ui/separator';
     import { currentUrlState } from '@/lib/currentUrl.svelte';
     import { toUrl } from '@/lib/utils';
-    import { show as showAccess } from '@/routes/access';
     import { edit as editAppearance } from '@/routes/appearance';
     import { edit as editProfile } from '@/routes/profile';
     import { edit as editSecurity } from '@/routes/security';
@@ -27,9 +26,6 @@
             title: 'Security',
             href: editSecurity(),
         },
-        ...(page.props.auth.user.permissions.includes('manage access')
-            ? [{ title: 'Access', href: showAccess() }]
-            : []),
         {
             title: 'Appearance',
             href: editAppearance(),

@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\Admin\GroupController;
+use App\Http\Controllers\Admin\PermissionController;
+use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\FirstTimeSetupController;
-use App\Http\Controllers\Settings\AccessController;
 use App\Services\InstallationService;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -16,13 +18,19 @@ Route::post('setup', [FirstTimeSetupController::class, 'store'])
     ->name('setup.store');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'Dashboard')
-        ->middleware('permission:view dashboard')
-        ->name('dashboard');
+    Route::inertia('dashboard', 'Dashboard')->name('dashboard');
 
-    Route::get('super/rbac/users', [AccessController::class, 'users'])
-        ->middleware('permission:manage access')
-        ->name('super.rbac.users');
+    Route::prefix('admin')->name('admin.')->middleware('can:access-admin')->group(function () {
+        Route::inertia('/', 'admin/Index')->name('index');
+        Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::post('users/{user}/password-reset', [UserController::class, 'sendPasswordReset'])
+            ->middleware('throttle:6,1')->name('users.password-reset');
+        Route::put('users/{user}/freeze', [UserController::class, 'freeze'])->name('users.freeze');
+        Route::delete('users/{user}/freeze', [UserController::class, 'unfreeze'])->name('users.unfreeze');
+        Route::resource('groups', GroupController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::put('groups/{group}/permissions', [GroupController::class, 'syncPermissions'])->name('groups.permissions');
+        Route::get('permissions', [PermissionController::class, 'index'])->name('permissions.index');
+    });
 });
 
 require __DIR__.'/settings.php';
