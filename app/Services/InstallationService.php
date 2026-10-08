@@ -13,6 +13,7 @@ use Throwable;
 class InstallationService
 {
     private const REQUIRED_TABLES = [
+        'app_settings',
         'users',
         'groups',
         'permissions',
@@ -41,7 +42,7 @@ class InstallationService
     {
         $databaseReady = $this->databaseReady();
         $accessReady = $databaseReady && Group::query()
-            ->where('slug', 'admin')
+            ->where('slug', 'super-admin')
             ->whereHas('permissions', fn ($query) => $query->where('slug', 'admin.access'))
             ->exists();
         $uninstalled = $databaseReady
@@ -53,7 +54,7 @@ class InstallationService
             ['label' => 'Application key', 'ready' => filled(config('app.key'))],
             ['label' => 'Application URL', 'ready' => filter_var(config('app.url'), FILTER_VALIDATE_URL) !== false],
             ['label' => 'Database connection and migrations', 'ready' => $databaseReady],
-            ['label' => 'Administrator permissions', 'ready' => $accessReady],
+            ['label' => 'Super Administrator permissions', 'ready' => $accessReady],
             ['label' => 'Writable installation storage', 'ready' => is_writable(dirname($this->lockPath()))],
             ['label' => 'Installation state', 'ready' => $uninstalled],
         ];
@@ -72,7 +73,8 @@ class InstallationService
             try {
                 return DB::transaction(function () use ($attributes): User {
                     $user = User::query()->create($attributes);
-                    $user->groups()->attach(Group::where('slug', 'admin')->firstOrFail());
+                    $user->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
+                    app(SettingsService::class)->initialize();
 
                     DB::table('installation_metadata')->insert([
                         'id' => 1,

@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use Illuminate\Http\Request;
+use App\Services\SettingsService;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -39,7 +40,9 @@ class HandleInertiaRequests extends Middleware
 
         return [
             ...parent::share($request),
-            'name' => config('app.name'),
+            'name' => app(SettingsService::class)->get('general.display_name'),
+            'branding' => app(SettingsService::class)->category('general'),
+            'canRegister' => app(SettingsService::class)->get('authentication.registration_mode') === 'public',
             'auth' => [
                 'user' => $user ? [
                     'id' => $user->id,

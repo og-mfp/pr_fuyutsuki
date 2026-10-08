@@ -8,6 +8,7 @@ use App\Models\Group;
 use App\Models\Permission;
 use App\Models\User;
 use App\Services\AdminAccessGuard;
+use App\Services\AuditRelationships;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,37 +25,47 @@ class UserController extends Controller
 {
     use ProfileValidationRules;
 
-    public function index(Request $request): Response
+    public function index(Request $request, AdminAccessGuard $guard): Response
     {
         Gate::authorize('viewAny', User::class);
         $search = trim((string) ($request->validate(['search' => ['nullable', 'string', 'max:255']])['search'] ?? ''));
 
+        $actorPermissions = $request->user()->permissionSlugs();
+
         return Inertia::render('admin/Users', [
-            'users' => User::with('groups:id,name')
+            'users' => User::with('groups:id,name,slug')
                 ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
                     ->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower($search).'%'])
                     ->orWhereRaw('LOWER(email) LIKE ?', ['%'.mb_strtolower($search).'%'])))
                 ->orderBy('name')->paginate(20, ['id', 'name', 'email', 'email_verified_at', 'frozen_at', 'created_at'])
                 ->withQueryString(),
-            'groups' => Group::orderBy('name')->get(['id', 'name']),
+            'groups' => Group::with('permissions:id,slug')->orderBy('name')->get(['id', 'name', 'slug'])->map(fn ($group) => [
+                'id' => $group->id,
+                'name' => $group->name,
+                'slug' => $group->slug,
+                'assignable' => ($group->slug !== 'super-admin' || $guard->isSuperAdministrator($request->user()))
+                    && $group->permissions->pluck('slug')->diff($actorPermissions)->isEmpty(),
+            ]),
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
             'search' => $search,
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, AdminAccessGuard $guard): RedirectResponse
     {
         Gate::authorize('create', User::class);
         $data = $request->validate([
             ...$this->profileRules(),
             'password' => ['required', 'string', Password::default(), 'confirmed'],
             'groups' => ['array'],
-            'groups.*' => ['integer', Rule::exists('groups', 'id')],
+            'groups.*' => ['integer', 'distinct', Rule::exists('groups', 'id')],
         ]);
-        $this->authorizeGroups($request, array_map('intval', $data['groups'] ?? []));
-        DB::transaction(function () use ($data) {
+        DB::transaction(function () use ($request, $data, $guard) {
+            $guard->lockAssignments();
+            $this->authorizeGroups($request, array_map('intval', $data['groups'] ?? []), $guard);
             $user = User::create(['name' => $data['name'], 'email' => $data['email'], 'password' => $data['password']]);
-            $user->groups()->sync($data['groups'] ?? []);
+            $user->groups()->sync($data['groups'] ?? [Group::where('slug', 'std-user')->firstOrFail()->id]);
+            AuditRelationships::record($user, 'groups', [], $user->groups()->pluck('groups.id')->map(fn ($id) => (int) $id)->all());
         });
 
         return back();
@@ -66,20 +77,20 @@ class UserController extends Controller
         $data = $request->validate([
             ...$this->profileRules($user->id),
             'groups' => ['array'],
-            'groups.*' => ['integer', Rule::exists('groups', 'id')],
+            'groups.*' => ['integer', 'distinct', Rule::exists('groups', 'id')],
             'groups_present' => ['sometimes', 'boolean'],
         ]);
-        $ids = array_map('intval', array_key_exists('groups', $data) || isset($data['groups_present'])
-            ? ($data['groups'] ?? []) : $user->groups()->pluck('groups.id')->all());
-        $currentIds = $user->groups()->pluck('groups.id')->all();
-        sort($ids);
-        sort($currentIds);
-        if ($ids !== $currentIds) {
-            Gate::authorize('assign', Permission::class);
-            $this->authorizeGroups($request, $ids);
-        }
-        DB::transaction(function () use ($request, $user, $data, $ids, $guard) {
-            User::query()->lockForUpdate()->get(['id']);
+        DB::transaction(function () use ($request, $user, $data, $guard) {
+            $guard->lockAssignments();
+            $currentIds = $user->groups()->pluck('groups.id')->all();
+            $ids = array_map('intval', array_key_exists('groups', $data) || ($data['groups_present'] ?? false)
+                ? ($data['groups'] ?? []) : $currentIds);
+            $changedIds = array_values(array_unique([...array_diff($ids, $currentIds), ...array_diff($currentIds, $ids)]));
+            $this->authorizeGroups($request, $changedIds, $guard);
+            if ($guard->isSuperAdministrator($user)
+                && ! Group::whereIn('id', $ids)->where('slug', 'super-admin')->exists()) {
+                $guard->ensureAnotherSuperAdministrator($user);
+            }
             if ($user->hasPermission('admin.access') && ! Group::whereIn('id', $ids)->whereHas('permissions', fn ($q) => $q->where('slug', 'admin.access'))->exists()) {
                 if ($request->user()->is($user)) {
                     throw ValidationException::withMessages(['groups' => 'You cannot remove your own administrator access.']);
@@ -92,6 +103,7 @@ class UserController extends Controller
             }
             $user->save();
             $user->groups()->sync($ids);
+            AuditRelationships::record($user, 'groups', array_map('intval', $currentIds), $ids);
         });
 
         return back();
@@ -101,7 +113,10 @@ class UserController extends Controller
     {
         Gate::authorize('delete', $user);
         DB::transaction(function () use ($user, $guard) {
-            User::query()->lockForUpdate()->get(['id']);
+            $guard->lockAssignments();
+            if ($guard->isSuperAdministrator($user)) {
+                $guard->ensureAnotherSuperAdministrator($user);
+            }
             if ($user->hasPermission('admin.access')) {
                 $guard->ensureAnotherAdministrator($user);
             }
@@ -129,10 +144,13 @@ class UserController extends Controller
     {
         Gate::authorize('freeze', $user);
         DB::transaction(function () use ($user, $guard) {
-            User::query()->lockForUpdate()->get(['id']);
+            $guard->lockAssignments();
             $user->refresh();
             if ($user->frozen_at) {
                 return;
+            }
+            if ($guard->isSuperAdministrator($user)) {
+                $guard->ensureAnotherSuperAdministrator($user);
             }
             if ($user->hasPermission('admin.access')) {
                 $guard->ensureAnotherAdministrator($user);
@@ -149,26 +167,26 @@ class UserController extends Controller
         return back();
     }
 
-    public function unfreeze(User $user): RedirectResponse
+    public function unfreeze(User $user, AdminAccessGuard $guard): RedirectResponse
     {
         Gate::authorize('unfreeze', $user);
-        $user->forceFill(['frozen_at' => null])->save();
+        DB::transaction(function () use ($user, $guard) {
+            $guard->lockAssignments();
+            $user->forceFill(['frozen_at' => null])->save();
+        });
 
         return back();
     }
 
     /** @param array<int> $ids */
-    private function authorizeGroups(Request $request, array $ids): void
+    private function authorizeGroups(Request $request, array $ids, AdminAccessGuard $guard): void
     {
         if ($ids === []) {
             return;
         }
         Gate::authorize('assign', Permission::class);
-        $actorPermissions = $request->user()->permissionSlugs();
-        foreach (Group::whereIn('id', $ids)->with('permissions:id,slug')->get() as $group) {
-            if ($group->permissions->pluck('slug')->diff($actorPermissions)->isNotEmpty()) {
-                abort(403);
-            }
-        }
+        abort_if(! $guard->isSuperAdministrator($request->user())
+            && Group::whereIn('id', $ids)->where('slug', 'super-admin')->exists(), 403);
+        $guard->ensureCanAssign($request->user(), Permission::whereHas('groups', fn ($query) => $query->whereIn('groups.id', $ids))->pluck('slug'));
     }
 }

@@ -4,8 +4,11 @@ namespace App\Actions\Fortify;
 
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
+use App\Models\Group;
 use App\Models\User;
 use App\Services\InstallationService;
+use App\Services\SettingsService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
@@ -14,7 +17,7 @@ class CreateNewUser implements CreatesNewUsers
 {
     use PasswordValidationRules, ProfileValidationRules;
 
-    public function __construct(private InstallationService $installation) {}
+    public function __construct(private InstallationService $installation, private SettingsService $settings) {}
 
     /**
      * Validate and create a newly registered user.
@@ -29,16 +32,26 @@ class CreateNewUser implements CreatesNewUsers
             ]);
         }
 
+        if ($this->settings->get('authentication.registration_mode') !== 'public') {
+            throw ValidationException::withMessages(['email' => 'Registration is disabled.']);
+        }
+
         Validator::make($input, [
             ...$this->profileRules(),
             'password' => $this->passwordRules(),
         ])->validate();
 
-        return User::create([
-            'name' => $input['name'],
-            'email' => $input['email'],
-            'password' => $input['password'],
-        ]);
+        return DB::transaction(function () use ($input): User {
+            $user = User::create([
+                'name' => $input['name'],
+                'email' => $input['email'],
+                'password' => $input['password'],
+            ]);
+            $group = Group::where('slug', $this->settings->get('users.default_role'))
+                ->whereNotIn('slug', ['super-admin', 'admin'])->whereDoesntHave('permissions')->firstOrFail();
+            $user->groups()->attach($group);
 
+            return $user;
+        });
     }
 }

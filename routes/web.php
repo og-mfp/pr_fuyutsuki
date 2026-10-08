@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Admin\ActivityLogController;
+use App\Http\Controllers\Admin\ConfigurationController;
 use App\Http\Controllers\Admin\GroupController;
 use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\UserController;
@@ -22,6 +24,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::prefix('admin')->name('admin.')->middleware('can:access-admin')->group(function () {
         Route::inertia('/', 'admin/Index')->name('index');
+        Route::get('configuration', [ConfigurationController::class, 'index'])->middleware('can:manage-system-settings')->name('configuration.index');
+        Route::put('configuration/{category}', [ConfigurationController::class, 'update'])->middleware('can:manage-system-settings')->name('configuration.update');
         Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::post('users/{user}/password-reset', [UserController::class, 'sendPasswordReset'])
             ->middleware('throttle:6,1')->name('users.password-reset');
@@ -30,6 +34,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('groups', GroupController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::put('groups/{group}/permissions', [GroupController::class, 'syncPermissions'])->name('groups.permissions');
         Route::get('permissions', [PermissionController::class, 'index'])->name('permissions.index');
+        Route::get('activity-logs/export', [ActivityLogController::class, 'export'])->name('activity-logs.export');
+        Route::get('activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
+        Route::get('activity-logs/{activity}', [ActivityLogController::class, 'show'])->name('activity-logs.show');
     });
 });
 

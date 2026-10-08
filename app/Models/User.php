@@ -15,6 +15,8 @@ use Illuminate\Support\Carbon;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
+use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 /**
  * @property int $id
@@ -35,7 +37,14 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 class User extends Authenticatable implements PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+    use HasFactory, LogsActivity, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()->useLogName('users')
+            ->logOnly(['name', 'email', 'email_verified_at', 'frozen_at'])
+            ->logOnlyDirty()->dontSubmitEmptyLogs();
+    }
 
     /** @return BelongsToMany<Group, $this> */
     public function groups(): BelongsToMany
@@ -45,13 +54,18 @@ class User extends Authenticatable implements PasskeyUser
 
     public function hasPermission(string $slug): bool
     {
-        return $this->groups()->whereHas('permissions', fn ($query) => $query->where('slug', $slug))->exists();
+        return ! $this->frozen_at && in_array($slug, Permission::catalogSlugs(), true)
+            && $this->groups()->whereHas('permissions', fn ($query) => $query->where('slug', $slug))->exists();
     }
 
     /** @return list<string> */
     public function permissionSlugs(): array
     {
-        return array_values(Permission::query()->whereHas('groups.users', fn ($query) => $query->whereKey($this->getKey()))
+        if ($this->frozen_at) {
+            return [];
+        }
+
+        return array_values(Permission::query()->whereIn('slug', Permission::catalogSlugs())->whereHas('groups.users', fn ($query) => $query->whereKey($this->getKey()))
             ->distinct()->pluck('slug')->map(fn (string $slug): string => $slug)->all());
     }
 

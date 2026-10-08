@@ -25,11 +25,11 @@
 <div class="space-y-6 p-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <h1 class="text-2xl font-semibold">Permission catalog</h1>
-        {#if can(page.props.auth.user.permissions, 'groups.view')}
+        {#if can(page.props.auth.user.permissions, 'groups.view') && can(page.props.auth.user.permissions, 'permissions.assign')}
             <Link href={groupsRoute()} class="text-sm underline">Assign permissions to groups</Link>
         {/if}
     </div>
-    <p class="text-sm text-muted-foreground">Definitions come from the application. Run <code>php artisan permissions:sync</code> after changing the catalog.</p>
+    <p class="text-sm text-muted-foreground">Permissions define what group members can do. Assign capabilities through group management; restricted capabilities can only be changed by an administrator who holds them.</p>
     <div class="max-w-sm space-y-1"><Label for="permission-search">Search permissions</Label><Input id="permission-search" bind:value={query} oninput={() => (pageNumber = 1)} placeholder="Domain or capability" /></div>
     <div class="rounded-lg border">
         <Table.Root>
@@ -44,7 +44,7 @@
                         <Table.Cell><code>{row.slug}</code></Table.Cell>
                         <Table.Cell>{row.permission?.description ?? row.permission?.name ?? '—'}</Table.Cell>
                         <Table.Cell>{row.permission?.groups.map((group) => group.name).join(', ') || 'None'}</Table.Cell>
-                        <Table.Cell>{row.stale ? 'Stale' : row.permission ? 'Registered' : 'Not synchronized'}</Table.Cell>
+                        <Table.Cell>{row.stale ? 'Inactive' : row.permission ? 'Registered' : 'Not synchronized'}</Table.Cell>
                     </Table.Row>
                 {:else}
                     <Table.Row><Table.Cell colspan={5} class="py-8 text-center text-muted-foreground">No permissions found.</Table.Cell></Table.Row>

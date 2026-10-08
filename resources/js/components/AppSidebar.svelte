@@ -23,6 +23,7 @@
     import { index as users } from '@/routes/admin/users';
     import { index as groups } from '@/routes/admin/groups';
     import { index as permissions } from '@/routes/admin/permissions';
+    import { index as activityLogs } from '@/routes/admin/activity-logs';
     import { can } from '@/lib/can';
     import type { NavItem } from '@/types';
 
@@ -44,6 +45,10 @@
             ? [{ title: 'Groups', href: groups(), icon: Users }] : []),
         ...(can(page.props.auth.user.permissions, 'admin.access') && can(page.props.auth.user.permissions, 'permissions.view')
             ? [{ title: 'Permissions', href: permissions(), icon: Users }] : []),
+        ...(can(page.props.auth.user.permissions, 'admin.access') && can(page.props.auth.user.permissions, 'audit.view')
+            ? [{ title: 'Activity Logs', href: activityLogs(), icon: Users }] : []),
+        ...(page.props.auth.user.groups.includes('super-admin')
+            ? [{ title: 'Configuration', href: '/admin/configuration', icon: Users }] : []),
     ]);
 
     const footerNavItems: NavItem[] = [

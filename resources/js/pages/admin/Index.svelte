@@ -5,6 +5,7 @@
     import { index as users } from '@/routes/admin/users';
     import { index as groups } from '@/routes/admin/groups';
     import { index as permissions } from '@/routes/admin/permissions';
+    import { index as activityLogs } from '@/routes/admin/activity-logs';
     const abilities = $derived(page.props.auth.user.permissions);
 </script>
 
@@ -15,5 +16,6 @@
         {#if can(abilities, 'users.view')}<Link href={users()}>Users</Link>{/if}
         {#if can(abilities, 'groups.view')}<Link href={groups()}>Groups</Link>{/if}
         {#if can(abilities, 'permissions.view')}<Link href={permissions()}>Permissions</Link>{/if}
+        {#if can(abilities, 'audit.view')}<Link href={activityLogs()}>Activity Logs</Link>{/if}
     </nav>
 </div>

@@ -36,7 +36,7 @@
                         {#snippet children({ errors, processing })}
                             <Label for="new-name">Name</Label><Input id="new-name" name="name" required /><InputError message={errors.name} />
                             <Label for="new-slug">Slug</Label><Input id="new-slug" name="slug" pattern="[a-z0-9]+(-[a-z0-9]+)*" required /><InputError message={errors.slug} />
-                            <Label for="new-description">Description</Label><Input id="new-description" name="description" />
+                            <Label for="new-description">Description</Label><Input id="new-description" name="description" /><InputError message={errors.description} />
                             <Button type="submit" disabled={processing}>Create</Button>
                         {/snippet}
                     </Form>
@@ -61,7 +61,7 @@
                         <Table.Cell class="max-w-48 truncate" title={group.users.map((user) => user.name).join(', ')}>{group.users.map((user) => user.name).join(', ') || 'None'}</Table.Cell>
                         <Table.Cell class="max-w-48 truncate" title={group.permissions.map((permission) => permission.name).join(', ')}>{group.permissions.map((permission) => permission.name).join(', ') || 'None'}</Table.Cell>
                         <Table.Cell><div class="flex justify-end gap-2">
-                            {#if can(abilities, 'groups.update')}
+                            {#if can(abilities, 'groups.update') && (group.slug !== 'super-admin' && group.slug !== 'admin' || page.props.auth.user.groups.includes('super-admin'))}
                                 <Dialog>
                                     <DialogTrigger>{#snippet child({ props })}<Button {...props} variant="outline" size="sm">Edit</Button>{/snippet}</DialogTrigger>
                                     <DialogContent>
@@ -69,15 +69,15 @@
                                         <Form {...update.form(group.id)} class="grid gap-3">
                                             {#snippet children({ errors, processing })}
                                                 <Label for="name-{group.id}">Name</Label><Input id="name-{group.id}" name="name" value={group.name} required /><InputError message={errors.name} />
-                                                <Label for="slug-{group.id}">Slug</Label><Input id="slug-{group.id}" name="slug" value={group.slug} readonly={group.slug === 'admin'} required /><InputError message={errors.slug} />
-                                                <Label for="description-{group.id}">Description</Label><Input id="description-{group.id}" name="description" value={group.description ?? ''} />
+                                                <Label for="slug-{group.id}">Slug</Label><Input id="slug-{group.id}" name="slug" value={group.slug} readonly={group.slug === 'super-admin'} required /><InputError message={errors.slug} />
+                                                <Label for="description-{group.id}">Description</Label><Input id="description-{group.id}" name="description" value={group.description ?? ''} /><InputError message={errors.description} />
                                                 <Button type="submit" disabled={processing}>Save</Button>
                                             {/snippet}
                                         </Form>
                                     </DialogContent>
                                 </Dialog>
                             {/if}
-                            {#if can(abilities, 'permissions.assign')}
+                            {#if can(abilities, 'permissions.assign') && (group.slug !== 'super-admin' && group.slug !== 'admin' || page.props.auth.user.groups.includes('super-admin'))}
                                 <Dialog>
                                     <DialogTrigger>{#snippet child({ props })}<Button {...props} variant="outline" size="sm">Permissions</Button>{/snippet}</DialogTrigger>
                                     <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
@@ -87,24 +87,28 @@
                                                 {#each permissionDomains as [domain, entries]}
                                                     <fieldset class="rounded border p-3"><legend class="font-medium capitalize">{domain}</legend><div class="grid gap-2 sm:grid-cols-2">
                                                         {#each entries ?? [] as permission}
-                                                            <label class="flex gap-2"><input type="checkbox" name="permissions[]" value={permission.id} checked={group.permissions.some((assigned) => assigned.id === permission.id)} /> {permission.name}</label>
+                                                            <label class="flex gap-2"><input type="checkbox" name="permissions[]" value={permission.id} disabled={!can(abilities, permission.slug)} checked={group.permissions.some((assigned) => assigned.id === permission.id)} /> {permission.name}{!can(abilities, permission.slug) ? ' (restricted)' : ''}</label>
+                                                            {#if !can(abilities, permission.slug) && group.permissions.some((assigned) => assigned.id === permission.id)}
+                                                                <input type="hidden" name="permissions[]" value={permission.id} />
+                                                            {/if}
                                                         {/each}
                                                     </div></fieldset>
                                                 {/each}
                                                 <InputError message={errors.permissions} />
+                                                <InputError message={errors.groups} />
                                                 <Button type="submit" disabled={processing}>Save permissions</Button>
                                             {/snippet}
                                         </Form>
                                     </DialogContent>
                                 </Dialog>
                             {/if}
-                            {#if can(abilities, 'groups.delete') && group.slug !== 'admin'}
+                            {#if can(abilities, 'groups.delete') && !['super-admin', 'admin', 'std-user'].includes(group.slug)}
                                 <Dialog>
                                     <DialogTrigger>{#snippet child({ props })}<Button {...props} variant="destructive" size="sm">Delete</Button>{/snippet}</DialogTrigger>
                                     <DialogContent>
                                         <DialogTitle>Delete {group.name}?</DialogTitle>
                                         <DialogDescription>Users assigned to this group will lose its permissions.</DialogDescription>
-                                        <Form {...destroy.form(group.id)}>{#snippet children({ processing })}<Button type="submit" variant="destructive" disabled={processing}>Delete group</Button>{/snippet}</Form>
+                                        <Form {...destroy.form(group.id)}>{#snippet children({ errors, processing })}<InputError message={errors.groups} /><Button type="submit" variant="destructive" disabled={processing}>Delete group</Button>{/snippet}</Form>
                                     </DialogContent>
                                 </Dialog>
                             {/if}

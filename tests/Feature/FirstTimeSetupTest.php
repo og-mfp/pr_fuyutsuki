@@ -42,7 +42,7 @@ class FirstTimeSetupTest extends TestCase
 
         $response->assertRedirect(route('dashboard'));
         $this->assertAuthenticatedAs($user);
-        $this->assertTrue($user->groups()->where('slug', 'admin')->exists());
+        $this->assertTrue($user->groups()->where('slug', 'super-admin')->exists());
         $this->assertTrue($user->can('access-admin'));
         $this->assertDatabaseCount('installation_metadata', 1);
         $this->assertFileExists(storage_path('app/private/installed.lock'));

@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Group;
 use App\Models\Permission;
-use App\Models\User;
 use App\Services\AdminAccessGuard;
+use App\Services\AuditRelationships;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +24,7 @@ class GroupController extends Controller
 
         return Inertia::render('admin/Groups', [
             'groups' => Group::with(['permissions:id,name,slug', 'users:id,name,email'])->orderBy('name')->get(),
-            'permissions' => Permission::whereIn('slug', Permission::catalogSlugs())->orderBy('slug')->get(['id', 'name', 'slug']),
+            'permissions' => Permission::orderBy('slug')->get(['id', 'name', 'slug']),
         ]);
     }
 
@@ -37,24 +37,25 @@ class GroupController extends Controller
         return back();
     }
 
-    public function update(Request $request, Group $group): RedirectResponse
+    public function update(Request $request, Group $group, AdminAccessGuard $guard): RedirectResponse
     {
         Gate::authorize('update', $group);
+        $guard->ensureCanManageGroup($request->user(), $group);
         $data = $request->validate($this->rules($group));
-        if ($group->slug === 'admin' && $data['slug'] !== 'admin') {
-            throw ValidationException::withMessages(['slug' => 'The administrator group slug is reserved.']);
+        if (in_array($group->slug, ['super-admin', 'admin', 'std-user'], true) && $data['slug'] !== $group->slug) {
+            throw ValidationException::withMessages(['slug' => 'Default group slugs are reserved.']);
         }
         $group->update($data);
 
         return back();
     }
 
-    public function destroy(Group $group, AdminAccessGuard $guard): RedirectResponse
+    public function destroy(Request $request, Group $group, AdminAccessGuard $guard): RedirectResponse
     {
         Gate::authorize('delete', $group);
+        $guard->ensureCanManageGroup($request->user(), $group);
         DB::transaction(function () use ($group, $guard) {
-            User::query()->lockForUpdate()->get(['id']);
-            Group::query()->lockForUpdate()->get(['id']);
+            $guard->lockAssignments();
             if ($group->permissions()->where('slug', 'admin.access')->exists() && $group->users()->exists()) {
                 $guard->ensureAnotherAdministrator(excludedGroup: $group);
             }
@@ -67,29 +68,37 @@ class GroupController extends Controller
     public function syncPermissions(Request $request, Group $group, AdminAccessGuard $guard): RedirectResponse
     {
         Gate::authorize('assign', Permission::class);
+        $guard->ensureCanManageGroup($request->user(), $group);
         $data = $request->validate([
             'permissions' => ['array'],
-            'permissions.*' => ['integer', Rule::exists('permissions', 'id')],
+            'permissions.*' => ['integer', 'distinct', Rule::exists('permissions', 'id')],
         ]);
-        $ids = $data['permissions'] ?? [];
-        $catalog = Permission::catalogSlugs();
-        $selected = Permission::whereIn('id', $ids)->get(['id', 'slug']);
-        if ($selected->count() !== count(array_unique($ids)) || $selected->pluck('slug')->diff($catalog)->isNotEmpty()
-            || $selected->pluck('slug')->diff($request->user()->permissionSlugs())->isNotEmpty()) {
-            abort(403);
-        }
-        DB::transaction(function () use ($group, $guard, $selected) {
-            User::query()->lockForUpdate()->get(['id']);
-            Group::query()->lockForUpdate()->get(['id']);
+        DB::transaction(function () use ($request, $data, $group, $guard) {
+            $guard->lockAssignments();
+            $selected = Permission::whereIn('id', $data['permissions'] ?? [])->get(['id', 'slug']);
+            $previousIds = $group->permissions()->pluck('permissions.id')->map(fn ($id) => (int) $id)->all();
+            $current = $group->permissions()->pluck('slug');
+            $desired = $selected->pluck('slug');
+            $changed = $current->diff($desired)->merge($desired->diff($current));
+            $guard->ensureCanAssign($request->user(), $changed);
+            abort_if(! $guard->isSuperAdministrator($request->user())
+                && $changed->intersect(['admin.access', 'permissions.assign'])->isNotEmpty(), 403);
             $removesAdmin = $group->permissions()->where('slug', 'admin.access')->exists()
                 && ! $selected->contains('slug', 'admin.access');
-            if ($group->slug === 'admin' && $removesAdmin) {
-                throw ValidationException::withMessages(['permissions' => 'The administrator group must retain admin.access.']);
+            if ($group->slug === 'super-admin' && $desired->intersect(Permission::catalogSlugs())->count() !== count(Permission::catalogSlugs())) {
+                throw ValidationException::withMessages(['permissions' => 'Super Administrator must retain every active permission.']);
+            }
+            if ($group->slug === 'super-admin' && $removesAdmin) {
+                throw ValidationException::withMessages(['permissions' => 'The Super Administrator group must retain admin.access.']);
             }
             if ($removesAdmin && $group->users()->exists()) {
                 $guard->ensureAnotherAdministrator(excludedGroup: $group);
             }
             $group->permissions()->sync($selected->pluck('id'));
+            if (! $request->user()->hasPermission('admin.access')) {
+                throw ValidationException::withMessages(['permissions' => 'You cannot remove your own administrator access.']);
+            }
+            AuditRelationships::record($group, 'permissions', $previousIds, $selected->pluck('id')->map(fn ($id) => (int) $id)->all());
         });
 
         return back();

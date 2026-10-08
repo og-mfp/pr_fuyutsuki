@@ -11,7 +11,7 @@
     import { can } from '@/lib/can';
     import { index, store, update, destroy, passwordReset, freeze, unfreeze } from '@/routes/admin/users';
 
-    type Group = { id: number; name: string };
+    type Group = { id: number; name: string; slug?: string; assignable?: boolean };
     type User = { id: number; name: string; email: string; email_verified_at: string | null; frozen_at: string | null; created_at: string; groups: Group[] };
     let { users, groups, passwordRules, search }: {
         users: { data: User[]; prev_page_url: string | null; next_page_url: string | null; total: number };
@@ -39,8 +39,9 @@
                             <Label for="new-password">Password</Label><PasswordInput id="new-password" name="password" passwordrules={passwordRules} required /><InputError message={errors.password} />
                             <Label for="new-confirmation">Confirm password</Label><PasswordInput id="new-confirmation" name="password_confirmation" passwordrules={passwordRules} required />
                             {#if can(permissions, 'permissions.assign')}
-                                <fieldset><legend class="font-medium">Groups</legend><div class="flex flex-wrap gap-3">{#each groups as group}<label><input type="checkbox" name="groups[]" value={group.id} /> {group.name}</label>{/each}</div></fieldset>
+                                <fieldset><legend class="font-medium">Groups</legend><div class="flex flex-wrap gap-3">{#each groups.filter((group) => group.assignable) as group}<label><input type="checkbox" name="groups[]" value={group.id} /> {group.name}</label>{/each}</div></fieldset>
                             {/if}
+                            <InputError message={errors.groups} />
                             <Button type="submit" disabled={processing}>Create</Button>
                         {/snippet}
                     </Form>
@@ -70,7 +71,7 @@
                         <Table.Cell>{user.frozen_at ? 'Frozen' : 'Active'} · {user.email_verified_at ? 'Verified' : 'Unverified'}</Table.Cell>
                         <Table.Cell>{new Date(user.created_at).toLocaleDateString()}</Table.Cell>
                         <Table.Cell><div class="flex justify-end gap-2">
-                            {#if can(permissions, 'users.update')}
+                            {#if can(permissions, 'users.update') && (!user.groups.some((group) => group.slug === 'super-admin') || page.props.auth.user.groups.includes('super-admin'))}
                                 <Dialog>
                                     <DialogTrigger>{#snippet child({ props })}<Button {...props} variant="outline" size="sm">Edit</Button>{/snippet}</DialogTrigger>
                                     <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-xl">
@@ -81,7 +82,7 @@
                                                 <Label for="email-{user.id}">Email</Label><Input id="email-{user.id}" name="email" type="email" value={user.email} required /><InputError message={errors.email} />
                                                 {#if can(permissions, 'permissions.assign')}
                                                     <input type="hidden" name="groups_present" value="1" />
-                                                    <fieldset><legend class="font-medium">Groups</legend><div class="flex flex-wrap gap-3">{#each groups as group}<label><input type="checkbox" name="groups[]" value={group.id} checked={user.groups.some((assigned) => assigned.id === group.id)} /> {group.name}</label>{/each}</div></fieldset>
+                                                    <fieldset><legend class="font-medium">Groups</legend><div class="flex flex-wrap gap-3">{#each groups as group}<label><input type="checkbox" name="groups[]" value={group.id} disabled={!group.assignable} checked={user.groups.some((assigned) => assigned.id === group.id)} /> {group.name}{!group.assignable ? ' (restricted)' : ''}</label>{#if !group.assignable && user.groups.some((assigned) => assigned.id === group.id)}<input type="hidden" name="groups[]" value={group.id} />{/if}{/each}</div></fieldset>
                                                     <InputError message={errors.groups} />
                                                 {/if}
                                                 <Button type="submit" disabled={processing}>Save</Button>
@@ -120,13 +121,13 @@
                                     </Dialog>
                                 {/if}
                             {/if}
-                            {#if can(permissions, 'users.delete') && user.id !== page.props.auth.user.id}
+                            {#if can(permissions, 'users.delete') && (!user.groups.some((group) => group.slug === 'super-admin') || page.props.auth.user.groups.includes('super-admin')) && user.id !== page.props.auth.user.id}
                                 <Dialog>
                                     <DialogTrigger>{#snippet child({ props })}<Button {...props} variant="destructive" size="sm">Delete</Button>{/snippet}</DialogTrigger>
                                     <DialogContent>
                                         <DialogTitle>Delete {user.name}?</DialogTitle>
                                         <DialogDescription>This permanently deletes the user account.</DialogDescription>
-                                        <Form {...destroy.form(user.id)}>{#snippet children({ processing })}<Button type="submit" variant="destructive" disabled={processing}>Delete user</Button>{/snippet}</Form>
+                                        <Form {...destroy.form(user.id)}>{#snippet children({ errors, processing })}<InputError message={errors.groups} /><Button type="submit" variant="destructive" disabled={processing}>Delete user</Button>{/snippet}</Form>
                                     </DialogContent>
                                 </Dialog>
                             {/if}

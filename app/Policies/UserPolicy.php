@@ -6,6 +6,12 @@ use App\Models\User;
 
 class UserPolicy
 {
+    private function canManage(User $actor, User $user): bool
+    {
+        return ! $user->groups()->where('slug', 'super-admin')->exists()
+            || $actor->groups()->where('slug', 'super-admin')->exists();
+    }
+
     public function viewAny(User $actor): bool
     {
         return $actor->hasPermission('users.view');
@@ -23,26 +29,26 @@ class UserPolicy
 
     public function update(User $actor, User $user): bool
     {
-        return $actor->hasPermission('users.update');
+        return $this->canManage($actor, $user) && $actor->hasPermission('users.update');
     }
 
     public function delete(User $actor, User $user): bool
     {
-        return $actor->isNot($user) && $actor->hasPermission('users.delete');
+        return $this->canManage($actor, $user) && $actor->isNot($user) && $actor->hasPermission('users.delete');
     }
 
     public function resetPassword(User $actor, User $user): bool
     {
-        return $actor->hasPermission('users.update');
+        return $this->canManage($actor, $user) && $actor->hasPermission('users.update');
     }
 
     public function freeze(User $actor, User $user): bool
     {
-        return $actor->isNot($user) && $actor->hasPermission('users.update');
+        return $this->canManage($actor, $user) && $actor->isNot($user) && $actor->hasPermission('users.update');
     }
 
     public function unfreeze(User $actor, User $user): bool
     {
-        return $actor->hasPermission('users.update');
+        return $this->canManage($actor, $user) && $actor->hasPermission('users.update');
     }
 }

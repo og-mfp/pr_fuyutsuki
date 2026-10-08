@@ -29,6 +29,6 @@ class GroupPolicy
 
     public function delete(User $actor, Group $group): bool
     {
-        return $group->slug !== 'admin' && $actor->hasPermission('groups.delete');
+        return ! in_array($group->slug, ['super-admin', 'admin', 'std-user'], true) && $actor->hasPermission('groups.delete');
     }
 }
