@@ -1,3 +1,15 @@
+<script module lang="ts">
+    import { dashboard } from '@/routes';
+
+    export const layout = {
+        breadcrumbs: [
+            {
+                title: 'Aaa'
+            }
+        ]
+    }
+</script>
+
 <script lang="ts">
     import { Form, Link, page } from '@inertiajs/svelte';
     import { columnVisibilityFeature, createTable, FlexRender, tableFeatures, type ColumnDef } from '@tanstack/svelte-table';
@@ -12,6 +24,7 @@
     import { Label } from '@/components/ui/label';
     import { can } from '@/lib/can';
     import { index, store, update, destroy, passwordReset, freeze, unfreeze } from '@/routes/admin/users';
+    import { Title } from '@/components/ui/sheet';
 
     type Group = { id: number; name: string; slug?: string; assignable?: boolean };
     type User = { id: number; name: string; email: string; email_verified_at: string | null; frozen_at: string | null; created_at: string; groups: Group[] };
@@ -54,7 +67,7 @@
         {#if can(permissions, 'users.create')}
             <Dialog bind:open={createOpen}>
                 <DialogTrigger>{#snippet child({ props })}<Button {...props}>Create user</Button>{/snippet}</DialogTrigger>
-                <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+                <DialogContent static class="max-h-[90vh] overflow-y-auto sm:max-w-xl">
                     <DialogHeader><DialogTitle>Create user</DialogTitle><DialogDescription>Add a user and optionally assign their initial groups.</DialogDescription></DialogHeader>
                     <Form {...store.form()} resetOnSuccess onSuccess={() => (createOpen = false)} class="grid gap-3">
                         {#snippet children({ errors, processing })}
@@ -107,7 +120,7 @@
     </div>
 
     <Dialog bind:open={editOpen}>
-        <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+        <DialogContent static class="max-h-[90vh] overflow-y-auto sm:max-w-xl">
             {#if selectedUser}
                 {@const user = selectedUser}
                 <DialogHeader><DialogTitle>Edit {user.name}</DialogTitle><DialogDescription>Update the user account and group assignments.</DialogDescription></DialogHeader>
