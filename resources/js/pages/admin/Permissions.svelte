@@ -1,10 +1,11 @@
 <script lang="ts">
     import { Link, page } from '@inertiajs/svelte';
+    import { columnVisibilityFeature, createTable, FlexRender, tableFeatures, type ColumnDef } from '@tanstack/svelte-table';
     import AppHead from '@/components/AppHead.svelte';
     import { Button } from '@/components/ui/button';
+    import { DataTable } from '@/components/ui/data-table';
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
-    import * as Table from '@/components/ui/table';
     import { can } from '@/lib/can';
     import { index as groupsRoute } from '@/routes/admin/groups';
 
@@ -19,6 +20,16 @@
     const filtered = $derived(rows.filter((row) => `${row.domain} ${row.slug} ${row.permission?.name ?? ''} ${row.permission?.description ?? ''}`.toLowerCase().includes(query.toLowerCase())));
     const currentPage = $derived(Math.min(pageNumber, Math.max(1, Math.ceil(filtered.length / 10))));
     const visible = $derived(filtered.slice((currentPage - 1) * 10, currentPage * 10));
+    type CatalogRow = (typeof rows)[number];
+    const features = tableFeatures({ columnVisibilityFeature });
+    const columns: ColumnDef<typeof features, CatalogRow>[] = [
+        { accessorKey: 'domain', header: 'Domain' },
+        { accessorKey: 'slug', header: 'Capability' },
+        { id: 'description', accessorFn: (row) => row.permission?.description ?? row.permission?.name ?? '—', header: 'Description' },
+        { id: 'groups', accessorFn: (row) => row.permission?.groups.map((group) => group.name).join(', ') || 'None', header: 'Assigned groups' },
+        { id: 'status', accessorFn: (row) => row.stale ? 'Inactive' : row.permission ? 'Registered' : 'Not synchronized', header: 'Status' },
+    ];
+    const table = createTable({ features, columns, get data() { return visible; }, getRowId: (row) => row.slug });
 </script>
 
 <AppHead title="Permissions" />
@@ -32,25 +43,10 @@
     <p class="text-sm text-muted-foreground">Permissions define what group members can do. Assign capabilities through group management; restricted capabilities can only be changed by an administrator who holds them.</p>
     <div class="max-w-sm space-y-1"><Label for="permission-search">Search permissions</Label><Input id="permission-search" bind:value={query} oninput={() => (pageNumber = 1)} placeholder="Domain or capability" /></div>
     <div class="rounded-lg border">
-        <Table.Root>
-            <Table.Header><Table.Row>
-                <Table.Head>Domain</Table.Head><Table.Head>Capability</Table.Head><Table.Head>Description</Table.Head>
-                <Table.Head>Assigned groups</Table.Head><Table.Head>Status</Table.Head>
-            </Table.Row></Table.Header>
-            <Table.Body>
-                {#each visible as row (row.slug)}
-                    <Table.Row>
-                        <Table.Cell class="capitalize">{row.domain}</Table.Cell>
-                        <Table.Cell><code>{row.slug}</code></Table.Cell>
-                        <Table.Cell>{row.permission?.description ?? row.permission?.name ?? '—'}</Table.Cell>
-                        <Table.Cell>{row.permission?.groups.map((group) => group.name).join(', ') || 'None'}</Table.Cell>
-                        <Table.Cell>{row.stale ? 'Inactive' : row.permission ? 'Registered' : 'Not synchronized'}</Table.Cell>
-                    </Table.Row>
-                {:else}
-                    <Table.Row><Table.Cell colspan={5} class="py-8 text-center text-muted-foreground">No permissions found.</Table.Cell></Table.Row>
-                {/each}
-            </Table.Body>
-        </Table.Root>
+        <DataTable {table} emptyMessage="No permissions found." cellClass={(id) => id === 'domain' ? 'capitalize' : ''}>
+            {#snippet header(header)}<FlexRender {header} />{/snippet}
+            {#snippet cell(cell)}{#if cell.column.id === 'slug'}<code>{cell.getValue()}</code>{:else}{cell.getValue()}{/if}{/snippet}
+        </DataTable>
     </div>
     <div class="flex items-center justify-between text-sm">
         <p>{filtered.length} permission{filtered.length === 1 ? '' : 's'} · Page {currentPage} of {Math.max(1, Math.ceil(filtered.length / 10))}</p>

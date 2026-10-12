@@ -1,6 +1,7 @@
 <script lang="ts">
     import Eye from '@lucide/svelte/icons/eye';
     import EyeOff from '@lucide/svelte/icons/eye-off';
+    import { Button } from '@/components/ui/button';
     import { Input } from '@/components/ui/input';
     import { cn } from '@/lib/utils';
 
@@ -15,10 +16,12 @@
         class={cn('pr-10', className)}
         {...rest}
     />
-    <button
+    <Button
         type="button"
+        variant="ghost"
+        size="icon"
         onclick={() => (showPassword = !showPassword)}
-        class="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute inset-y-0 right-0 flex items-center rounded-r-md px-3 focus-visible:outline-none focus-visible:ring-[3px]"
+        class="text-muted-foreground hover:text-foreground absolute inset-y-0 right-0 h-full rounded-l-none"
         aria-label={showPassword ? 'Hide password' : 'Show password'}
         tabindex={-1}
     >
@@ -27,5 +30,5 @@
         {:else}
             <Eye class="size-4" />
         {/if}
-    </button>
+    </Button>
 </div>

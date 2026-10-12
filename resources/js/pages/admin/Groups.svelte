@@ -1,12 +1,14 @@
 <script lang="ts">
     import { Form, page } from '@inertiajs/svelte';
+    import { columnVisibilityFeature, createTable, FlexRender, tableFeatures, type ColumnDef } from '@tanstack/svelte-table';
     import AppHead from '@/components/AppHead.svelte';
     import InputError from '@/components/InputError.svelte';
     import { Button } from '@/components/ui/button';
+    import { Checkbox } from '@/components/ui/checkbox';
+    import { DataTable } from '@/components/ui/data-table';
     import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
-    import * as Table from '@/components/ui/table';
     import { can } from '@/lib/can';
     import { store, update, destroy, permissions as groupPermissions } from '@/routes/admin/groups';
 
@@ -21,6 +23,16 @@
     const currentPage = $derived(Math.min(pageNumber, Math.max(1, Math.ceil(filtered.length / 10))));
     const visible = $derived(filtered.slice((currentPage - 1) * 10, currentPage * 10));
     const permissionDomains = $derived(Object.entries(Object.groupBy(permissions, (permission) => permission.slug.split('.')[0])));
+    const features = tableFeatures({ columnVisibilityFeature });
+    const columns: ColumnDef<typeof features, Group>[] = [
+        { accessorKey: 'name', header: 'Name' },
+        { accessorKey: 'slug', header: 'Slug' },
+        { accessorKey: 'description', header: 'Description' },
+        { id: 'users', accessorFn: (group) => group.users.map((user) => user.name).join(', ') || 'None', header: 'Users' },
+        { id: 'permissions', accessorFn: (group) => group.permissions.map((permission) => permission.name).join(', ') || 'None', header: 'Permissions' },
+        { id: 'actions', header: 'Actions' },
+    ];
+    const table = createTable({ features, columns, get data() { return visible; }, getRowId: (group) => String(group.id) });
 </script>
 
 <AppHead title="Groups" />
@@ -47,20 +59,11 @@
 
     <div class="max-w-sm space-y-1"><Label for="group-search">Search groups</Label><Input id="group-search" bind:value={query} oninput={() => (pageNumber = 1)} placeholder="Name, slug, or description" /></div>
     <div class="rounded-lg border">
-        <Table.Root>
-            <Table.Header><Table.Row>
-                <Table.Head>Name</Table.Head><Table.Head>Slug</Table.Head><Table.Head>Description</Table.Head>
-                <Table.Head>Users</Table.Head><Table.Head>Permissions</Table.Head><Table.Head class="text-right">Actions</Table.Head>
-            </Table.Row></Table.Header>
-            <Table.Body>
-                {#each visible as group (group.id)}
-                    <Table.Row>
-                        <Table.Cell class="font-medium">{group.name}</Table.Cell>
-                        <Table.Cell><code>{group.slug}</code></Table.Cell>
-                        <Table.Cell class="max-w-64 truncate" title={group.description ?? ''}>{group.description ?? '—'}</Table.Cell>
-                        <Table.Cell class="max-w-48 truncate" title={group.users.map((user) => user.name).join(', ')}>{group.users.map((user) => user.name).join(', ') || 'None'}</Table.Cell>
-                        <Table.Cell class="max-w-48 truncate" title={group.permissions.map((permission) => permission.name).join(', ')}>{group.permissions.map((permission) => permission.name).join(', ') || 'None'}</Table.Cell>
-                        <Table.Cell><div class="flex justify-end gap-2">
+        <DataTable {table} emptyMessage="No groups found." headClass={(id) => id === 'actions' ? 'text-right' : ''} cellClass={(id) => id === 'name' ? 'font-medium' : id === 'description' ? 'max-w-64 truncate' : ['users', 'permissions'].includes(id) ? 'max-w-48 truncate' : ''} cellTitle={(cell) => ['description', 'users', 'permissions'].includes(cell.column.id) ? String(cell.getValue() ?? '') : undefined}>
+            {#snippet header(header)}<FlexRender {header} />{/snippet}
+            {#snippet cell(cell)}
+                {@const group = cell.row.original}
+                        {#if cell.column.id === 'actions'}<div class="flex justify-end gap-2">
                             {#if can(abilities, 'groups.update') && (group.slug !== 'super-admin' && group.slug !== 'admin' || page.props.auth.user.groups.includes('super-admin'))}
                                 <Dialog>
                                     <DialogTrigger>{#snippet child({ props })}<Button {...props} variant="outline" size="sm">Edit</Button>{/snippet}</DialogTrigger>
@@ -87,7 +90,7 @@
                                                 {#each permissionDomains as [domain, entries]}
                                                     <fieldset class="rounded border p-3"><legend class="font-medium capitalize">{domain}</legend><div class="grid gap-2 sm:grid-cols-2">
                                                         {#each entries ?? [] as permission}
-                                                            <label class="flex gap-2"><input type="checkbox" name="permissions[]" value={permission.id} disabled={!can(abilities, permission.slug)} checked={group.permissions.some((assigned) => assigned.id === permission.id)} /> {permission.name}{!can(abilities, permission.slug) ? ' (restricted)' : ''}</label>
+                                                            <label class="flex items-center gap-2"><Checkbox name="permissions[]" value={String(permission.id)} disabled={!can(abilities, permission.slug)} checked={group.permissions.some((assigned) => assigned.id === permission.id)} /> {permission.name}{!can(abilities, permission.slug) ? ' (restricted)' : ''}</label>
                                                             {#if !can(abilities, permission.slug) && group.permissions.some((assigned) => assigned.id === permission.id)}
                                                                 <input type="hidden" name="permissions[]" value={permission.id} />
                                                             {/if}
@@ -112,13 +115,11 @@
                                     </DialogContent>
                                 </Dialog>
                             {/if}
-                        </div></Table.Cell>
-                    </Table.Row>
-                {:else}
-                    <Table.Row><Table.Cell colspan={6} class="py-8 text-center text-muted-foreground">No groups found.</Table.Cell></Table.Row>
-                {/each}
-            </Table.Body>
-        </Table.Root>
+                        </div>
+                        {:else if cell.column.id === 'slug'}<code>{group.slug}</code>
+                        {:else}{cell.getValue() ?? '—'}{/if}
+            {/snippet}
+        </DataTable>
     </div>
     <div class="flex items-center justify-between text-sm">
         <p>{filtered.length} group{filtered.length === 1 ? '' : 's'} · Page {currentPage} of {Math.max(1, Math.ceil(filtered.length / 10))}</p>
