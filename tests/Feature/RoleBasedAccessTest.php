@@ -45,18 +45,16 @@ class RoleBasedAccessTest extends TestCase
         $this->delete(route('admin.users.destroy', $user))->assertForbidden();
     }
 
-    public function test_user_table_search_filters_results(): void
+    public function test_user_table_receives_all_users_for_client_side_controls(): void
     {
         $viewer = $this->admin(['users.view']);
-        User::factory()->create(['name' => 'Needle User', 'email' => 'needle@example.com']);
-        User::factory()->create(['name' => 'Other User', 'email' => 'other@example.com']);
+        User::factory()->count(21)->create();
 
-        $this->actingAs($viewer)->get(route('admin.users.index', ['search' => 'NEEDLE']))
+        $this->actingAs($viewer)->get(route('admin.users.index'))
             ->assertInertia(fn ($page) => $page
                 ->component('admin/Users')
-                ->where('search', 'NEEDLE')
-                ->has('users.data', 1)
-                ->where('users.data.0.email', 'needle@example.com'));
+                ->has('users', 22)
+                ->has('users.0.groups'));
     }
 
     public function test_admin_cannot_delete_self_or_final_administrator(): void

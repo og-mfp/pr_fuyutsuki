@@ -1,6 +1,6 @@
 <script lang="ts">
     import { Form, page } from '@inertiajs/svelte';
-    import { columnVisibilityFeature, createTable, FlexRender, tableFeatures, type ColumnDef } from '@tanstack/svelte-table';
+    import { columnFilteringFeature, columnVisibilityFeature, createFilteredRowModel, createPaginatedRowModel, createSortedRowModel, createTable, FlexRender, rowPaginationFeature, rowSortingFeature, tableFeatures, type ColumnDef } from '@tanstack/svelte-table';
     import AppHead from '@/components/AppHead.svelte';
     import InputError from '@/components/InputError.svelte';
     import { Button } from '@/components/ui/button';
@@ -16,23 +16,18 @@
     type Group = { id: number; name: string; slug: string; description: string | null; permissions: Permission[]; users: { id: number; name: string; email: string }[] };
     let { groups, permissions }: { groups: Group[]; permissions: Permission[] } = $props();
     const abilities = $derived(page.props.auth.user.permissions);
-    let query = $state('');
-    let pageNumber = $state(1);
     let createOpen = $state(false);
-    const filtered = $derived(groups.filter((group) => `${group.name} ${group.slug} ${group.description ?? ''}`.toLowerCase().includes(query.toLowerCase())));
-    const currentPage = $derived(Math.min(pageNumber, Math.max(1, Math.ceil(filtered.length / 10))));
-    const visible = $derived(filtered.slice((currentPage - 1) * 10, currentPage * 10));
     const permissionDomains = $derived(Object.entries(Object.groupBy(permissions, (permission) => permission.slug.split('.')[0])));
-    const features = tableFeatures({ columnVisibilityFeature });
+    const features = tableFeatures({ columnFilteringFeature, filteredRowModel: createFilteredRowModel(), columnVisibilityFeature, rowSortingFeature, sortedRowModel: createSortedRowModel(), rowPaginationFeature, paginatedRowModel: createPaginatedRowModel() });
     const columns: ColumnDef<typeof features, Group>[] = [
-        { accessorKey: 'name', header: 'Name' },
+        { accessorKey: 'name', header: 'Name', filterFn: (row, _id, value: string) => `${row.original.name} ${row.original.slug} ${row.original.description ?? ''}`.toLowerCase().includes(value.toLowerCase()) },
         { accessorKey: 'slug', header: 'Slug' },
         { accessorKey: 'description', header: 'Description' },
         { id: 'users', accessorFn: (group) => group.users.map((user) => user.name).join(', ') || 'None', header: 'Users' },
         { id: 'permissions', accessorFn: (group) => group.permissions.map((permission) => permission.name).join(', ') || 'None', header: 'Permissions' },
-        { id: 'actions', header: 'Actions' },
+        { id: 'actions', header: 'Actions', enableSorting: false, enableHiding: false },
     ];
-    const table = createTable({ features, columns, get data() { return visible; }, getRowId: (group) => String(group.id) });
+    const table = createTable({ features, columns, get data() { return groups; }, getRowId: (group) => String(group.id), initialState: { pagination: { pageIndex: 0, pageSize: 10 } } });
 </script>
 
 <AppHead title="Groups" />
@@ -57,9 +52,8 @@
         {/if}
     </div>
 
-    <div class="max-w-sm space-y-1"><Label for="group-search">Search groups</Label><Input id="group-search" bind:value={query} oninput={() => (pageNumber = 1)} placeholder="Name, slug, or description" /></div>
     <div class="rounded-lg border">
-        <DataTable {table} emptyMessage="No groups found." headClass={(id) => id === 'actions' ? 'text-right' : ''} cellClass={(id) => id === 'name' ? 'font-medium' : id === 'description' ? 'max-w-64 truncate' : ['users', 'permissions'].includes(id) ? 'max-w-48 truncate' : ''} cellTitle={(cell) => ['description', 'users', 'permissions'].includes(cell.column.id) ? String(cell.getValue() ?? '') : undefined}>
+        <DataTable {table} emptyMessage="No groups found." filterColumn="name" filterLabel="Search groups" filterPlaceholder="Name, slug, or description" headClass={(id) => id === 'actions' ? 'text-right' : ''} cellClass={(id) => id === 'name' ? 'font-medium' : id === 'description' ? 'max-w-64 truncate' : ['users', 'permissions'].includes(id) ? 'max-w-48 truncate' : ''} cellTitle={(cell) => ['description', 'users', 'permissions'].includes(cell.column.id) ? String(cell.getValue() ?? '') : undefined}>
             {#snippet header(header)}<FlexRender {header} />{/snippet}
             {#snippet cell(cell)}
                 {@const group = cell.row.original}
@@ -120,9 +114,5 @@
                         {:else}{cell.getValue() ?? '—'}{/if}
             {/snippet}
         </DataTable>
-    </div>
-    <div class="flex items-center justify-between text-sm">
-        <p>{filtered.length} group{filtered.length === 1 ? '' : 's'} · Page {currentPage} of {Math.max(1, Math.ceil(filtered.length / 10))}</p>
-        <div class="flex gap-2"><Button variant="outline" size="sm" disabled={currentPage === 1} onclick={() => (pageNumber = currentPage - 1)}>Previous</Button><Button variant="outline" size="sm" disabled={currentPage * 10 >= filtered.length} onclick={() => (pageNumber = currentPage + 1)}>Next</Button></div>
     </div>
 </div>

@@ -31,7 +31,7 @@
         { accessorKey: 'event', header: 'Action/Event' },
         { id: 'target', accessorFn: (row) => row.subject ? `${row.subject} #${row.subject_id}` : '—', header: 'Target Entity' },
         { accessorKey: 'category', header: 'Category' },
-        { id: 'details', header: 'Details' },
+        { id: 'details', header: 'Details', enableHiding: false },
     ];
     const table = createTable({
         features,

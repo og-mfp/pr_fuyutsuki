@@ -22,6 +22,18 @@ Route::post('setup', [FirstTimeSetupController::class, 'store'])
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'Dashboard')->name('dashboard');
 
+    Route::get('ui/{component?}', function (?string $component = null) {
+        $components = array_map('basename', glob(resource_path('js/components/ui/*'), GLOB_ONLYDIR));
+        sort($components);
+
+        abort_if($component !== null && ! in_array($component, $components, true), 404);
+
+        return Inertia::render($component === null ? 'ui/Index' : 'ui/Component', [
+            'components' => $components,
+            'component' => $component,
+        ]);
+    })->name('ui.index');
+
     Route::prefix('admin')->name('admin.')->middleware('can:access-admin')->group(function () {
         Route::inertia('/', 'admin/Index')->name('index');
         Route::get('configuration', [ConfigurationController::class, 'index'])->middleware('can:manage-system-settings')->name('configuration.index');

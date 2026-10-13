@@ -11,8 +11,8 @@
 </script>
 
 <script lang="ts">
-    import { Form, Link, page } from '@inertiajs/svelte';
-    import { columnVisibilityFeature, createTable, FlexRender, tableFeatures, type ColumnDef } from '@tanstack/svelte-table';
+    import { Form, page } from '@inertiajs/svelte';
+    import { columnFilteringFeature, columnVisibilityFeature, createFilteredRowModel, createPaginatedRowModel, createSortedRowModel, createTable, FlexRender, rowPaginationFeature, rowSortingFeature, tableFeatures, type ColumnDef } from '@tanstack/svelte-table';
     import AppHead from '@/components/AppHead.svelte';
     import InputError from '@/components/InputError.svelte';
     import PasswordInput from '@/components/PasswordInput.svelte';
@@ -20,19 +20,20 @@
     import { Checkbox } from '@/components/ui/checkbox';
     import { DataTable } from '@/components/ui/data-table';
     import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+    import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
     import { can } from '@/lib/can';
-    import { index, store, update, destroy, passwordReset, freeze, unfreeze } from '@/routes/admin/users';
+    import { store, update, destroy, passwordReset, freeze, unfreeze } from '@/routes/admin/users';
     import { Title } from '@/components/ui/sheet';
+    
 
     type Group = { id: number; name: string; slug?: string; assignable?: boolean };
     type User = { id: number; name: string; email: string; email_verified_at: string | null; frozen_at: string | null; created_at: string; groups: Group[] };
-    let { users, groups, passwordRules, search }: {
-        users: { data: User[]; prev_page_url: string | null; next_page_url: string | null; total: number };
+    let { users, groups, passwordRules }: {
+        users: User[];
         groups: Group[];
         passwordRules: string;
-        search: string;
     } = $props();
     const permissions = $derived(page.props.auth.user.permissions);
     let createOpen = $state(false);
@@ -41,16 +42,16 @@
     let resetOpen = $state(false);
     let freezeOpen = $state(false);
     let deleteOpen = $state(false);
-    const features = tableFeatures({ columnVisibilityFeature });
+    const features = tableFeatures({ columnFilteringFeature, filteredRowModel: createFilteredRowModel(), columnVisibilityFeature, rowSortingFeature, sortedRowModel: createSortedRowModel(), rowPaginationFeature, paginatedRowModel: createPaginatedRowModel() });
     const columns: ColumnDef<typeof features, User>[] = [
-        { accessorKey: 'name', header: 'Name' },
+        { accessorKey: 'name', header: 'Name', filterFn: (row, _id, value: string) => `${row.original.name} ${row.original.email}`.toLowerCase().includes(value.toLowerCase()) },
         { accessorKey: 'email', header: 'Email' },
         { id: 'groups', accessorFn: (user) => user.groups.map((group) => group.name).join(', ') || 'None', header: 'Groups' },
-        { id: 'status', header: 'Status' },
+        { id: 'status', accessorFn: (user) => `${user.frozen_at ? 'Frozen' : 'Active'} · ${user.email_verified_at ? 'Verified' : 'Unverified'}`, header: 'Status' },
         { accessorKey: 'created_at', header: 'Created' },
-        { id: 'actions', header: 'Actions' },
+        { id: 'actions', header: 'Actions', enableSorting: false, enableHiding: false },
     ];
-    const table = createTable({ features, columns, get data() { return users.data; }, getRowId: (user) => String(user.id) });
+    const table = createTable({ features, columns, get data() { return users; }, getRowId: (user) => String(user.id), initialState: { pagination: { pageIndex: 0, pageSize: 10 } } });
     function openDialog(user: User, dialog: 'edit' | 'reset' | 'freeze' | 'delete') {
         selectedUser = user;
         if (dialog === 'edit') editOpen = true;
@@ -87,34 +88,45 @@
         {/if}
     </div>
 
-    <form action={index().url} method="get" class="flex flex-wrap items-end gap-2" role="search">
-        <div class="grid gap-1"><Label for="user-search">Search users</Label><Input id="user-search" name="search" value={search} placeholder="Name or email" /></div>
-        <Button type="submit" variant="outline">Search</Button>
-        {#if search}<Link href={index()} class="text-sm underline">Clear</Link>{/if}
-    </form>
-
     <div class="rounded-lg border">
-        <DataTable {table} emptyMessage="No users found." headClass={(id) => id === 'actions' ? 'text-right' : ''} cellClass={(id) => id === 'name' ? 'font-medium' : ''}>
+        <DataTable {table} emptyMessage="No users found." filterColumn="name" filterLabel="Search users" filterPlaceholder="Name or email" headClass={(id) => id === 'actions' ? 'text-right' : ''} cellClass={(id) => id === 'name' ? 'font-medium' : ''}>
             {#snippet header(header)}<FlexRender {header} />{/snippet}
             {#snippet cell(cell)}
                 {@const user = cell.row.original}
-                        {#if cell.column.id === 'actions'}<div class="flex justify-end gap-2">
-                            {#if can(permissions, 'users.update') && (!user.groups.some((group) => group.slug === 'super-admin') || page.props.auth.user.groups.includes('super-admin'))}
-                                <Button variant="outline" size="sm" onclick={() => openDialog(user, 'edit')}>Edit</Button>
-                                <Button variant="outline" size="sm" onclick={() => openDialog(user, 'reset')}>Reset password</Button>
-                                {#if user.frozen_at}
-                                    <Form {...unfreeze.form(user.id)}>{#snippet children({ processing })}<Button type="submit" variant="outline" size="sm" disabled={processing}>Unfreeze</Button>{/snippet}</Form>
-                                {:else if user.id !== page.props.auth.user.id}
-                                    <Button variant="outline" size="sm" onclick={() => openDialog(user, 'freeze')}>Freeze</Button>
+                    {#if cell.column.id === 'actions'}
+                    <div class="flex justify-end gap-2">
+                        <DropdownMenu>
+                            <DropdownMenuTrigger>
+                                {#snippet child({props})}
+                                    <Button variant="outline" {...props}>Action</Button>
+                                {/snippet}
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                {#if can(permissions, 'users.update') && (!user.groups.some((group) => group.slug === 'super-admin') || page.props.auth.user.groups.includes('super-admin'))}
+                                    <DropdownMenuItem onclick={() => openDialog(user, 'edit')}>Edit</DropdownMenuItem>
+                                    <DropdownMenuItem onclick={() => openDialog(user, 'reset')}>Reset</DropdownMenuItem>
+                                    {#if user.frozen_at}
+                                        <Form {...unfreeze.form(user.id)}>
+                                            {#snippet children({ processing })}
+                                            <DropdownMenuItem disabled={processing}>Unfreeze</DropdownMenuItem>
+                                            {/snippet}
+                                        </Form>
+                                    {:else if user.id !== page.props.auth.user.id}
+                                        <DropdownMenuItem onclick={() => openDialog(user, 'freeze')}>Freeze</DropdownMenuItem>
+                                    {/if}
                                 {/if}
-                            {/if}
-                            {#if can(permissions, 'users.delete') && (!user.groups.some((group) => group.slug === 'super-admin') || page.props.auth.user.groups.includes('super-admin')) && user.id !== page.props.auth.user.id}
-                                <Button variant="destructive" size="sm" onclick={() => openDialog(user, 'delete')}>Delete</Button>
-                            {/if}
-                        </div>
-                        {:else if cell.column.id === 'status'}{user.frozen_at ? 'Frozen' : 'Active'} · {user.email_verified_at ? 'Verified' : 'Unverified'}
-                        {:else if cell.column.id === 'created_at'}{new Date(user.created_at).toLocaleDateString()}
-                        {:else}{cell.getValue()}{/if}
+                                <DropdownMenuSeparator/>
+                                {#if can(permissions, 'users.delete') && (!user.groups.some((group) => group.slug === 'super-admin') || page.props.auth.user.groups.includes('super-admin')) && user.id !== page.props.auth.user.id}
+                                    <DropdownMenuItem variant="destructive" onclick={() => openDialog(user, 'delete')}>Delete</DropdownMenuItem>
+                                {/if}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
+                    
+                    {:else if cell.column.id === 'status'}{cell.getValue()}
+                    {:else if cell.column.id === 'created_at'}{new Date(user.created_at).toLocaleDateString()}
+                    {:else}{cell.getValue()}{/if}
+
             {/snippet}
         </DataTable>
     </div>
@@ -182,11 +194,4 @@
         </DialogContent>
     </Dialog>
 
-    <div class="flex items-center justify-between text-sm">
-        <p>{users.total} user{users.total === 1 ? '' : 's'}</p>
-        <nav class="flex gap-3" aria-label="User pages">
-            {#if users.prev_page_url}<Link href={users.prev_page_url}>Previous</Link>{/if}
-            {#if users.next_page_url}<Link href={users.next_page_url}>Next</Link>{/if}
-        </nav>
-    </div>
 </div>

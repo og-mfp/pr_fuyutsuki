@@ -28,26 +28,23 @@ class UserController extends Controller
     public function index(Request $request, AdminAccessGuard $guard): Response
     {
         Gate::authorize('viewAny', User::class);
-        $search = trim((string) ($request->validate(['search' => ['nullable', 'string', 'max:255']])['search'] ?? ''));
 
-        $actorPermissions = $request->user()->permissionSlugs();
-
+        // shortcut: load the full user directory for instant table controls; restore server paging when it grows large.
         return Inertia::render('admin/Users', [
-            'users' => User::with('groups:id,name,slug')
-                ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
-                    ->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower($search).'%'])
-                    ->orWhereRaw('LOWER(email) LIKE ?', ['%'.mb_strtolower($search).'%'])))
-                ->orderBy('name')->paginate(20, ['id', 'name', 'email', 'email_verified_at', 'frozen_at', 'created_at'])
-                ->withQueryString(),
-            'groups' => Group::with('permissions:id,slug')->orderBy('name')->get(['id', 'name', 'slug'])->map(fn ($group) => [
-                'id' => $group->id,
-                'name' => $group->name,
-                'slug' => $group->slug,
-                'assignable' => ($group->slug !== 'super-admin' || $guard->isSuperAdministrator($request->user()))
-                    && $group->permissions->pluck('slug')->diff($actorPermissions)->isEmpty(),
-            ]),
-            'passwordRules' => Password::defaults()->toPasswordRulesString(),
-            'search' => $search,
+            'users' => fn () => User::with('groups:id,name,slug')
+                ->orderBy('name')->get(['id', 'name', 'email', 'email_verified_at', 'frozen_at', 'created_at']),
+            'groups' => function () use ($request, $guard) {
+                $actorPermissions = $request->user()->permissionSlugs();
+
+                return Group::with('permissions:id,slug')->orderBy('name')->get(['id', 'name', 'slug'])->map(fn ($group) => [
+                    'id' => $group->id,
+                    'name' => $group->name,
+                    'slug' => $group->slug,
+                    'assignable' => ($group->slug !== 'super-admin' || $guard->isSuperAdministrator($request->user()))
+                        && $group->permissions->pluck('slug')->diff($actorPermissions)->isEmpty(),
+                ]);
+            },
+            'passwordRules' => fn () => Password::defaults()->toPasswordRulesString(),
         ]);
     }
 
