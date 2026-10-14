@@ -1,23 +1,43 @@
 # Attachment
 
-Display a file and its upload state. Import from `@/components/ui/attachment`.
+Displays a file or image attachment with media, metadata, upload state, and actions.
+
+Showcase: `/admin/ui/attachment`. Source: [ui/components/Attachment.svelte](../../resources/js/pages/ui/components/Attachment.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/attachment). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import * as UI from '@/components/ui/attachment';
+    import * as Attachment from '@/components/ui/attachment';
 </script>
 
-<UI.Root state="done">
-    <UI.Media>PDF</UI.Media>
-    <UI.Content>
-        <UI.Title>invoice.pdf</UI.Title>
-        <UI.Description>Uploaded</UI.Description>
-    </UI.Content>
-</UI.Root>
+<div class="flex flex-wrap items-start gap-4">
+    <Attachment.Root>
+        <Attachment.Content>
+            <Attachment.Title>
+                design.pdf
+            </Attachment.Title><Attachment.Description>
+                Default size
+            </Attachment.Description>
+        </Attachment.Content>
+    </Attachment.Root>
+    <Attachment.Root size="sm" state="uploading">
+        <Attachment.Content>
+            <Attachment.Title>
+                photo.jpg
+            </Attachment.Title><Attachment.Description>
+                Uploading
+            </Attachment.Description>
+        </Attachment.Content>
+    </Attachment.Root>
+    <Attachment.Root orientation="vertical">
+        <Attachment.Content>
+            <Attachment.Title>
+                notes.txt
+            </Attachment.Title><Attachment.Description>
+                Vertical
+            </Attachment.Description>
+        </Attachment.Content>
+    </Attachment.Root>
+</div>
 ```
-
-Use `state="uploading"`, `processing`, `error`, or `done` to reflect the real upload status. `Group`, `Actions`, `Action`, and `Trigger` support lists and file actions.
-
-Named exports: `Attachment`, `AttachmentGroup`, `AttachmentMedia`, `AttachmentContent`, `AttachmentTitle`, `AttachmentDescription`, `AttachmentActions`, `AttachmentAction`, `AttachmentTrigger`. Short part names are also exported where applicable; see [the local index](../../resources/js/components/ui/attachment/index.ts).
-
-[Official Attachment guide](https://www.shadcn-svelte.com/docs/components/attachment).

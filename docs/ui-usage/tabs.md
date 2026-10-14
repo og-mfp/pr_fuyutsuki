@@ -1,24 +1,23 @@
 # Tabs
 
-Switch among related panels. Import from `@/components/ui/tabs`.
+A set of layered sections of contentknown as tab panelsthat are displayed one at a time.
+
+Showcase: `/admin/ui/tabs`. Source: [ui/components/Tabs.svelte](../../resources/js/pages/ui/components/Tabs.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/tabs). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import * as UI from '@/components/ui/tabs';
+    import * as Tabs from '@/components/ui/tabs';
 </script>
 
-<UI.Root value="account">
-    <UI.List aria-label="Settings sections">
-        <UI.Trigger value="account">Account</UI.Trigger>
-        <UI.Trigger value="security">Security</UI.Trigger>
-    </UI.List>
-    <UI.Content value="account">Account settings</UI.Content>
-    <UI.Content value="security">Security settings</UI.Content>
-</UI.Root>
+<Tabs.Root value="one" class="max-w-sm">
+    <Tabs.List>
+        <Tabs.Trigger value="one">First</Tabs.Trigger><Tabs.Trigger value="two">
+            Second
+        </Tabs.Trigger>
+    </Tabs.List><Tabs.Content value="one">
+        First tab content
+    </Tabs.Content><Tabs.Content value="two">Second tab content</Tabs.Content>
+</Tabs.Root>
 ```
-
-The root `value` is bindable for controlled tabs. `tabsListVariants` and `TabsListVariant` style the list.
-
-Named exports: `Tabs`, `TabsContent`, `TabsList`, `TabsTrigger`. Short part names are also exported where applicable; see [the local index](../../resources/js/components/ui/tabs/index.ts).
-
-[Official Tabs guide](https://www.shadcn-svelte.com/docs/components/tabs).

@@ -1,18 +1,31 @@
 # Toggle
 
-Represent a pressed/unpressed action. Import from `@/components/ui/toggle`.
+A two-state button that can be either on or off.
+
+Showcase: `/admin/ui/toggle`. Source: [ui/components/Toggle.svelte](../../resources/js/pages/ui/components/Toggle.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/toggle). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import * as UI from '@/components/ui/toggle';
-    let bold = $state(false);
+    import { Toggle } from '@/components/ui/toggle';
+
+    let pressed = $state(true);
 </script>
 
-<UI.Toggle bind:pressed={bold} aria-label="Bold text">B</UI.Toggle>
+<div class="flex flex-wrap items-center gap-2">
+    <Toggle aria-label="Default toggle">Default</Toggle><Toggle
+        aria-label="Outline toggle"
+        variant="outline"
+    >
+        Outline
+    </Toggle><Toggle aria-label="Pressed toggle" bind:pressed>
+        Pressed: {pressed ? 'on' : 'off'}
+    </Toggle><Toggle aria-label="Small toggle" size="sm">Small</Toggle><Toggle
+        aria-label="Large toggle"
+        size="lg"
+    >
+        Large
+    </Toggle><Toggle aria-label="Disabled toggle" disabled>Disabled</Toggle>
+</div>
 ```
-
-`pressed` is bindable. The component exports `toggleVariants`, variant and size types for consistent styling.
-
-Named exports: `Toggle`. Short part names are also exported where applicable; see [the local index](../../resources/js/components/ui/toggle/index.ts).
-
-[Official Toggle guide](https://www.shadcn-svelte.com/docs/components/toggle).

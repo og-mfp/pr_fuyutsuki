@@ -39,11 +39,8 @@
             href: dashboard(),
             icon: LayoutGrid,
         },
-        {
-            title: 'UI components',
-            href: '/ui',
-            icon: LayoutGrid,
-        },
+        ...(can(page.props.auth.user.permissions, 'admin.access')
+            ? [{ title: 'UI components', href: '/admin/ui', icon: LayoutGrid }] : []),
         ...(can(page.props.auth.user.permissions, 'admin.access') && can(page.props.auth.user.permissions, 'users.view')
             ? [{ title: 'Users', href: users(), icon: Users }] : []),
         ...(can(page.props.auth.user.permissions, 'admin.access') && can(page.props.auth.user.permissions, 'groups.view')

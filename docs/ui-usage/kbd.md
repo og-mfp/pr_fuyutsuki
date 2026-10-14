@@ -1,17 +1,15 @@
 # Kbd
 
-Show a keyboard shortcut. Import from `@/components/ui/kbd`.
+Used to display textual user input from keyboard.
+
+Showcase: `/admin/ui/kbd`. Source: [ui/components/Kbd.svelte](../../resources/js/pages/ui/components/Kbd.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/kbd). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import * as UI from '@/components/ui/kbd';
+    import * as Kbd from '@/components/ui/kbd';
 </script>
 
-<span>Search <UI.Group><UI.Root>Ctrl</UI.Root><UI.Root>K</UI.Root></UI.Group></span>
+<p>Press <Kbd.Root>Ctrl</Kbd.Root> + <Kbd.Root>K</Kbd.Root></p>
 ```
-
-Use `KbdGroup` for combinations. This is display text; implement the actual shortcut separately.
-
-Named exports: `Kbd`, `KbdGroup`. Short part names are also exported where applicable; see [the local index](../../resources/js/components/ui/kbd/index.ts).
-
-[Official Kbd guide](https://www.shadcn-svelte.com/docs/components/kbd).

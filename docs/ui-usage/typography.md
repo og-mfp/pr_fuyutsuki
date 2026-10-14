@@ -1,17 +1,33 @@
 # Typography
 
-The official Typography category is a set of Tailwind styling examples. shadcn-svelte does not ship a typography component or default typography styles, so use semantic HTML and this project's existing font and color tokens.
+Styles for headings, paragraphs, lists, etc.
+
+Showcase: `/admin/ui/typography`. Source: [ui/components/Typography.svelte](../../resources/js/pages/ui/components/Typography.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/typography). Check the installed barrel for all exported parts.
 
 ```svelte
-<section class="space-y-4">
-    <h1 class="text-3xl font-semibold tracking-tight text-foreground">Project overview</h1>
-    <p class="text-muted-foreground">A short summary of the current project.</p>
-    <h2 class="text-xl font-semibold text-foreground">Recent work</h2>
-    <ul class="list-inside list-disc text-foreground">
-        <li>Reviewed access</li>
-        <li>Updated settings</li>
-    </ul>
-</section>
-```
+<script lang="ts">
+</script>
 
-Keep headings in logical order and use actual list/table elements for structured content. [Official Typography examples](https://www.shadcn-svelte.com/docs/components/typography).
+<article class="flex max-w-prose flex-col gap-4">
+    <h2 class="text-3xl font-semibold tracking-tight">Readable content</h2>
+    <p class="leading-7">
+        Use semantic headings, paragraphs and lists. Typography is a documented
+        composition, not an installed primitive.
+    </p>
+    <blockquote class="border-l-2 pl-6 italic">
+        Content remains readable in both themes.
+    </blockquote>
+    <ul class="list-disc pl-6">
+        <li>Clear headings</li>
+        <li>Useful descriptions</li>
+    </ul>
+    <p class="text-sm text-muted-foreground">
+        Supporting text and <code class="rounded bg-muted px-1">
+            inline code
+        </code>
+        .
+    </p>
+</article>
+```

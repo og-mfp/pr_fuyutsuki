@@ -1,24 +1,21 @@
 # Empty
 
-Explain an empty collection and its next action. Import from `@/components/ui/empty`.
+Use the Empty component to display an empty state.
+
+Showcase: `/admin/ui/empty`. Source: [ui/components/Empty.svelte](../../resources/js/pages/ui/components/Empty.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/empty). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import * as UI from '@/components/ui/empty';
-    import { Button } from '@/components/ui/button';
+    import * as Empty from '@/components/ui/empty';
 </script>
 
-<UI.Root>
-    <UI.Header>
-        <UI.Title>No projects yet</UI.Title>
-        <UI.Description>Create your first project to get started.</UI.Description>
-    </UI.Header>
-    <UI.Content><Button>Create project</Button></UI.Content>
-</UI.Root>
+<Empty.Root>
+    <Empty.Header>
+        <Empty.Title>Nothing here yet</Empty.Title><Empty.Description>
+            Content will appear here when available.
+        </Empty.Description>
+    </Empty.Header>
+</Empty.Root>
 ```
-
-`EmptyMedia` reserves space for an icon or illustration. Keep the primary next step inside `EmptyContent`.
-
-Named exports: `Empty`, `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription`, `EmptyContent`. Short part names are also exported where applicable; see [the local index](../../resources/js/components/ui/empty/index.ts).
-
-[Official Empty guide](https://www.shadcn-svelte.com/docs/components/empty).

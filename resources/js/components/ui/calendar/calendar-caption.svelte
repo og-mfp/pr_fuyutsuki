@@ -45,24 +45,17 @@
 		{months}
 		{monthFormat}
 		value={month.month}
-		onValueChange={(value) => {
+		onchange={(e) => {
 			if (!placeholder) return;
-			const newPlaceholder = placeholder.set({ month: value });
+			const v = Number.parseInt(e.currentTarget.value);
+			const newPlaceholder = placeholder.set({ month: v });
 			placeholder = newPlaceholder.subtract({ months: monthIndex });
 		}}
 	/>
 {/snippet}
 
 {#snippet YearSelect()}
-	<CalendarYearSelect
-		{years}
-		{yearFormat}
-		value={month.year}
-		onValueChange={(value) => {
-			if (!placeholder) return;
-			placeholder = placeholder.set({ year: value });
-		}}
-	/>
+	<CalendarYearSelect {years} {yearFormat} value={month.year} />
 {/snippet}
 
 {#if captionLayout === "dropdown"}

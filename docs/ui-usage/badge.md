@@ -1,16 +1,23 @@
 # Badge
 
-Use a badge for a short status or category. Import from `@/components/ui/badge`.
+Displays a badge or a component that looks like a badge.
+
+Showcase: `/admin/ui/badge`. Source: [ui/components/Badge.svelte](../../resources/js/pages/ui/components/Badge.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/badge). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
     import { Badge } from '@/components/ui/badge';
 </script>
 
-<Badge variant="secondary">Active</Badge>
-<Badge variant="outline">Draft</Badge>
+<div class="flex flex-wrap gap-2">
+    <Badge>Default</Badge><Badge variant="secondary">Secondary</Badge><Badge
+        variant="destructive"
+    >
+        Destructive
+    </Badge><Badge variant="outline">Outline</Badge><Badge variant="ghost">
+        Ghost
+    </Badge><Badge variant="link">Link</Badge>
+</div>
 ```
-
-- Variants: `default`, `secondary`, `destructive`, `outline`, `ghost`, `link`.
-- Without `href`, it renders a `span`; with `href`, it renders an anchor. Use an actual button for actions.
-- Exports: `Badge`, `badgeVariants`, `BadgeVariant`.

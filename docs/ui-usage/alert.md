@@ -1,19 +1,25 @@
 # Alert
 
-Use an alert for a message that should remain visible in the page. Import from `@/components/ui/alert`.
+Displays a callout for user attention.
+
+Showcase: `/admin/ui/alert`. Source: [ui/components/Alert.svelte](../../resources/js/pages/ui/components/Alert.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/alert). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+    import * as Alert from '@/components/ui/alert';
 </script>
 
-<Alert variant="destructive">
-    <AlertTitle>Could not save</AlertTitle>
-    <AlertDescription>Check the fields and try again.</AlertDescription>
-</Alert>
+<div class="flex flex-col gap-4">
+    <Alert.Root>
+        <Alert.Title>Information</Alert.Title><Alert.Description>
+            Your work is saved locally.
+        </Alert.Description>
+    </Alert.Root><Alert.Root variant="destructive">
+        <Alert.Title>Unable to save</Alert.Title><Alert.Description>
+            Check the highlighted fields before submitting again.
+        </Alert.Description>
+    </Alert.Root>
+</div>
 ```
-
-- `Alert` variants: `default` and `destructive`. The root renders a `div` with `role="alert"`.
-- `AlertAction` adds an action area in the top-right corner.
-- Exports: `Alert`, `AlertTitle`, `AlertDescription`, `AlertAction`, `alertVariants`, `AlertVariant`. The parts also have short `Root`, `Title`, `Description`, and `Action` aliases.
-- For a list of validation errors, the project already has `@/components/AlertError.svelte` built from these parts.

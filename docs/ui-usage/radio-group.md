@@ -1,21 +1,39 @@
 # Radio Group
 
-Pick exactly one option. Import from `@/components/ui/radio-group`.
+A set of checkable buttonsknown as radio buttonswhere no more than one of the buttons can be checked at a time.
+
+Showcase: `/admin/ui/radio-group`. Source: [ui/components/RadioGroup.svelte](../../resources/js/pages/ui/components/RadioGroup.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/radio-group). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import * as UI from '@/components/ui/radio-group';
-    let plan = $state('starter');
+    import * as Field from '@/components/ui/field';
+    import * as RadioGroup from '@/components/ui/radio-group';
+    let value = $state('one');
 </script>
 
-<UI.Root bind:value={plan} aria-label="Plan">
-    <div class="flex items-center gap-2"><UI.Item id="starter" value="starter" /><label for="starter">Starter</label></div>
-    <div class="flex items-center gap-2"><UI.Item id="team" value="team" /><label for="team">Team</label></div>
-</UI.Root>
+<Field.Set>
+    <Field.Legend variant="label">Choose one</Field.Legend><RadioGroup.Root
+        bind:value
+    >
+        <Field.Group class="gap-3">
+            <Field.Field orientation="horizontal">
+                <RadioGroup.Item value="one" id="radio-one" /><Field.Label
+                    for="radio-one"
+                >
+                    First
+                </Field.Label>
+            </Field.Field><Field.Field orientation="horizontal">
+                <RadioGroup.Item value="two" id="radio-two" /><Field.Label
+                    for="radio-two"
+                >
+                    Second
+                </Field.Label>
+            </Field.Field>
+        </Field.Group>
+    </RadioGroup.Root>
+</Field.Set>
+
+<p class="mt-3" role="status">Current value: {value || 'Empty'}</p>
 ```
-
-Use a `name` on the root when the selection is part of a native form.
-
-Named exports: `RadioGroup`, `RadioGroupItem`. Short part names are also exported where applicable; see [the local index](../../resources/js/components/ui/radio-group/index.ts).
-
-[Official Radio Group guide](https://www.shadcn-svelte.com/docs/components/radio-group).

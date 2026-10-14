@@ -23,7 +23,7 @@
 	bind:ref
 	class={cn(
 		buttonVariants({ variant }),
-		"pointer-events-auto size-(--cell-size) bg-transparent p-0 select-none disabled:opacity-50",
+		"size-(--cell-size) bg-transparent p-0 select-none disabled:opacity-50",
 		"rtl:rotate-180",
 		className
 	)}

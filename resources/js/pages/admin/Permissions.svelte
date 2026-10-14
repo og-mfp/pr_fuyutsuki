@@ -2,7 +2,7 @@
     import { Link, page } from '@inertiajs/svelte';
     import { columnFilteringFeature, columnVisibilityFeature, createFilteredRowModel, createPaginatedRowModel, createSortedRowModel, createTable, FlexRender, rowPaginationFeature, rowSortingFeature, tableFeatures, type ColumnDef } from '@tanstack/svelte-table';
     import AppHead from '@/components/AppHead.svelte';
-    import { DataTable } from '@/components/ui/data-table';
+    import DataTable from '@/components/shared/DataTable.svelte';
     import { can } from '@/lib/can';
     import { index as groupsRoute } from '@/routes/admin/groups';
 

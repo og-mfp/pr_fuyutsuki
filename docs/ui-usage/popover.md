@@ -1,25 +1,28 @@
 # Popover
 
-Show anchored interactive content. Import from `@/components/ui/popover`.
+Displays rich content in a portal, triggered by a button.
+
+Showcase: `/admin/ui/popover`. Source: [ui/components/Popover.svelte](../../resources/js/pages/ui/components/Popover.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/popover). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import * as UI from '@/components/ui/popover';
     import { Button } from '@/components/ui/button';
+    import * as Popover from '@/components/ui/popover';
 </script>
 
-<UI.Root>
-    <UI.Trigger>
-        {#snippet child({ props })}<Button variant="outline" {...props}>Filters</Button>{/snippet}
-    </UI.Trigger>
-    <UI.Content>
-        <UI.Header><UI.Title>Filters</UI.Title><UI.Description>Refine results.</UI.Description></UI.Header>
-    </UI.Content>
-</UI.Root>
+<Popover.Root>
+    <Popover.Trigger>
+        {#snippet child({ props })}<Button variant="outline" {...props}>
+                Open popover
+            </Button>{/snippet}
+    </Popover.Trigger><Popover.Content>
+        <Popover.Header>
+            <Popover.Title>Popover</Popover.Title><Popover.Description>
+                More information here.
+            </Popover.Description>
+        </Popover.Header>
+    </Popover.Content>
+</Popover.Root>
 ```
-
-`Popover` supports `bind:open`. Forward trigger props through the `child` snippet; `PopoverClose` and `PopoverPortal` are also exported.
-
-Named exports: `Popover`, `PopoverContent`, `PopoverDescription`, `PopoverHeader`, `PopoverTitle`, `PopoverTrigger`, `PopoverClose`, `PopoverPortal`. Short part names are also exported where applicable; see [the local index](../../resources/js/components/ui/popover/index.ts).
-
-[Official Popover guide](https://www.shadcn-svelte.com/docs/components/popover).

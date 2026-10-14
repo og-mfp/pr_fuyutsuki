@@ -1,19 +1,24 @@
 # Collapsible
 
-Use a collapsible section to reveal optional content. Import from `@/components/ui/collapsible`.
+An interactive component which expands/collapses a panel.
+
+Showcase: `/admin/ui/collapsible`. Source: [ui/components/Collapsible.svelte](../../resources/js/pages/ui/components/Collapsible.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/collapsible). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@/components/ui/collapsible';
-    let open = $state(false);
+    import { Button } from '@/components/ui/button';
+    import * as Collapsible from '@/components/ui/collapsible';
 </script>
 
-<Collapsible bind:open>
-    <CollapsibleTrigger>Advanced settings</CollapsibleTrigger>
-    <CollapsibleContent>Additional options go here.</CollapsibleContent>
-</Collapsible>
+<Collapsible.Root class="flex max-w-sm flex-col gap-3">
+    <Collapsible.Trigger>
+        {#snippet child({ props })}<Button variant="outline" {...props}>
+                Show details
+            </Button>{/snippet}
+    </Collapsible.Trigger><Collapsible.Content>
+        These details can be expanded and collapsed.
+    </Collapsible.Content>
+</Collapsible.Root>
 ```
-
-- `open` is bindable if other UI needs to control the section.
-- `CollapsibleTrigger` supplies keyboard interaction and expanded state; keep it as the control for `CollapsibleContent`.
-- Exports: `Collapsible`, `CollapsibleTrigger`, `CollapsibleContent`, plus `Root`, `Trigger`, `Content` aliases.

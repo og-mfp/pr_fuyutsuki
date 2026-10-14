@@ -32,6 +32,7 @@
             type="button"
             variant={appearance.value === value ? 'secondary' : 'ghost'}
             onclick={() => handleAppearanceChange(value)}
+            aria-pressed={appearance.value === value}
             class="px-3.5"
         >
             <Icon class="-ml-1 h-4 w-4" />

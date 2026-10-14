@@ -1,9 +1,0 @@
-<script lang="ts">
-    import * as Item from '@/components/ui/item';
-</script>
-
-<div class="flex max-w-lg flex-col gap-2">
-    <Item.Root><Item.Content><Item.Title>Default item</Item.Title><Item.Description>Transparent container.</Item.Description></Item.Content></Item.Root>
-    <Item.Root variant="outline"><Item.Content><Item.Title>Outline item</Item.Title><Item.Description>Visible border.</Item.Description></Item.Content></Item.Root>
-    <Item.Root variant="muted"><Item.Content><Item.Title>Muted item</Item.Title><Item.Description>Subtle background.</Item.Description></Item.Content></Item.Root>
-</div>

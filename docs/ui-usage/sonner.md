@@ -1,6 +1,10 @@
 # Sonner
 
-`Toaster` is the themed toast container. Import it from `@/components/ui/sonner`. The app layouts already mount one, so page components can call `toast` directly.
+An opinionated toast component for Svelte.
+
+Showcase: `/admin/ui/sonner`. Source: [ui/components/Sonner.svelte](../../resources/js/pages/ui/components/Sonner.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/sonner). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
@@ -8,9 +12,29 @@
     import { Button } from '@/components/ui/button';
 </script>
 
-<Button onclick={() => toast.success('Saved')}>Show toast</Button>
+<div class="flex flex-wrap gap-3">
+    <Button onclick={() => toast('Hello from the catalog')}>
+        Default
+    </Button><Button
+        variant="outline"
+        onclick={() => toast.success('Changes saved')}
+    >
+        Success
+    </Button><Button
+        variant="outline"
+        onclick={() => toast.warning('Review your changes')}
+    >
+        Warning
+    </Button><Button
+        variant="outline"
+        onclick={() => toast.info('More information')}
+    >
+        Information
+    </Button><Button
+        variant="destructive"
+        onclick={() => toast.error('Example error')}
+    >
+        Error
+    </Button>
+</div>
 ```
-
-- Use `toast.error(...)` for failed actions and `toast.success(...)` after confirmed success.
-- If you build a new layout without the existing app layout, mount `<Toaster />` once in that layout. The wrapper follows the current theme and accepts the underlying Sonner toaster props.
-- Export: `Toaster`.

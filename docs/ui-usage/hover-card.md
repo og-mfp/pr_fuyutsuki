@@ -1,20 +1,24 @@
 # Hover Card
 
-Preview a linked resource on hover or focus. Import from `@/components/ui/hover-card`.
+For sighted users to preview content available behind a link.
+
+Showcase: `/admin/ui/hover-card`. Source: [ui/components/HoverCard.svelte](../../resources/js/pages/ui/components/HoverCard.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/hover-card). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import * as UI from '@/components/ui/hover-card';
+    import { Button } from '@/components/ui/button';
+    import * as HoverCard from '@/components/ui/hover-card';
 </script>
 
-<UI.Root>
-    <UI.Trigger href="/people/ada">Ada</UI.Trigger>
-    <UI.Content>Ada is the project owner.</UI.Content>
-</UI.Root>
+<HoverCard.Root>
+    <HoverCard.Trigger>
+        {#snippet child({ props })}<Button variant="link" {...props}>
+                Hover for details
+            </Button>{/snippet}
+    </HoverCard.Trigger><HoverCard.Content>
+        More information appears on hover.
+    </HoverCard.Content>
+</HoverCard.Root>
 ```
-
-`HoverCardContent` is portaled automatically. Keep the trigger useful as a normal link for touch users.
-
-Named exports: `HoverCard`, `HoverCardContent`, `HoverCardTrigger`, `HoverCardPortal`. Short part names are also exported where applicable; see [the local index](../../resources/js/components/ui/hover-card/index.ts).
-
-[Official Hover Card guide](https://www.shadcn-svelte.com/docs/components/hover-card).

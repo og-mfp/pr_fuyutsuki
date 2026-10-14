@@ -1,31 +1,45 @@
 # Sheet
 
-Use a sheet for a panel that enters from an edge. Import from `@/components/ui/sheet`.
+Extends the Dialog component to display content that complements the main content of the screen.
+
+Showcase: `/admin/ui/sheet`. Source: [ui/components/Sheet.svelte](../../resources/js/pages/ui/components/Sheet.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/sheet). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
     import { Button } from '@/components/ui/button';
-    import { Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFooter, SheetClose } from '@/components/ui/sheet';
+    import * as Sheet from '@/components/ui/sheet';
+
+    const sides = ['top', 'right', 'bottom', 'left'] as const;
 </script>
 
-<Sheet>
-    <SheetTrigger>
-        {#snippet child({ props })}<Button {...props}>Open filters</Button>{/snippet}
-    </SheetTrigger>
-    <SheetContent side="right">
-        <SheetHeader>
-            <SheetTitle>Filters</SheetTitle>
-            <SheetDescription>Choose which results to show.</SheetDescription>
-        </SheetHeader>
-        <SheetFooter>
-            <SheetClose>
-                {#snippet child({ props })}<Button {...props}>Done</Button>{/snippet}
-            </SheetClose>
-        </SheetFooter>
-    </SheetContent>
-</Sheet>
+<div class="flex flex-wrap gap-2">
+    {#each sides as side (side)}
+        <Sheet.Root>
+            <Sheet.Trigger>
+                {#snippet child({ props })}
+                    <Button variant="outline" {...props}>
+                        Open {side} sheet
+                    </Button>
+                {/snippet}
+            </Sheet.Trigger>
+            <Sheet.Content {side}>
+                <Sheet.Header>
+                    <Sheet.Title>Example sheet</Sheet.Title>
+                    <Sheet.Description>
+                        This panel opens from the {side} edge.
+                    </Sheet.Description>
+                </Sheet.Header>
+                <Sheet.Footer>
+                    <Sheet.Close>
+                        {#snippet child({ props })}
+                            <Button variant="outline" {...props}>Close</Button>
+                        {/snippet}
+                    </Sheet.Close>
+                </Sheet.Footer>
+            </Sheet.Content>
+        </Sheet.Root>
+    {/each}
+</div>
 ```
-
-- `Sheet` supports `bind:open`. `SheetContent` sides: `right` (default), `left`, `top`, `bottom`.
-- `SheetContent` supplies its portal, overlay, and close button. Set `showCloseButton={false}` when providing your own close control. Include a title and description for accessible context.
-- Exports: `Sheet`, `SheetTrigger`, `SheetContent`, `SheetHeader`, `SheetTitle`, `SheetDescription`, `SheetFooter`, `SheetClose`, `SheetPortal`, `SheetOverlay`, plus short part aliases.

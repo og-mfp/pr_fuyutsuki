@@ -3,7 +3,7 @@
     import { columnVisibilityFeature, createTable, FlexRender, tableFeatures, type ColumnDef } from '@tanstack/svelte-table';
     import AppHead from '@/components/AppHead.svelte';
     import { Button } from '@/components/ui/button';
-    import { DataTable } from '@/components/ui/data-table';
+    import DataTable from '@/components/shared/DataTable.svelte';
     import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';

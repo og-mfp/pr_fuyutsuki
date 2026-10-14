@@ -1,22 +1,37 @@
 # Item
 
-Display one structured record with optional actions. Import from `@/components/ui/item`.
+A versatile component for displaying content with media, title, description, and actions.
+
+Showcase: `/admin/ui/item`. Source: [ui/components/Item.svelte](../../resources/js/pages/ui/components/Item.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/item). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import * as UI from '@/components/ui/item';
+    import * as Item from '@/components/ui/item';
 </script>
 
-<UI.Root variant="outline">
-    <UI.Content>
-        <UI.Title>Starter plan</UI.Title>
-        <UI.Description>For small teams.</UI.Description>
-    </UI.Content>
-</UI.Root>
+<div class="flex max-w-lg flex-col gap-2">
+    <Item.Root>
+        <Item.Content>
+            <Item.Title>Default item</Item.Title><Item.Description>
+                Transparent container.
+            </Item.Description>
+        </Item.Content>
+    </Item.Root>
+    <Item.Root variant="outline">
+        <Item.Content>
+            <Item.Title>Outline item</Item.Title><Item.Description>
+                Visible border.
+            </Item.Description>
+        </Item.Content>
+    </Item.Root>
+    <Item.Root variant="muted">
+        <Item.Content>
+            <Item.Title>Muted item</Item.Title><Item.Description>
+                Subtle background.
+            </Item.Description>
+        </Item.Content>
+    </Item.Root>
+</div>
 ```
-
-`ItemMedia`, `ItemActions`, `ItemHeader`, `ItemFooter`, `ItemGroup`, and `ItemSeparator` support more detailed records.
-
-Named exports: `Item`, `ItemGroup`, `ItemSeparator`, `ItemHeader`, `ItemFooter`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`, `ItemMedia`. Short part names are also exported where applicable; see [the local index](../../resources/js/components/ui/item/index.ts).
-
-[Official Item guide](https://www.shadcn-svelte.com/docs/components/item).

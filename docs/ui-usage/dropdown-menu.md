@@ -1,27 +1,48 @@
-# Dropdown menu
+# Dropdown Menu
 
-Use a dropdown menu for a list of actions. Import from `@/components/ui/dropdown-menu`.
+Displays a menu to the user such as a set of actions or functions triggered by a button.
+
+Showcase: `/admin/ui/dropdown-menu`. Source: [ui/components/DropdownMenu.svelte](../../resources/js/pages/ui/components/DropdownMenu.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/dropdown-menu). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
     import { Button } from '@/components/ui/button';
-    import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+    import * as DropdownMenu from '@/components/ui/dropdown-menu';
+    let action = $state('None');
+    let notifications = $state(true);
 </script>
 
-<DropdownMenu>
-    <DropdownMenuTrigger>
-        {#snippet child({ props })}<Button variant="outline" {...props}>Actions</Button>{/snippet}
-    </DropdownMenuTrigger>
-    <DropdownMenuContent>
-        <DropdownMenuLabel>Project</DropdownMenuLabel>
-        <DropdownMenuItem onclick={() => console.log('Edit')}>Edit</DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive">Delete</DropdownMenuItem>
-    </DropdownMenuContent>
-</DropdownMenu>
+<div class="flex flex-col gap-4">
+    <DropdownMenu.Root>
+        <DropdownMenu.Trigger>
+            {#snippet child({ props })}<Button {...props} variant="outline">
+                    Open actions
+                </Button>{/snippet}
+        </DropdownMenu.Trigger><DropdownMenu.Content>
+            <DropdownMenu.Group>
+                <DropdownMenu.Label>
+                    Actions
+                </DropdownMenu.Label><DropdownMenu.Item
+                    onSelect={() => (action = 'Profile')}
+                >
+                    Profile
+                </DropdownMenu.Item><DropdownMenu.Item
+                    onSelect={() => (action = 'Settings')}
+                >
+                    Settings
+                </DropdownMenu.Item><DropdownMenu.Item disabled>
+                    Unavailable
+                </DropdownMenu.Item>
+            </DropdownMenu.Group><DropdownMenu.Separator
+            /><DropdownMenu.CheckboxItem bind:checked={notifications}>
+                Notifications
+            </DropdownMenu.CheckboxItem>
+        </DropdownMenu.Content>
+    </DropdownMenu.Root>
+    <p role="status">
+        Action: {action}. Notifications: {notifications ? 'on' : 'off'}.
+    </p>
+</div>
 ```
-
-- `DropdownMenu` supports `bind:open`. Forward the trigger's `child` props to an existing button or link.
-- For choices, use `DropdownMenuCheckboxItem` with `bind:checked`, or `DropdownMenuRadioGroup` with `DropdownMenuRadioItem` and a bound value. `DropdownMenuCheckboxGroup` is also available.
-- For nesting, use `DropdownMenuSub`, `DropdownMenuSubTrigger`, and `DropdownMenuSubContent`. Grouping and decoration parts are `DropdownMenuGroup`, `DropdownMenuGroupHeading`, `DropdownMenuShortcut`, and `DropdownMenuPortal`.
-- Exports: all parts named above, plus `DropdownMenuContent`, `DropdownMenuItem`, `DropdownMenuLabel`, `DropdownMenuSeparator`, and short part aliases. See `resources/js/components/UserMenuContent.svelte` for a project example.

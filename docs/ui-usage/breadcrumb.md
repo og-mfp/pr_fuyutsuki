@@ -1,21 +1,23 @@
 # Breadcrumb
 
-Use breadcrumbs to show a page's location in a hierarchy. Import from `@/components/ui/breadcrumb`.
+Displays the path to the current resource using a hierarchy of links.
+
+Showcase: `/admin/ui/breadcrumb`. Source: [ui/components/Breadcrumb.svelte](../../resources/js/pages/ui/components/Breadcrumb.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/breadcrumb). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import { Breadcrumb, BreadcrumbList, BreadcrumbItem, BreadcrumbLink, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
+    import * as Breadcrumb from '@/components/ui/breadcrumb';
 </script>
 
-<Breadcrumb>
-    <BreadcrumbList>
-        <BreadcrumbItem><BreadcrumbLink href="/projects">Projects</BreadcrumbLink></BreadcrumbItem>
-        <BreadcrumbSeparator />
-        <BreadcrumbItem><BreadcrumbPage>Overview</BreadcrumbPage></BreadcrumbItem>
-    </BreadcrumbList>
-</Breadcrumb>
+<Breadcrumb.Root>
+    <Breadcrumb.List>
+        <Breadcrumb.Item>
+            <Breadcrumb.Link href="/admin/ui">UI</Breadcrumb.Link>
+        </Breadcrumb.Item><Breadcrumb.Separator /><Breadcrumb.Item>
+            <Breadcrumb.Page>Breadcrumb</Breadcrumb.Page>
+        </Breadcrumb.Item>
+    </Breadcrumb.List>
+</Breadcrumb.Root>
 ```
-
-- Use `BreadcrumbLink` for ancestors and `BreadcrumbPage` for the current page. `BreadcrumbEllipsis` represents omitted levels.
-- `BreadcrumbLink` accepts a `child` snippet for an Inertia `Link`; see `@/components/Breadcrumbs.svelte` for the project pattern.
-- Exports: `Breadcrumb`, `BreadcrumbList`, `BreadcrumbItem`, `BreadcrumbLink`, `BreadcrumbPage`, `BreadcrumbSeparator`, `BreadcrumbEllipsis`, plus short part aliases.

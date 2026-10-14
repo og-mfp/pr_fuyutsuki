@@ -18,7 +18,7 @@
     import PasswordInput from '@/components/PasswordInput.svelte';
     import { Button } from '@/components/ui/button';
     import { Checkbox } from '@/components/ui/checkbox';
-    import { DataTable } from '@/components/ui/data-table';
+    import DataTable from '@/components/shared/DataTable.svelte';
     import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
     import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
     import { Input } from '@/components/ui/input';
@@ -68,7 +68,7 @@
         {#if can(permissions, 'users.create')}
             <Dialog bind:open={createOpen}>
                 <DialogTrigger>{#snippet child({ props })}<Button {...props}>Create user</Button>{/snippet}</DialogTrigger>
-                <DialogContent static class="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+                <DialogContent escapeKeydownBehavior="ignore" interactOutsideBehavior="ignore" class="max-h-[90vh] overflow-y-auto sm:max-w-xl">
                     <DialogHeader><DialogTitle>Create user</DialogTitle><DialogDescription>Add a user and optionally assign their initial groups.</DialogDescription></DialogHeader>
                     <Form {...store.form()} resetOnSuccess onSuccess={() => (createOpen = false)} class="grid gap-3">
                         {#snippet children({ errors, processing })}
@@ -132,7 +132,7 @@
     </div>
 
     <Dialog bind:open={editOpen}>
-        <DialogContent static class="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+        <DialogContent escapeKeydownBehavior="ignore" interactOutsideBehavior="ignore" class="max-h-[90vh] overflow-y-auto sm:max-w-xl">
             {#if selectedUser}
                 {@const user = selectedUser}
                 <DialogHeader><DialogTitle>Edit {user.name}</DialogTitle><DialogDescription>Update the user account and group assignments.</DialogDescription></DialogHeader>

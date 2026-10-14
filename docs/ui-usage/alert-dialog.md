@@ -1,29 +1,35 @@
 # Alert Dialog
 
-Confirm a consequential action. Import from `@/components/ui/alert-dialog`.
+A modal dialog that interrupts the user with important content and expects a response.
+
+Showcase: `/admin/ui/alert-dialog`. Source: [ui/components/AlertDialog.svelte](../../resources/js/pages/ui/components/AlertDialog.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/alert-dialog). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import * as UI from '@/components/ui/alert-dialog';
+    import * as AlertDialog from '@/components/ui/alert-dialog';
     import { Button } from '@/components/ui/button';
 </script>
 
-<UI.Root>
-    <UI.Trigger>
-        {#snippet child({ props })}<Button variant="destructive" {...props}>Delete</Button>{/snippet}
-    </UI.Trigger>
-    <UI.Content>
-        <UI.Header>
-            <UI.Title>Delete project?</UI.Title>
-            <UI.Description>This action cannot be undone.</UI.Description>
-        </UI.Header>
-        <UI.Footer><UI.Cancel>Cancel</UI.Cancel><UI.Action>Delete</UI.Action></UI.Footer>
-    </UI.Content>
-</UI.Root>
+<AlertDialog.Root>
+    <AlertDialog.Trigger>
+        {#snippet child({ props })}<Button variant="outline" {...props}>
+                Open alert dialog
+            </Button>{/snippet}
+    </AlertDialog.Trigger>
+    <AlertDialog.Content>
+        <AlertDialog.Header>
+            <AlertDialog.Title>
+                Continue?
+            </AlertDialog.Title><AlertDialog.Description>
+                This is an alert dialog.
+            </AlertDialog.Description>
+        </AlertDialog.Header><AlertDialog.Footer>
+            <AlertDialog.Cancel>Cancel</AlertDialog.Cancel><AlertDialog.Action>
+                Continue
+            </AlertDialog.Action>
+        </AlertDialog.Footer>
+    </AlertDialog.Content>
+</AlertDialog.Root>
 ```
-
-Put the actual server mutation in the action handler. Include both title and description for accessible context.
-
-Named exports: `AlertDialog`, `AlertDialogTitle`, `AlertDialogAction`, `AlertDialogCancel`, `AlertDialogPortal`, `AlertDialogFooter`, `AlertDialogHeader`, `AlertDialogTrigger`, `AlertDialogOverlay`, `AlertDialogContent`, `AlertDialogDescription`, `AlertDialogMedia`. Short part names are also exported where applicable; see [the local index](../../resources/js/components/ui/alert-dialog/index.ts).
-
-[Official Alert Dialog guide](https://www.shadcn-svelte.com/docs/components/alert-dialog).

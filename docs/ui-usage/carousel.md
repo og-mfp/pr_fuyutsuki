@@ -1,24 +1,25 @@
 # Carousel
 
-Present a horizontally scrollable series. Import from `@/components/ui/carousel`.
+A carousel with motion and swipe built using Embla.
+
+Showcase: `/admin/ui/carousel`. Source: [ui/components/Carousel.svelte](../../resources/js/pages/ui/components/Carousel.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/carousel). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import * as UI from '@/components/ui/carousel';
+    import * as Carousel from '@/components/ui/carousel';
 </script>
 
-<UI.Root class="w-64">
-    <UI.Content>
-        <UI.Item>First slide</UI.Item>
-        <UI.Item>Second slide</UI.Item>
-    </UI.Content>
-    <UI.Previous aria-label="Previous slide" />
-    <UI.Next aria-label="Next slide" />
-</UI.Root>
+<Carousel.Root class="mx-auto w-[calc(100%_-_5rem)] max-w-xs">
+    <Carousel.Content>
+        {#each [1, 2, 3] as number}<Carousel.Item>
+                <div
+                    class="flex aspect-video items-center justify-center rounded-lg bg-muted text-2xl"
+                >
+                    {number}
+                </div>
+            </Carousel.Item>{/each}
+    </Carousel.Content><Carousel.Previous /><Carousel.Next />
+</Carousel.Root>
 ```
-
-The root supports `orientation="vertical"`, Embla `opts`, and `setApi` for programmatic control.
-
-Named exports: `Carousel`, `CarouselContent`, `CarouselItem`, `CarouselPrevious`, `CarouselNext`. Short part names are also exported where applicable; see [the local index](../../resources/js/components/ui/carousel/index.ts).
-
-[Official Carousel guide](https://www.shadcn-svelte.com/docs/components/carousel).

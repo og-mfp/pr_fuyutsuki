@@ -1,0 +1,165 @@
+import { expect, test, type Page } from '@playwright/test';
+import catalog from '../../resources/js/lib/ui-catalog.json' with { type: 'json' };
+
+async function login(page: Page) {
+    await page.goto('/login');
+    await page.getByLabel('Email address').fill('catalog@example.test');
+    await page
+        .getByLabel('Password', { exact: true })
+        .fill('catalog-test-password');
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expect(page).toHaveURL(/dashboard/);
+}
+
+test.beforeEach(async ({ page }) => login(page));
+
+test('every catalog entry renders without browser errors', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    for (const entry of catalog) {
+        const response = await page.goto(`/admin/ui/${entry.slug}`);
+        expect(response?.status(), entry.slug).toBe(200);
+        await expect(
+            page.getByRole('heading', {
+                name: entry.name,
+                exact: true,
+                level: 1,
+            }),
+        ).toBeVisible();
+        await expect(
+            page.getByRole('link', { name: 'Back to catalog' }),
+        ).toBeVisible();
+    }
+    expect(errors).toEqual([]);
+});
+
+test('catalog search, dark mode and mobile navigation', async ({ page }) => {
+    await page.goto('/admin/ui');
+    await page.getByLabel('Search components').fill('checkbox');
+    await expect(
+        page.locator('main a[href$="/admin/ui/checkbox"]'),
+    ).toHaveCount(1);
+    await expect(page.locator('main a[href$="/admin/ui/dialog"]')).toHaveCount(
+        0,
+    );
+    await page.getByRole('button', { name: 'Dark', exact: true }).click();
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await page.reload();
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(
+        await page.evaluate(
+            () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+    ).toBe(true);
+});
+
+test('dialog traps focus, saves values and restores focus', async ({
+    page,
+}) => {
+    await page.goto('/admin/ui/dialog');
+    const trigger = page.getByRole('button', { name: 'Edit profile example' });
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    for (let i = 0; i < 8; i++) {
+        await page.keyboard.press('Tab');
+        expect(
+            await dialog.evaluate((element) =>
+                element.contains(document.activeElement),
+            ),
+        ).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await page.getByLabel('Name', { exact: true }).fill('Grace');
+    await page.getByRole('button', { name: 'Save example' }).click();
+    await expect(
+        page.getByText('Saved name: Grace', { exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Protected form example' }).click();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeVisible();
+    await dialog
+        .getByRole('button', { name: 'Close', exact: true })
+        .last()
+        .click();
+    await expect(dialog).toHaveCount(0);
+});
+
+test('menus and select support keyboard navigation; checkbox submits', async ({
+    page,
+}) => {
+    await page.goto('/admin/ui/dropdown-menu');
+    await page.getByRole('button', { name: 'Open actions' }).focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('menu')).toBeVisible();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(/Action: (Profile|Settings)\./)).toBeVisible();
+    await page.goto('/admin/ui/select');
+    await page.getByLabel('Frequency', { exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Submit selection' }).click();
+    await expect(
+        page.getByText('Submitted: weekly', { exact: true }),
+    ).toBeVisible();
+    await page.goto('/admin/ui/checkbox');
+    await page
+        .getByRole('checkbox', { name: 'Unchecked', exact: true })
+        .focus();
+    await page.keyboard.press('Space');
+    await page.getByRole('button', { name: 'Submit checkbox' }).click();
+    await expect(
+        page.getByText('Submitted: Accepted', { exact: true }),
+    ).toBeVisible();
+});
+
+test('table controls and preserved application pages render', async ({
+    page,
+}) => {
+    await page.goto('/admin/ui/data-table');
+    await page.getByRole('button', { name: 'Sort by Name' }).click();
+    await page.getByLabel('Filter names').fill('Grace');
+    await expect(
+        page.getByRole('cell', { name: 'Grace', exact: true }),
+    ).toBeVisible();
+    await expect(
+        page.getByRole('cell', { name: 'Ada', exact: true }),
+    ).toHaveCount(0);
+    await page.getByLabel('Filter names').fill('');
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(page.getByText('5 rows · Page 2 of 3')).toBeVisible();
+    await page.getByRole('button', { name: 'Columns', exact: true }).click();
+    await page
+        .getByRole('menuitemcheckbox', { name: 'Status', exact: true })
+        .click();
+    await expect(
+        page.getByRole('columnheader', { name: /Status/ }),
+    ).toHaveCount(0);
+    for (const path of [
+        '/dashboard',
+        '/settings/profile',
+        '/admin',
+        '/admin/users',
+        '/admin/groups',
+        '/admin/permissions',
+        '/admin/configuration',
+        '/admin/activity-logs',
+    ]) {
+        expect((await page.goto(path))?.status(), path).toBe(200);
+        await expect(page.locator('body')).not.toContainText(
+            'Internal Server Error',
+        );
+    }
+});

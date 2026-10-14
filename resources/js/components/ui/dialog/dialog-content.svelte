@@ -14,15 +14,11 @@
 		portalProps,
 		children,
 		showCloseButton = true,
-		static: isStatic = false,
-		onEscapeKeydown,
-		onInteractOutside,
 		...restProps
 	}: WithoutChildrenOrChild<DialogPrimitive.ContentProps> & {
 		portalProps?: WithoutChildrenOrChild<ComponentProps<typeof DialogPortal>>;
 		children: Snippet;
 		showCloseButton?: boolean;
-		static?: boolean;
 	} = $props();
 </script>
 
@@ -31,24 +27,8 @@
 	<DialogPrimitive.Content
 		bind:ref
 		data-slot="dialog-content"
-		onEscapeKeydown={(event) => {
-			onEscapeKeydown?.(event);
-			if (isStatic) event.preventDefault();
-		}}
-		onInteractOutside={(event) => {
-			onInteractOutside?.(event);
-			if (isStatic) {
-				event.preventDefault();
-				if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-					ref?.animate(
-						[{ boxShadow: '0 0 0 0 var(--ring)' }, { boxShadow: '0 0 0 4px var(--ring)' }, { boxShadow: '0 0 0 0 var(--ring)' }],
-						{ duration: 350 }
-					);
-				}
-			}
-		}}
 		class={cn(
-			"bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-90 data-[state=open]:duration-120 data-[state=open]:ease-out data-[state=closed]:duration-100 data-[state=closed]:ease-in ring-foreground/10 grid max-w-[calc(100%_-_2rem)] gap-4 rounded-xl p-4 text-sm ring-1 sm:max-w-sm fixed top-1/2 left-1/2 z-50 w-full -translate-x-1/2 -translate-y-1/2 outline-none",
+			"bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 ring-foreground/10 grid max-w-[calc(100%_-_2rem)] gap-4 rounded-xl p-4 text-sm ring-1 duration-100 sm:max-w-sm fixed top-1/2 left-1/2 z-50 w-full -translate-x-1/2 -translate-y-1/2 outline-none",
 			className
 		)}
 		{...restProps}

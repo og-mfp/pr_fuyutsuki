@@ -13,6 +13,7 @@
 <div class="space-y-4 p-4">
     <h1 class="text-2xl font-semibold">Administration</h1>
     <nav class="flex gap-4" aria-label="Administration">
+        <Link href="/admin/ui">UI components</Link>
         {#if can(abilities, 'users.view')}<Link href={users()}>Users</Link>{/if}
         {#if can(abilities, 'groups.view')}<Link href={groups()}>Groups</Link>{/if}
         {#if can(abilities, 'permissions.view')}<Link href={permissions()}>Permissions</Link>{/if}

@@ -1,23 +1,37 @@
 # Pagination
 
-Navigate pages of a result set. Import from `@/components/ui/pagination`.
+Pagination with page navigation, next and previous links.
+
+Showcase: `/admin/ui/pagination`. Source: [ui/components/Pagination.svelte](../../resources/js/pages/ui/components/Pagination.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/pagination). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import * as UI from '@/components/ui/pagination';
+    import * as Pagination from '@/components/ui/pagination';
     let page = $state(1);
 </script>
 
-<UI.Root count={100} perPage={10} bind:page>
-    <UI.Content>
-        <UI.Item><UI.Previous /></UI.Item>
-        <UI.Item><UI.Next /></UI.Item>
-    </UI.Content>
-</UI.Root>
+<div class="flex flex-col gap-4">
+    <Pagination.Root count={50} perPage={10} bind:page>
+        {#snippet children({ pages, currentPage })}<Pagination.Content>
+                <Pagination.Item>
+                    <Pagination.Previous />
+                </Pagination.Item>{#each pages as item (item.key)}{#if item.type === 'ellipsis'}<Pagination.Item
+                        >
+                            <Pagination.Ellipsis />
+                        </Pagination.Item>{:else}<Pagination.Item>
+                            <Pagination.Link
+                                page={item}
+                                isActive={currentPage === item.value}
+                            >
+                                {item.value}
+                            </Pagination.Link>
+                        </Pagination.Item>{/if}{/each}<Pagination.Item>
+                    <Pagination.Next />
+                </Pagination.Item>
+            </Pagination.Content>{/snippet}
+    </Pagination.Root>
+    <p role="status">Page {page} of 5</p>
+</div>
 ```
-
-`count` is the total item count and `perPage` is the page size. Use the `children` snippet from the root for numbered `PaginationLink` elements; its `page` and `isActive` props are required.
-
-Named exports: `Pagination`, `PaginationContent`, `PaginationItem`, `PaginationLink`, `PaginationPrevButton`, `PaginationNextButton`, `PaginationEllipsis`, `PaginationPrevious`, `PaginationNext`. Short part names are also exported where applicable; see [the local index](../../resources/js/components/ui/pagination/index.ts).
-
-[Official Pagination guide](https://www.shadcn-svelte.com/docs/components/pagination).

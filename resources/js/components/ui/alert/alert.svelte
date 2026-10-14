@@ -6,11 +6,7 @@
 		variants: {
 			variant: {
 				default: "bg-card text-card-foreground",
-				warning: "border-warning/40 bg-warning/10 text-warning *:data-[slot=alert-description]:text-warning/90",
-				danger: "border-destructive/40 bg-destructive/10 text-destructive *:data-[slot=alert-description]:text-destructive/90",
-				success: "border-success/40 bg-success/10 text-success *:data-[slot=alert-description]:text-success/90",
-				info: "border-info/40 bg-info/10 text-info *:data-[slot=alert-description]:text-info/90",
-				destructive: "border-destructive/40 bg-destructive/10 text-destructive *:data-[slot=alert-description]:text-destructive/90",
+				destructive: "text-destructive bg-card *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current",
 			},
 		},
 		defaultVariants: {

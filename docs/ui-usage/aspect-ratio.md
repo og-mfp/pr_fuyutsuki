@@ -1,19 +1,28 @@
 # Aspect Ratio
 
-Keep media at a fixed ratio. Import from `@/components/ui/aspect-ratio`.
+Displays content within a desired ratio.
+
+Showcase: `/admin/ui/aspect-ratio`. Source: [ui/components/AspectRatio.svelte](../../resources/js/pages/ui/components/AspectRatio.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/aspect-ratio). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import * as UI from '@/components/ui/aspect-ratio';
+    import { AspectRatio } from '@/components/ui/aspect-ratio';
 </script>
 
-<UI.AspectRatio ratio={16 / 9}>
-    <img src="/images/preview.jpg" alt="Project preview" class="size-full object-cover" />
-</UI.AspectRatio>
+<div class="grid max-w-2xl gap-4 sm:grid-cols-2">
+    <AspectRatio
+        ratio={16 / 9}
+        class="rounded-lg bg-muted flex items-center justify-center"
+    >
+        16:9
+    </AspectRatio>
+    <AspectRatio
+        ratio={1}
+        class="max-w-48 rounded-lg bg-muted flex items-center justify-center"
+    >
+        1:1
+    </AspectRatio>
+</div>
 ```
-
-`ratio` is width divided by height; size the parent container to control the rendered width.
-
-Named exports: `AspectRatio`. Short part names are also exported where applicable; see [the local index](../../resources/js/components/ui/aspect-ratio/index.ts).
-
-[Official Aspect Ratio guide](https://www.shadcn-svelte.com/docs/components/aspect-ratio).

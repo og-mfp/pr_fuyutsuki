@@ -1,25 +1,22 @@
 # Input OTP
 
-Use `InputOTP` for a one-time code. Import from `@/components/ui/input-otp`.
+Accessible one-time password component with copy-paste functionality.
+
+Showcase: `/admin/ui/input-otp`. Source: [ui/components/InputOTP.svelte](../../resources/js/pages/ui/components/InputOTP.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/input-otp). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
-    let code = $state('');
+    import * as InputOTP from '@/components/ui/input-otp';
+    let value = $state('');
 </script>
 
-<InputOTP bind:value={code} maxlength={6} aria-label="Authentication code">
-    {#snippet children({ cells })}
-        <InputOTPGroup>
-            {#each cells as cell}
-                <InputOTPSlot {cell} />
-            {/each}
-        </InputOTPGroup>
-    {/snippet}
-</InputOTP>
-```
+<InputOTP.Root maxlength={6} bind:value aria-label="Verification code">
+    {#snippet children({ cells })}<InputOTP.Group>
+            {#each cells as cell}<InputOTP.Slot {cell} />{/each}
+        </InputOTP.Group>{/snippet}
+</InputOTP.Root>
 
-- Render slots from the `cells` snippet parameter; each `InputOTPSlot` requires its corresponding `cell`.
-- `value` is bindable. For an Inertia form, submit the code through a hidden `<input name="code" value={code} />`, as in `resources/js/pages/auth/TwoFactorChallenge.svelte`.
-- `InputOTPSeparator` visually divides slot groups.
-- Exports: `InputOTP`, `InputOTPGroup`, `InputOTPSlot`, `InputOTPSeparator`, plus `Root`, `Group`, `Slot`, `Separator` aliases.
+<p class="mt-3" role="status">Current value: {value || 'Empty'}</p>
+```

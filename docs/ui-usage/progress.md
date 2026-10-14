@@ -1,17 +1,28 @@
 # Progress
 
-Show completion of a known task. Import from `@/components/ui/progress`.
+Displays an indicator showing the completion progress of a task, typically displayed as a progress bar.
+
+Showcase: `/admin/ui/progress`. Source: [ui/components/Progress.svelte](../../resources/js/pages/ui/components/Progress.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/progress). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import * as UI from '@/components/ui/progress';
+    import { Progress } from '@/components/ui/progress';
 </script>
 
-<UI.Progress value={40} max={100} aria-label="Upload progress" />
+<div class="flex max-w-md flex-col gap-4">
+    <div class="flex flex-col gap-1">
+        <span class="text-muted-foreground text-xs">25%</span>
+        <Progress value={25} />
+    </div>
+    <div class="flex flex-col gap-1">
+        <span class="text-muted-foreground text-xs">65%</span>
+        <Progress value={65} />
+    </div>
+    <div class="flex flex-col gap-1">
+        <span class="text-muted-foreground text-xs">Complete</span>
+        <Progress value={100} />
+    </div>
+</div>
 ```
-
-`value` and `max` drive the filled bar. Use an accessible label that names the task.
-
-Named exports: `Progress`. Short part names are also exported where applicable; see [the local index](../../resources/js/components/ui/progress/index.ts).
-
-[Official Progress guide](https://www.shadcn-svelte.com/docs/components/progress).

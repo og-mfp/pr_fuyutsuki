@@ -1,26 +1,28 @@
 # Drawer
 
-Open a panel from the screen edge. Import from `@/components/ui/drawer`.
+A drawer component for Svelte.
+
+Showcase: `/admin/ui/drawer`. Source: [ui/components/Drawer.svelte](../../resources/js/pages/ui/components/Drawer.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/drawer). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import * as UI from '@/components/ui/drawer';
+    import { Button } from '@/components/ui/button';
+    import * as Drawer from '@/components/ui/drawer';
 </script>
 
-<UI.Root>
-    <UI.Trigger>Open details</UI.Trigger>
-    <UI.Content>
-        <UI.Header>
-            <UI.Title>Details</UI.Title>
-            <UI.Description>Review this record.</UI.Description>
-        </UI.Header>
-        <UI.Footer><UI.Close>Done</UI.Close></UI.Footer>
-    </UI.Content>
-</UI.Root>
+<Drawer.Root>
+    <Drawer.Trigger>
+        {#snippet child({ props })}<Button variant="outline" {...props}>
+                Open drawer
+            </Button>{/snippet}
+    </Drawer.Trigger><Drawer.Content>
+        <Drawer.Header>
+            <Drawer.Title>Example drawer</Drawer.Title><Drawer.Description>
+                Drawer content goes here.
+            </Drawer.Description>
+        </Drawer.Header>
+    </Drawer.Content>
+</Drawer.Root>
 ```
-
-`open` and `activeSnapPoint` are bindable. Use `NestedRoot` for a drawer opened inside another drawer.
-
-Named exports: `Drawer`, `DrawerNestedRoot`, `DrawerContent`, `DrawerDescription`, `DrawerOverlay`, `DrawerFooter`, `DrawerHeader`, `DrawerTitle`, `DrawerTrigger`, `DrawerPortal`, `DrawerClose`. Short part names are also exported where applicable; see [the local index](../../resources/js/components/ui/drawer/index.ts).
-
-[Official Drawer guide](https://www.shadcn-svelte.com/docs/components/drawer).

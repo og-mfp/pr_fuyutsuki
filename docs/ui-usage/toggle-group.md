@@ -1,21 +1,65 @@
 # Toggle Group
 
-Choose one or more related toggle options. Import from `@/components/ui/toggle-group`.
+A set of two-state buttons that can be toggled on or off.
+
+Showcase: `/admin/ui/toggle-group`. Source: [ui/components/ToggleGroup.svelte](../../resources/js/pages/ui/components/ToggleGroup.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/toggle-group). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import * as UI from '@/components/ui/toggle-group';
+    import * as ToggleGroup from '@/components/ui/toggle-group';
+
     let alignment = $state('left');
+    let formatting = $state(['bold']);
 </script>
 
-<UI.Root type="single" bind:value={alignment} aria-label="Text alignment">
-    <UI.Item value="left">Left</UI.Item>
-    <UI.Item value="center">Center</UI.Item>
-</UI.Root>
+<div class="flex flex-wrap items-start gap-5">
+    <ToggleGroup.Root
+        type="single"
+        variant="outline"
+        bind:value={alignment}
+        aria-label="Alignment"
+    >
+        <ToggleGroup.Item value="left">Left</ToggleGroup.Item><ToggleGroup.Item
+            value="center"
+        >
+            Center
+        </ToggleGroup.Item><ToggleGroup.Item value="right">
+            Right
+        </ToggleGroup.Item>
+    </ToggleGroup.Root>
+    <ToggleGroup.Root
+        type="multiple"
+        variant="outline"
+        spacing={1}
+        bind:value={formatting}
+        aria-label="Formatting"
+    >
+        <ToggleGroup.Item value="bold">Bold</ToggleGroup.Item><ToggleGroup.Item
+            value="italic"
+        >
+            Italic
+        </ToggleGroup.Item>
+    </ToggleGroup.Root>
+    <ToggleGroup.Root type="single" orientation="vertical" variant="outline">
+        <ToggleGroup.Item value="top">Top</ToggleGroup.Item><ToggleGroup.Item
+            value="bottom"
+        >
+            Bottom
+        </ToggleGroup.Item>
+    </ToggleGroup.Root>
+    <ToggleGroup.Root
+        type="single"
+        size="sm"
+        disabled
+        aria-label="Disabled options"
+    >
+        <ToggleGroup.Item value="one">One</ToggleGroup.Item><ToggleGroup.Item
+            value="two"
+        >
+            Two
+        </ToggleGroup.Item>
+    </ToggleGroup.Root>
+</div>
 ```
-
-Use `type="multiple"` for independent selections. Root `variant`, `size`, `orientation`, and `spacing` style all items together.
-
-Named exports: `ToggleGroup`, `ToggleGroupItem`. Short part names are also exported where applicable; see [the local index](../../resources/js/components/ui/toggle-group/index.ts).
-
-[Official Toggle Group guide](https://www.shadcn-svelte.com/docs/components/toggle-group).

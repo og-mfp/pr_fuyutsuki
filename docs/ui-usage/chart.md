@@ -1,19 +1,43 @@
 # Chart
 
-Style a LayerChart visualization with project colors. Import from `@/components/ui/chart`.
+Beautiful charts. Built using LayerChart. Copy and paste into your apps.
+
+Showcase: `/admin/ui/chart`. Source: [ui/components/Chart.svelte](../../resources/js/pages/ui/components/Chart.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/chart). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import * as UI from '@/components/ui/chart';
+    import { BarChart } from 'layerchart';
+    import * as Chart from '@/components/ui/chart';
+    import { Button } from '@/components/ui/button';
+    let data = $state([
+        { month: 'Jan', count: 20 },
+        { month: 'Feb', count: 35 },
+        { month: 'Mar', count: 25 },
+    ]);
+    const config = { count: { label: 'Requests', color: 'var(--chart-1)' } };
 </script>
 
-<UI.ChartContainer config={{ visits: { label: 'Visits', color: 'var(--chart-1)' } }}>
-    <p>Render your LayerChart visualization here.</p>
-</UI.ChartContainer>
+<div class="flex flex-col gap-4">
+    <Chart.Container {config} class="h-64 w-full">
+        <BarChart
+            {data}
+            x="month"
+            y="count"
+            series={[
+                { key: 'count', label: 'Requests', color: 'var(--chart-1)' },
+            ]}
+        />
+    </Chart.Container><Button
+        variant="outline"
+        onclick={() =>
+            (data = data.map((item) => ({ ...item, count: item.count + 5 })))}
+    >
+        Add five requests per month
+    </Button>
+    <p role="status">
+        {data.map((item) => item.month + ': ' + item.count).join(', ')}
+    </p>
+</div>
 ```
-
-`ChartContainer` supplies theme variables and chart context; render a `layerchart` visualization inside it. `ChartTooltip` uses that context. Keep large charts route scoped.
-
-Named exports: `Container`, `Tooltip`. Short part names are also exported where applicable; see [the local index](../../resources/js/components/ui/chart/index.ts).
-
-[Official Chart guide](https://www.shadcn-svelte.com/docs/components/chart).

@@ -22,19 +22,22 @@ Route::post('setup', [FirstTimeSetupController::class, 'store'])
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'Dashboard')->name('dashboard');
 
-    Route::get('ui/{component?}', function (?string $component = null) {
-        $components = array_map('basename', glob(resource_path('js/components/ui/*'), GLOB_ONLYDIR));
-        sort($components);
+    $catalog = collect(json_decode(file_get_contents(resource_path('js/lib/ui-catalog.json')), true, 512, JSON_THROW_ON_ERROR))->keyBy('slug');
 
-        abort_if($component !== null && ! in_array($component, $components, true), 404);
+    Route::get('ui/{component?}', function (?string $component = null) use ($catalog) {
+        abort_if($component !== null && ! $catalog->has($component), 404);
 
-        return Inertia::render($component === null ? 'ui/Index' : 'ui/Component', [
-            'components' => $components,
-            'component' => $component,
-        ]);
-    })->name('ui.index');
+        return redirect($component === null ? '/admin/ui' : '/admin/ui/'.$component);
+    })->middleware('can:access-admin')->name('ui.index');
 
-    Route::prefix('admin')->name('admin.')->middleware('can:access-admin')->group(function () {
+    Route::prefix('admin')->name('admin.')->middleware('can:access-admin')->group(function () use ($catalog) {
+        Route::get('ui', fn () => Inertia::render('ui/Index', ['components' => $catalog->values()]))->name('ui.index');
+        Route::get('ui/{component}', function (string $component) use ($catalog) {
+            abort_unless($catalog->has($component), 404);
+            $entry = $catalog->get($component);
+
+            return Inertia::render($entry['page'], ['component' => $entry]);
+        })->name('ui.show');
         Route::inertia('/', 'admin/Index')->name('index');
         Route::get('configuration', [ConfigurationController::class, 'index'])->middleware('can:manage-system-settings')->name('configuration.index');
         Route::put('configuration/{category}', [ConfigurationController::class, 'update'])->middleware('can:manage-system-settings')->name('configuration.update');

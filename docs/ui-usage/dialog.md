@@ -1,35 +1,80 @@
 # Dialog
 
-Use a dialog for a focused modal task. Import from `@/components/ui/dialog`.
+A window overlaid on either the primary window or another dialog window, rendering the content underneath inert.
+
+Showcase: `/admin/ui/dialog`. Source: [ui/components/Dialog.svelte](../../resources/js/pages/ui/components/Dialog.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/dialog). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
     import { Button } from '@/components/ui/button';
-    import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
+    import * as Dialog from '@/components/ui/dialog';
+    import * as Field from '@/components/ui/field';
+    import { Input } from '@/components/ui/input';
+    let open = $state(false);
+    let name = $state('Ada');
+    let saved = $state('');
 </script>
 
-<Dialog>
-    <DialogTrigger>
-        {#snippet child({ props })}
-            <Button {...props}>Open dialog</Button>
-        {/snippet}
-    </DialogTrigger>
-    <DialogContent>
-        <DialogHeader>
-            <DialogTitle>Archive project?</DialogTitle>
-            <DialogDescription>The project will be hidden from the list.</DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-            <DialogClose>
-                {#snippet child({ props })}<Button variant="outline" {...props}>Cancel</Button>{/snippet}
-            </DialogClose>
-            <Button variant="destructive">Archive</Button>
-        </DialogFooter>
-    </DialogContent>
-</Dialog>
+<div class="flex flex-col gap-4">
+    <Dialog.Root bind:open>
+        <Dialog.Trigger>
+            {#snippet child({ props })}<Button {...props} variant="outline">
+                    Edit profile example
+                </Button>{/snippet}
+        </Dialog.Trigger>
+        <Dialog.Content>
+            <Dialog.Header>
+                <Dialog.Title>Edit profile</Dialog.Title><Dialog.Description>
+                    Tab stays inside this dialog. Escape closes it and returns
+                    focus.
+                </Dialog.Description>
+            </Dialog.Header>
+            <form
+                onsubmit={(event) => {
+                    event.preventDefault();
+                    saved = name;
+                    open = false;
+                }}
+                class="flex flex-col gap-4"
+            >
+                <Field.Field>
+                    <Field.Label for="dialog-name">Name</Field.Label><Input
+                        id="dialog-name"
+                        bind:value={name}
+                        required
+                    />
+                </Field.Field><Dialog.Footer>
+                    <Dialog.Close>
+                        {#snippet child({ props })}<Button
+                                {...props}
+                                variant="outline"
+                            >
+                                Cancel
+                            </Button>{/snippet}
+                    </Dialog.Close><Button type="submit">Save example</Button>
+                </Dialog.Footer>
+            </form>
+        </Dialog.Content>
+    </Dialog.Root>
+    <Dialog.Root>
+        <Dialog.Trigger>
+            {#snippet child({ props })}<Button {...props} variant="outline">
+                    Protected form example
+                </Button>{/snippet}
+        </Dialog.Trigger><Dialog.Content
+            escapeKeydownBehavior="ignore"
+            interactOutsideBehavior="ignore"
+        >
+            <Dialog.Header>
+                <Dialog.Title>Protected form</Dialog.Title><Dialog.Description>
+                    Explicit close is required, like the user administration
+                    forms.
+                </Dialog.Description>
+            </Dialog.Header><Dialog.Footer showCloseButton />
+        </Dialog.Content>
+    </Dialog.Root>
+    <p role="status">Saved name: {saved || 'Nothing yet'}</p>
+</div>
 ```
-
-- `Dialog` supports `bind:open` for programmatic control. Include a title and description for accessible dialog context.
-- `DialogContent` includes the portal, overlay, and close button by default. It accepts `showCloseButton={false}` if you supply another close control.
-- The trigger/close `child` snippet forwards interaction props to `Button`. `resources/js/components/DeleteUser.svelte` shows a real form dialog.
-- Exports: `Dialog`, `DialogTrigger`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter`, `DialogClose`, `DialogPortal`, `DialogOverlay`, plus short part aliases.

@@ -1,19 +1,23 @@
 # Marker
 
-Mark short inline content or a status. Import from `@/components/ui/marker`.
+Displays an inline status, system note, bordered row, or labeled separator in a conversation.
+
+Showcase: `/admin/ui/marker`. Source: [ui/components/Marker.svelte](../../resources/js/pages/ui/components/Marker.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/marker). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import * as UI from '@/components/ui/marker';
+    import * as Marker from '@/components/ui/marker';
 </script>
 
-<UI.Root>
-    <UI.Content>New</UI.Content>
-</UI.Root>
+<div class="flex max-w-lg flex-col gap-4">
+    <Marker.Root><Marker.Content>Default marker</Marker.Content></Marker.Root>
+    <Marker.Root variant="separator">
+        <Marker.Content>Separator marker</Marker.Content>
+    </Marker.Root>
+    <Marker.Root variant="border">
+        <Marker.Content>Border marker</Marker.Content>
+    </Marker.Root>
+</div>
 ```
-
-`MarkerIcon` adds an icon. Use `markerVariants` to style another element with the same variants.
-
-Named exports: `Marker`, `MarkerIcon`, `MarkerContent`. Short part names are also exported where applicable; see [the local index](../../resources/js/components/ui/marker/index.ts).
-
-[Official Marker guide](https://www.shadcn-svelte.com/docs/components/marker).

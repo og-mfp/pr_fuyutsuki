@@ -1,80 +1,92 @@
-# UI component guide
+# Component inventory
 
-The [official shadcn-svelte catalog](https://www.shadcn-svelte.com/docs/components) lists **64 UI categories**. This project now has all **60 installable category folders** under `resources/js/components/ui` and **64 matching usage guides** here. Combobox, Data Table, and Date Picker are compositions of installed components; Typography is a styling guide. They have usage pages but no separate component folder in the official registry.
+The catalog has 64 independent pages at `/admin/ui`, protected by the existing admin gate. There are 60 official component categories and four documented compositions. Form is excluded because its Formsnap/SvelteKit Superforms integration is outside this Laravel + Inertia architecture.
 
-Import installed components from `@/components/ui/<folder>` (`@/` points to `resources/js/`). Each guide shows the project import path, a Svelte 5 example, key props or parts, and a link to the official reference. Check each folder’s `index.ts` for its exact exports.
+Source components were reviewed against official shadcn-svelte CLI 1.7.0, nova registry, retrieved 2026-10-14. Components are vendored source, not individually versioned packages. See [installation and update guidance](../frontend-components.md).
 
-| Category                                | Implementation        |
-| --------------------------------------- | --------------------- |
-| [Accordion](accordion.md)               | Installed             |
-| [Alert](alert.md)                       | Installed             |
-| [Alert Dialog](alert-dialog.md)         | Installed             |
-| [Aspect Ratio](aspect-ratio.md)         | Installed             |
-| [Attachment](attachment.md)             | Installed             |
-| [Avatar](avatar.md)                     | Installed             |
-| [Badge](badge.md)                       | Installed             |
-| [Breadcrumb](breadcrumb.md)             | Installed             |
-| [Bubble](bubble.md)                     | Installed             |
-| [Button](button.md)                     | Installed             |
-| [Button Group](button-group.md)         | Installed             |
-| [Calendar](calendar.md)                 | Installed             |
-| [Card](card.md)                         | Installed             |
-| [Carousel](carousel.md)                 | Installed             |
-| [Chart](chart.md)                       | Installed             |
-| [Checkbox](checkbox.md)                 | Installed             |
-| [Collapsible](collapsible.md)           | Installed             |
-| [Combobox](combobox.md)                 | Composition / styling |
-| [Command](command.md)                   | Installed             |
-| [Context Menu](context-menu.md)         | Installed             |
-| [Data Table](data-table.md)             | Composition / styling |
-| [Date Picker](date-picker.md)           | Composition / styling |
-| [Dialog](dialog.md)                     | Installed             |
-| [Drawer](drawer.md)                     | Installed             |
-| [Dropdown Menu](dropdown-menu.md)       | Installed             |
-| [Empty](empty.md)                       | Installed             |
-| [Field](field.md)                       | Installed             |
-| [Hover Card](hover-card.md)             | Installed             |
-| [Input](input.md)                       | Installed             |
-| [Input Group](input-group.md)           | Installed             |
-| [Input OTP](input-otp.md)               | Installed             |
-| [Item](item.md)                         | Installed             |
-| [Kbd](kbd.md)                           | Installed             |
-| [Label](label.md)                       | Installed             |
-| [Marker](marker.md)                     | Installed             |
-| [Menubar](menubar.md)                   | Installed             |
-| [Message](message.md)                   | Installed             |
-| [Message Scroller](message-scroller.md) | Installed             |
-| [Native Select](native-select.md)       | Installed             |
-| [Navigation Menu](navigation-menu.md)   | Installed             |
-| [Pagination](pagination.md)             | Installed             |
-| [Popover](popover.md)                   | Installed             |
-| [Progress](progress.md)                 | Installed             |
-| [Questionnaire](questionnaire.md)       | Installed             |
-| [Radio Group](radio-group.md)           | Installed             |
-| [Range Calendar](range-calendar.md)     | Installed             |
-| [Resizable](resizable.md)               | Installed             |
-| [Scroll Area](scroll-area.md)           | Installed             |
-| [Select](select.md)                     | Installed             |
-| [Separator](separator.md)               | Installed             |
-| [Sheet](sheet.md)                       | Installed             |
-| [Sidebar](sidebar.md)                   | Installed             |
-| [Skeleton](skeleton.md)                 | Installed             |
-| [Slider](slider.md)                     | Installed             |
-| [Sonner](sonner.md)                     | Installed             |
-| [Spinner](spinner.md)                   | Installed             |
-| [Switch](switch.md)                     | Installed             |
-| [Table](table.md)                       | Installed             |
-| [Tabs](tabs.md)                         | Installed             |
-| [Textarea](textarea.md)                 | Installed             |
-| [Toggle](toggle.md)                     | Installed             |
-| [Toggle Group](toggle-group.md)         | Installed             |
-| [Tooltip](tooltip.md)                   | Installed             |
-| [Typography](typography.md)             | Composition / styling |
+## Runtime dependencies
 
-## Project conventions
+- `svelte`: 5.57.1
+- `@inertiajs/svelte`: 3.7.1
+- `tailwindcss`: 4.3.3
+- `bits-ui`: 2.19.5
+- `@shadcn-svelte/primitives`: 0.0.1
+- `@tanstack/svelte-table`: 9.2.6
+- `@internationalized/date`: 3.12.4
+- `tailwind-variants`: 3.3.1
+- `@lucide/svelte`: 1.52.0
+- `embla-carousel-svelte`: 8.6.0
+- `layerchart`: 2.6.1
+- `mode-watcher`: 1.1.0
+- `paneforge`: 1.0.2
+- `svelte-sonner`: 1.2.1
+- `vaul-svelte`: 1.0.0-next.7
 
-- Use Svelte 5 runes and snippets as shown in the examples.
-- Use Inertia `Link` and generated route helpers for application navigation, and Inertia `Form` for server mutations.
-- Label icon-only controls and connect every form `Label for` to the control’s `id`.
-- The project’s `components.json` selects the shadcn-svelte `nova` style; components are local source files, not a single runtime package.
-- For page and layout setup, see the [frontend component guide](../frontend-components.md).
+## Routes and pages
+
+| Category                                | Route                      | Inertia page                  |
+| --------------------------------------- | -------------------------- | ----------------------------- |
+| [Accordion](accordion.md)               | /admin/ui/accordion        | ui/components/Accordion       |
+| [Alert](alert.md)                       | /admin/ui/alert            | ui/components/Alert           |
+| [Alert Dialog](alert-dialog.md)         | /admin/ui/alert-dialog     | ui/components/AlertDialog     |
+| [Aspect Ratio](aspect-ratio.md)         | /admin/ui/aspect-ratio     | ui/components/AspectRatio     |
+| [Attachment](attachment.md)             | /admin/ui/attachment       | ui/components/Attachment      |
+| [Avatar](avatar.md)                     | /admin/ui/avatar           | ui/components/Avatar          |
+| [Badge](badge.md)                       | /admin/ui/badge            | ui/components/Badge           |
+| [Breadcrumb](breadcrumb.md)             | /admin/ui/breadcrumb       | ui/components/Breadcrumb      |
+| [Bubble](bubble.md)                     | /admin/ui/bubble           | ui/components/Bubble          |
+| [Button](button.md)                     | /admin/ui/button           | ui/components/Button          |
+| [Button Group](button-group.md)         | /admin/ui/button-group     | ui/components/ButtonGroup     |
+| [Calendar](calendar.md)                 | /admin/ui/calendar         | ui/components/Calendar        |
+| [Card](card.md)                         | /admin/ui/card             | ui/components/Card            |
+| [Carousel](carousel.md)                 | /admin/ui/carousel         | ui/components/Carousel        |
+| [Chart](chart.md)                       | /admin/ui/chart            | ui/components/Chart           |
+| [Checkbox](checkbox.md)                 | /admin/ui/checkbox         | ui/components/Checkbox        |
+| [Collapsible](collapsible.md)           | /admin/ui/collapsible      | ui/components/Collapsible     |
+| [Combobox](combobox.md)                 | /admin/ui/combobox         | ui/components/Combobox        |
+| [Command](command.md)                   | /admin/ui/command          | ui/components/Command         |
+| [Context Menu](context-menu.md)         | /admin/ui/context-menu     | ui/components/ContextMenu     |
+| [Data Table](data-table.md)             | /admin/ui/data-table       | ui/components/DataTable       |
+| [Date Picker](date-picker.md)           | /admin/ui/date-picker      | ui/components/DatePicker      |
+| [Dialog](dialog.md)                     | /admin/ui/dialog           | ui/components/Dialog          |
+| [Drawer](drawer.md)                     | /admin/ui/drawer           | ui/components/Drawer          |
+| [Dropdown Menu](dropdown-menu.md)       | /admin/ui/dropdown-menu    | ui/components/DropdownMenu    |
+| [Empty](empty.md)                       | /admin/ui/empty            | ui/components/Empty           |
+| [Field](field.md)                       | /admin/ui/field            | ui/components/Field           |
+| [Hover Card](hover-card.md)             | /admin/ui/hover-card       | ui/components/HoverCard       |
+| [Input](input.md)                       | /admin/ui/input            | ui/components/Input           |
+| [Input Group](input-group.md)           | /admin/ui/input-group      | ui/components/InputGroup      |
+| [Input OTP](input-otp.md)               | /admin/ui/input-otp        | ui/components/InputOTP        |
+| [Item](item.md)                         | /admin/ui/item             | ui/components/Item            |
+| [Kbd](kbd.md)                           | /admin/ui/kbd              | ui/components/Kbd             |
+| [Label](label.md)                       | /admin/ui/label            | ui/components/Label           |
+| [Marker](marker.md)                     | /admin/ui/marker           | ui/components/Marker          |
+| [Menubar](menubar.md)                   | /admin/ui/menubar          | ui/components/Menubar         |
+| [Message](message.md)                   | /admin/ui/message          | ui/components/Message         |
+| [Message Scroller](message-scroller.md) | /admin/ui/message-scroller | ui/components/MessageScroller |
+| [Native Select](native-select.md)       | /admin/ui/native-select    | ui/components/NativeSelect    |
+| [Navigation Menu](navigation-menu.md)   | /admin/ui/navigation-menu  | ui/components/NavigationMenu  |
+| [Pagination](pagination.md)             | /admin/ui/pagination       | ui/components/Pagination      |
+| [Popover](popover.md)                   | /admin/ui/popover          | ui/components/Popover         |
+| [Progress](progress.md)                 | /admin/ui/progress         | ui/components/Progress        |
+| [Questionnaire](questionnaire.md)       | /admin/ui/questionnaire    | ui/components/Questionnaire   |
+| [Radio Group](radio-group.md)           | /admin/ui/radio-group      | ui/components/RadioGroup      |
+| [Range Calendar](range-calendar.md)     | /admin/ui/range-calendar   | ui/components/RangeCalendar   |
+| [Resizable](resizable.md)               | /admin/ui/resizable        | ui/components/Resizable       |
+| [Scroll Area](scroll-area.md)           | /admin/ui/scroll-area      | ui/components/ScrollArea      |
+| [Select](select.md)                     | /admin/ui/select           | ui/components/Select          |
+| [Separator](separator.md)               | /admin/ui/separator        | ui/components/Separator       |
+| [Sheet](sheet.md)                       | /admin/ui/sheet            | ui/components/Sheet           |
+| [Sidebar](sidebar.md)                   | /admin/ui/sidebar          | ui/components/Sidebar         |
+| [Skeleton](skeleton.md)                 | /admin/ui/skeleton         | ui/components/Skeleton        |
+| [Slider](slider.md)                     | /admin/ui/slider           | ui/components/Slider          |
+| [Sonner](sonner.md)                     | /admin/ui/sonner           | ui/components/Sonner          |
+| [Spinner](spinner.md)                   | /admin/ui/spinner          | ui/components/Spinner         |
+| [Switch](switch.md)                     | /admin/ui/switch           | ui/components/Switch          |
+| [Table](table.md)                       | /admin/ui/table            | ui/components/Table           |
+| [Tabs](tabs.md)                         | /admin/ui/tabs             | ui/components/Tabs            |
+| [Textarea](textarea.md)                 | /admin/ui/textarea         | ui/components/Textarea        |
+| [Toggle](toggle.md)                     | /admin/ui/toggle           | ui/components/Toggle          |
+| [Toggle Group](toggle-group.md)         | /admin/ui/toggle-group     | ui/components/ToggleGroup     |
+| [Tooltip](tooltip.md)                   | /admin/ui/tooltip          | ui/components/Tooltip         |
+| [Typography](typography.md)             | /admin/ui/typography       | ui/components/Typography      |

@@ -1,22 +1,19 @@
 # Avatar
 
-Use an avatar for a person or team image, with fallback text while the image is unavailable. Import from `@/components/ui/avatar`.
+An image element with a fallback for representing the user.
+
+Showcase: `/admin/ui/avatar`. Source: [ui/components/Avatar.svelte](../../resources/js/pages/ui/components/Avatar.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/avatar). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import { Avatar, AvatarImage, AvatarFallback, AvatarGroup, AvatarGroupCount } from '@/components/ui/avatar';
+    import * as Avatar from '@/components/ui/avatar';
 </script>
 
-<AvatarGroup>
-    <Avatar size="sm">
-        <AvatarImage src="/images/ada.png" alt="Ada" />
-        <AvatarFallback>AD</AvatarFallback>
-    </Avatar>
-    <AvatarGroupCount>+3</AvatarGroupCount>
-</AvatarGroup>
+<div class="flex items-center gap-3">
+    <Avatar.Root size="sm"><Avatar.Fallback>SM</Avatar.Fallback></Avatar.Root>
+    <Avatar.Root><Avatar.Fallback>UI</Avatar.Fallback></Avatar.Root>
+    <Avatar.Root size="lg"><Avatar.Fallback>LG</Avatar.Fallback></Avatar.Root>
+</div>
 ```
-
-- `Avatar` sizes: `default`, `sm`, `lg`. `AvatarImage` needs meaningful `alt` text.
-- `AvatarBadge` adds a small status marker inside an `Avatar`. `AvatarGroup` overlaps avatars; `AvatarGroupCount` shows remaining people.
-- Exports: `Avatar`, `AvatarImage`, `AvatarFallback`, `AvatarBadge`, `AvatarGroup`, `AvatarGroupCount`, plus `Root`, `Image`, `Fallback`, `Badge`, `Group`, `GroupCount` aliases.
-- For app user data, `@/components/UserInfo.svelte` already composes an avatar, name, and optional email.

@@ -1,22 +1,30 @@
 # Accordion
 
-Show expandable sections. Import from `@/components/ui/accordion`.
+A vertically stacked set of interactive headings that each reveal a section of content.
+
+Showcase: `/admin/ui/accordion`. Source: [ui/components/Accordion.svelte](../../resources/js/pages/ui/components/Accordion.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/accordion). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import * as UI from '@/components/ui/accordion';
+    import * as Accordion from '@/components/ui/accordion';
 </script>
 
-<UI.Root type="single">
-    <UI.Item value="billing">
-        <UI.Trigger>Billing</UI.Trigger>
-        <UI.Content>Manage invoices and payment details.</UI.Content>
-    </UI.Item>
-</UI.Root>
+<Accordion.Root type="single" class="max-w-md">
+    <Accordion.Item value="item-1">
+        <Accordion.Trigger>
+            Single selection
+        </Accordion.Trigger><Accordion.Content>
+            Opening this item closes another open item.
+        </Accordion.Content>
+    </Accordion.Item>
+    <Accordion.Item value="item-2">
+        <Accordion.Trigger>
+            Collapsible item
+        </Accordion.Trigger><Accordion.Content>
+            Select an open item again to close it.
+        </Accordion.Content>
+    </Accordion.Item>
+</Accordion.Root>
 ```
-
-Use `type="multiple"` when several sections may stay open. `value` can be bound for controlled state.
-
-Named exports: `Accordion`, `AccordionContent`, `AccordionItem`, `AccordionTrigger`. Short part names are also exported where applicable; see [the local index](../../resources/js/components/ui/accordion/index.ts).
-
-[Official Accordion guide](https://www.shadcn-svelte.com/docs/components/accordion).

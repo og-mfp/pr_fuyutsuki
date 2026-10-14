@@ -1,25 +1,27 @@
 # Command
 
-Offer a searchable action list. Import from `@/components/ui/command`.
+Command menu for search and quick actions.
+
+Showcase: `/admin/ui/command`. Source: [ui/components/Command.svelte](../../resources/js/pages/ui/components/Command.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/command). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import * as UI from '@/components/ui/command';
+    import * as Command from '@/components/ui/command';
 </script>
 
-<UI.Root>
-    <UI.Input placeholder="Search actions" />
-    <UI.List>
-        <UI.Empty>No results</UI.Empty>
-        <UI.Group heading="Navigation">
-            <UI.Item value="profile">Profile</UI.Item>
-        </UI.Group>
-    </UI.List>
-</UI.Root>
+<Command.Root class="max-w-sm rounded-lg border">
+    <Command.Input placeholder="Search commands" /><Command.List>
+        <Command.Empty>No results.</Command.Empty><Command.Group
+            heading="Suggestions"
+        >
+            <Command.Item value="profile">Profile</Command.Item><Command.Item
+                value="settings"
+            >
+                Settings
+            </Command.Item>
+        </Command.Group>
+    </Command.List>
+</Command.Root>
 ```
-
-`CommandDialog` wraps the palette in a dialog. `LinkItem`, `Separator`, `Shortcut`, and `Loading` cover navigation and richer states.
-
-Named exports: `Command`, `CommandDialog`, `CommandEmpty`, `CommandGroup`, `CommandItem`, `CommandLinkItem`, `CommandInput`, `CommandList`, `CommandSeparator`, `CommandShortcut`, `CommandLoading`. Short part names are also exported where applicable; see [the local index](../../resources/js/components/ui/command/index.ts).
-
-[Official Command guide](https://www.shadcn-svelte.com/docs/components/command).

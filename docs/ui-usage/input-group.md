@@ -1,20 +1,32 @@
 # Input Group
 
-Place text or controls beside an input. Import from `@/components/ui/input-group`.
+Add addons, buttons, and helper content to inputs.
+
+Showcase: `/admin/ui/input-group`. Source: [ui/components/InputGroup.svelte](../../resources/js/pages/ui/components/InputGroup.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/input-group). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import * as UI from '@/components/ui/input-group';
+    import * as InputGroup from '@/components/ui/input-group';
+    let value = $state('');
 </script>
 
-<UI.Root>
-    <UI.Addon>https://</UI.Addon>
-    <UI.Input aria-label="Website domain" name="domain" placeholder="example.com" />
-</UI.Root>
+<div class="flex max-w-md flex-col gap-3">
+    <InputGroup.Root>
+        <InputGroup.Addon>https://</InputGroup.Addon><InputGroup.Input
+            bind:value
+            aria-label="Website"
+            placeholder="example.com"
+        />
+    </InputGroup.Root>
+    <InputGroup.Root>
+        <InputGroup.Input
+            aria-label="Search"
+            placeholder="Search"
+        /><InputGroup.Addon align="inline-end">⌕</InputGroup.Addon>
+    </InputGroup.Root>
+</div>
+
+<p class="mt-3" role="status">Current value: {value || 'Empty'}</p>
 ```
-
-`InputGroupAddon` supports inline and block alignment. `InputGroupButton`, `InputGroupText`, and `InputGroupTextarea` cover other attachments.
-
-Named exports: `InputGroup`, `InputGroupAddon`, `InputGroupButton`, `InputGroupInput`, `InputGroupText`, `InputGroupTextarea`. Short part names are also exported where applicable; see [the local index](../../resources/js/components/ui/input-group/index.ts).
-
-[Official Input Group guide](https://www.shadcn-svelte.com/docs/components/input-group).

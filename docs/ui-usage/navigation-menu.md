@@ -1,27 +1,23 @@
-# Navigation menu
+# Navigation Menu
 
-Use the navigation menu for top-level site navigation. Import from `@/components/ui/navigation-menu`. The root export is named `NavigationMenuRoot`.
+A collection of links for navigating websites.
+
+Showcase: `/admin/ui/navigation-menu`. Source: [ui/components/NavigationMenu.svelte](../../resources/js/pages/ui/components/NavigationMenu.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/navigation-menu). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import { NavigationMenuRoot, NavigationMenuList, NavigationMenuItem, NavigationMenuLink, NavigationMenuTrigger, NavigationMenuContent } from '@/components/ui/navigation-menu';
+    import * as NavigationMenu from '@/components/ui/navigation-menu';
 </script>
 
-<NavigationMenuRoot>
-    <NavigationMenuList>
-        <NavigationMenuItem>
-            <NavigationMenuLink href="/projects">Projects</NavigationMenuLink>
-        </NavigationMenuItem>
-        <NavigationMenuItem>
-            <NavigationMenuTrigger>Resources</NavigationMenuTrigger>
-            <NavigationMenuContent>
-                <NavigationMenuLink href="/help">Help</NavigationMenuLink>
-            </NavigationMenuContent>
-        </NavigationMenuItem>
-    </NavigationMenuList>
-</NavigationMenuRoot>
+<NavigationMenu.Root>
+    <NavigationMenu.List>
+        <NavigationMenu.Item>
+            <NavigationMenu.Link href="/admin/ui">
+                Components
+            </NavigationMenu.Link>
+        </NavigationMenu.Item>
+    </NavigationMenu.List>
+</NavigationMenu.Root>
 ```
-
-- The root renders `NavigationMenuViewport` by default; use `viewport={false}` for content positioned without it. `NavigationMenuIndicator` is available for a custom indicator.
-- Use the existing app sidebar for application navigation. For Inertia links, follow the component's `child` snippet pattern instead of using a plain `href` when client-side navigation matters.
-- Exports: `NavigationMenuRoot`, `NavigationMenuList`, `NavigationMenuItem`, `NavigationMenuLink`, `NavigationMenuTrigger`, `NavigationMenuContent`, `NavigationMenuViewport`, `NavigationMenuIndicator`, plus short part aliases.

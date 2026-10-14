@@ -1,17 +1,21 @@
 # Label
 
-Use `Label` for a form control's visible name. Import from `@/components/ui/label`.
+Renders an accessible label associated with controls.
+
+Showcase: `/admin/ui/label`. Source: [ui/components/Label.svelte](../../resources/js/pages/ui/components/Label.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/label). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
+    let value = $state('');
 </script>
 
-<Label for="email">Email address</Label>
-<Input id="email" name="email" type="email" autocomplete="email" />
-```
+<div class="flex max-w-sm items-center gap-3">
+    <Label for="ui-label">Name</Label><Input bind:value id="ui-label" />
+</div>
 
-- `for` must match the control's `id` so clicking the label focuses the field. This also works with `Checkbox`.
-- The component wraps the Bits UI label and accepts its props and `class`.
-- Exports: `Label` and `Root`.
+<p class="mt-3" role="status">Current value: {value || 'Empty'}</p>
+```

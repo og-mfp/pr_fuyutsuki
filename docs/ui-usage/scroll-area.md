@@ -1,19 +1,21 @@
 # Scroll Area
 
-Give overflowing content a styled scrollbar. Import from `@/components/ui/scroll-area`.
+Augments native scroll functionality for custom, cross-browser styling.
+
+Showcase: `/admin/ui/scroll-area`. Source: [ui/components/ScrollArea.svelte](../../resources/js/pages/ui/components/ScrollArea.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/scroll-area). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import * as UI from '@/components/ui/scroll-area';
+    import * as ScrollArea from '@/components/ui/scroll-area';
 </script>
 
-<UI.Root class="h-40 w-64">
-    <div class="space-y-2">Long content goes here.</div>
-</UI.Root>
+<ScrollArea.Root class="h-32 max-w-sm rounded-lg border p-3">
+    <div class="flex flex-col gap-3">
+        {#each [1, 2, 3, 4, 5, 6] as number}<p>
+                Scrollable item {number}
+            </p>{/each}
+    </div>
+</ScrollArea.Root>
 ```
-
-The root supplies the viewport; `ScrollAreaScrollbar` is exported for custom scrollbar composition. Set a height or width so overflow can occur.
-
-Named exports: `ScrollArea`, `ScrollAreaScrollbar`. Short part names are also exported where applicable; see [the local index](../../resources/js/components/ui/scroll-area/index.ts).
-
-[Official Scroll Area guide](https://www.shadcn-svelte.com/docs/components/scroll-area).

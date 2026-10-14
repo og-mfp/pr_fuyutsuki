@@ -1,25 +1,25 @@
 # Menubar
 
-Create a desktop-style application menu. Import from `@/components/ui/menubar`.
+A visually persistent menu common in desktop applications that provides quick access to a consistent set of commands.
+
+Showcase: `/admin/ui/menubar`. Source: [ui/components/Menubar.svelte](../../resources/js/pages/ui/components/Menubar.svelte).
+
+[Official documentation](https://shadcn-svelte.com/docs/components/menubar). Check the installed barrel for all exported parts.
 
 ```svelte
 <script lang="ts">
-    import * as UI from '@/components/ui/menubar';
+    import * as Menubar from '@/components/ui/menubar';
 </script>
 
-<UI.Root>
-    <UI.Menu>
-        <UI.Trigger>File</UI.Trigger>
-        <UI.Content>
-            <UI.Item>New</UI.Item>
-            <UI.Item>Open</UI.Item>
-        </UI.Content>
-    </UI.Menu>
-</UI.Root>
+<Menubar.Root>
+    <Menubar.Menu>
+        <Menubar.Trigger>File</Menubar.Trigger><Menubar.Content>
+            <Menubar.Group>
+                <Menubar.Item>New</Menubar.Item><Menubar.Item>
+                    Open
+                </Menubar.Item>
+            </Menubar.Group>
+        </Menubar.Content>
+    </Menubar.Menu>
+</Menubar.Root>
 ```
-
-Checkbox, radio, submenu, shortcut, label, group, and separator parts are exported for larger menus.
-
-Named exports: `Menubar`, `MenubarCheckboxItem`, `MenubarContent`, `MenubarItem`, `MenubarRadioItem`, `MenubarSeparator`, `MenubarShortcut`, `MenubarSubContent`, `MenubarSubTrigger`, `MenubarTrigger`, `MenubarMenu`, `MenubarGroup`, `MenubarSub`, `MenubarRadioGroup`, `MenubarLabel`, `MenubarGroupHeading`, `MenubarPortal`. Short part names are also exported where applicable; see [the local index](../../resources/js/components/ui/menubar/index.ts).
-
-[Official Menubar guide](https://www.shadcn-svelte.com/docs/components/menubar).
