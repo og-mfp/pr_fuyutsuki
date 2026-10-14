@@ -1,47 +1,56 @@
 <script lang="ts">
 	import { Calendar as CalendarPrimitive } from "bits-ui";
-	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
-	import { cn, type WithoutChildrenOrChild } from "@/lib/utils.js";
+	import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
+	import { Button } from "@/components/ui/button";
+	import * as DropdownMenu from "@/components/ui/dropdown-menu";
+	import type { WithoutChildrenOrChild } from "@/lib/utils.js";
+
+	type Props = Omit<WithoutChildrenOrChild<CalendarPrimitive.YearSelectProps>, "value"> & {
+		value?: number;
+		onValueChange?: (value: number) => void;
+	};
 
 	let {
 		ref = $bindable(null),
 		class: className,
 		value,
+		onValueChange,
+		disabled = false,
+		"aria-label": ariaLabel = "Select a year",
 		...restProps
-	}: WithoutChildrenOrChild<CalendarPrimitive.YearSelectProps> = $props();
+	}: Props = $props();
 </script>
 
-<span
-	class={cn(
-		"relative flex rounded-md border border-input shadow-xs has-focus:border-ring has-focus:ring-[3px] has-focus:ring-ring/50",
-		className
-	)}
->
-	<CalendarPrimitive.YearSelect
-		bind:ref
-		class="absolute inset-0 opacity-0 dark:bg-popover dark:text-popover-foreground"
-		{...restProps}
-	>
-		{#snippet child({ props, yearItems, selectedYearItem })}
-			<select {...props} {value}>
-				{#each yearItems as yearItem (yearItem.value)}
-					<option
-						value={yearItem.value}
-						selected={value !== undefined
-							? yearItem.value === value
-							: yearItem.value === selectedYearItem.value}
+<CalendarPrimitive.YearSelect bind:ref {disabled} aria-label={ariaLabel} {...restProps}>
+	{#snippet child({ yearItems, selectedYearItem })}
+		<DropdownMenu.Root>
+			<DropdownMenu.Trigger>
+				{#snippet child({ props: triggerProps })}
+					<Button
+						{...triggerProps}
+						variant="outline"
+						size="sm"
+						class={className}
+						{disabled}
+						aria-label={ariaLabel}
 					>
-						{yearItem.label}
-					</option>
-				{/each}
-			</select>
-			<span
-				class="flex h-(--cell-size) items-center gap-1 rounded-md ps-2 pe-1 text-sm font-medium select-none [&>svg]:size-3.5 [&>svg]:text-muted-foreground"
-				aria-hidden="true"
-			>
-				{yearItems.find((item) => item.value === value)?.label || selectedYearItem.label}
-				<ChevronDownIcon class={cn("size-4", className)} />
-			</span>
-		{/snippet}
-	</CalendarPrimitive.YearSelect>
-</span>
+						{yearItems.find((item) => item.value === value)?.label || selectedYearItem.label}
+						<ChevronDownIcon data-icon="inline-end" />
+					</Button>
+				{/snippet}
+			</DropdownMenu.Trigger>
+			<DropdownMenu.Content align="start">
+				<DropdownMenu.RadioGroup
+					value={String(value ?? selectedYearItem.value)}
+					onValueChange={(nextValue) => onValueChange?.(Number(nextValue))}
+				>
+					{#each yearItems as yearItem (yearItem.value)}
+						<DropdownMenu.RadioItem value={String(yearItem.value)} closeOnSelect>
+							{yearItem.label}
+						</DropdownMenu.RadioItem>
+					{/each}
+				</DropdownMenu.RadioGroup>
+			</DropdownMenu.Content>
+		</DropdownMenu.Root>
+	{/snippet}
+</CalendarPrimitive.YearSelect>

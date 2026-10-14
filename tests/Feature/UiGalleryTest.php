@@ -17,7 +17,11 @@ class UiGalleryTest extends TestCase
 
         $this->get('/ui')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('ui/Index')
-            ->where('components', fn ($components) => $components->contains('button') && $components->contains('table')));
+            ->where('components', fn ($components) => $components->contains('button')
+                && $components->contains('table')
+                && ! $components->contains('bubble')
+                && ! $components->contains('message')
+                && ! $components->contains('message-scroller')));
 
         $this->get('/ui/button')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('ui/Component')
@@ -25,6 +29,9 @@ class UiGalleryTest extends TestCase
             ->etc());
 
         $this->get('/ui/unknown-component')->assertNotFound();
+        $this->get('/ui/bubble')->assertNotFound();
+        $this->get('/ui/message')->assertNotFound();
+        $this->get('/ui/message-scroller')->assertNotFound();
     }
 
     public function test_gallery_requires_authentication(): void

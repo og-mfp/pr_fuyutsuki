@@ -36,10 +36,7 @@
 		size = "default",
 		variant = "default",
 		...restProps
-	}: TogglePrimitive.RootProps & {
-		variant?: ToggleVariant;
-		size?: ToggleSize;
-	} = $props();
+	}: TogglePrimitive.RootProps & ToggleVariants = $props();
 </script>
 
 <TogglePrimitive.Root

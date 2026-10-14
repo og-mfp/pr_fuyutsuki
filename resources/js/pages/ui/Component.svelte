@@ -3,6 +3,10 @@
     import type { Component } from 'svelte';
     import AppHead from '@/components/AppHead.svelte';
     import { Badge } from '@/components/ui/badge';
+    import * as Breadcrumb from '@/components/ui/breadcrumb';
+    import * as Card from '@/components/ui/card';
+    import { Separator } from '@/components/ui/separator';
+    import { Skeleton } from '@/components/ui/skeleton';
     import Preview from './Preview.svelte';
 
     let { components, component }: { components: string[]; component: string } = $props();
@@ -28,12 +32,20 @@
 
 <AppHead title={`${title(component)} · UI components`} />
 
-<main class="space-y-6 p-4 md:p-6">
-    <nav aria-label="Breadcrumb" class="text-muted-foreground flex items-center gap-2 text-sm">
-        <Link href="/ui" class="hover:text-foreground underline-offset-4 hover:underline">UI components</Link>
-        <span aria-hidden="true">/</span>
-        <span class="text-foreground">{title(component)}</span>
-    </nav>
+<main class="flex flex-col gap-6 p-4 md:p-6">
+    <Breadcrumb.Root>
+        <Breadcrumb.List>
+            <Breadcrumb.Item>
+                <Breadcrumb.Link>
+                    {#snippet child({ props })}
+                        <Link href="/ui" class={props.class}>UI components</Link>
+                    {/snippet}
+                </Breadcrumb.Link>
+            </Breadcrumb.Item>
+            <Breadcrumb.Separator />
+            <Breadcrumb.Item><Breadcrumb.Page>{title(component)}</Breadcrumb.Page></Breadcrumb.Item>
+        </Breadcrumb.List>
+    </Breadcrumb.Root>
 
     <div>
         <h1 class="text-2xl font-semibold">{title(component)}</h1>
@@ -41,14 +53,23 @@
     </div>
 
     {#if ui}
-        <section aria-label="{title(component)} preview" class="rounded-xl border p-6">
-            <Preview type={component} {ui} />
-        </section>
+        <Card.Root aria-labelledby="component-examples">
+            <Card.Header>
+                <Card.Title id="component-examples">Variants and states</Card.Title>
+                <Card.Description>Common forms of this component, shown together for comparison.</Card.Description>
+            </Card.Header>
+            <Card.Content>
+                <Preview type={component} />
+            </Card.Content>
+        </Card.Root>
     {:else}
-        <p class="text-muted-foreground text-sm">Loading preview…</p>
+        <Card.Root aria-label="Loading component preview">
+            <Card.Header><Skeleton class="h-5 w-40" /><Skeleton class="h-4 w-72 max-w-full" /></Card.Header>
+            <Card.Content><Skeleton class="h-32 w-full" /></Card.Content>
+        </Card.Root>
     {/if}
 
-    <section class="space-y-3">
+    <section class="flex flex-col gap-3">
         <h2 class="text-lg font-medium">Available exports</h2>
         <div class="flex flex-wrap gap-2">
             {#each exports as name}
@@ -57,7 +78,9 @@
         </div>
     </section>
 
-    <nav aria-label="Other UI components" class="space-y-3 border-t pt-6">
+    <Separator />
+
+    <nav aria-label="Other UI components" class="flex flex-col gap-3">
         <h2 class="text-lg font-medium">Other components</h2>
         <div class="flex flex-wrap gap-x-4 gap-y-2 text-sm">
             {#each components.filter((name) => name !== component) as name}

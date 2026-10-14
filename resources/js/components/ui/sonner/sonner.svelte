@@ -12,8 +12,9 @@
 
 <Sonner
 	theme={mode.current}
+	richColors
 	class="toaster group"
-	style="--normal-bg: var(--color-popover); --normal-text: var(--color-popover-foreground); --normal-border: var(--color-border);"
+	style="--normal-bg: var(--color-popover); --normal-text: var(--color-popover-foreground); --normal-border: var(--color-border); --success-bg: color-mix(in oklab, var(--color-success) 12%, var(--color-popover)); --success-text: var(--color-success); --success-border: color-mix(in oklab, var(--color-success) 40%, transparent); --warning-bg: color-mix(in oklab, var(--color-warning) 12%, var(--color-popover)); --warning-text: var(--color-warning); --warning-border: color-mix(in oklab, var(--color-warning) 40%, transparent); --error-bg: color-mix(in oklab, var(--color-destructive) 12%, var(--color-popover)); --error-text: var(--color-destructive); --error-border: color-mix(in oklab, var(--color-destructive) 40%, transparent); --info-bg: color-mix(in oklab, var(--color-info) 12%, var(--color-popover)); --info-text: var(--color-info); --info-border: color-mix(in oklab, var(--color-info) 40%, transparent);"
 	toastOptions={{
 		classes: {
 			toast: "cn-toast",
