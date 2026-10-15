@@ -6,7 +6,6 @@ import { initializeTheme } from '@/lib/theme.svelte';
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 const pages = import.meta.glob<{
     default: import('svelte').Component;
-    layout?: unknown;
 }>('./pages/**/*.svelte');
 const layouts = new Map<string, (typeof AppLayout)[]>();
 

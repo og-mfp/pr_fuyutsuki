@@ -21,9 +21,10 @@ class SettingsService
             return $definition['default'];
         }
 
-        return Cache::rememberForever('app-setting:'.$key, fn () => AppSetting::where('key', $key)->first()?->value ?? $definition['default']);
+        return Cache::rememberForever('app-setting:'.$key, fn () => AppSetting::where('key', $key)->first()->value ?? $definition['default']);
     }
 
+    /** @return array<string, mixed> */
     public function category(string $category): array
     {
         $values = [];
@@ -53,7 +54,7 @@ class SettingsService
             foreach ($validated as $name => $value) {
                 $key = $category.'.'.$name;
                 $old = AppSetting::where('key', $key)->lockForUpdate()->first();
-                $before = $old?->value ?? $this->registry->definition($key)['default'];
+                $before = $old->value ?? $this->registry->definition($key)['default'];
                 if ($before === $value) {
                     continue;
                 }

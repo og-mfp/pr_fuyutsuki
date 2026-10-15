@@ -7,7 +7,7 @@ use InvalidArgumentException;
 
 class SettingsRegistry
 {
-    /** @var array<string, array{category: string, type: string, default: mixed, rules: array, sensitive: bool}> */
+    /** @var array<string, array{category: string, type: string, default: mixed, rules: array<int, mixed>, sensitive: bool}> */
     private array $definitions = [];
 
     public function __construct()
@@ -38,11 +38,13 @@ class SettingsRegistry
         $this->definitions[$key] = compact('category', 'type', 'default', 'rules', 'sensitive');
     }
 
+    /** @return array{category: string, type: string, default: mixed, rules: array<int, mixed>, sensitive: bool} */
     public function definition(string $key): array
     {
         return $this->definitions[$key] ?? throw new InvalidArgumentException("Unknown setting: {$key}");
     }
 
+    /** @return array<string, array{category: string, type: string, default: mixed, rules: array<int, mixed>, sensitive: bool}> */
     public function all(): array
     {
         return $this->definitions;

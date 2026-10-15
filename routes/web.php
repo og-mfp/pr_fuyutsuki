@@ -22,7 +22,13 @@ Route::post('setup', [FirstTimeSetupController::class, 'store'])
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'Dashboard')->name('dashboard');
 
-    $catalog = collect(json_decode(file_get_contents(resource_path('js/lib/ui-catalog.json')), true, 512, JSON_THROW_ON_ERROR))->keyBy('slug');
+    $catalogJson = file_get_contents(resource_path('js/lib/ui-catalog.json'));
+    if ($catalogJson === false) {
+        throw new RuntimeException('Unable to read the UI catalog.');
+    }
+    /** @var array<int, array<string, mixed>> $catalogEntries */
+    $catalogEntries = json_decode($catalogJson, true, 512, JSON_THROW_ON_ERROR);
+    $catalog = collect($catalogEntries)->keyBy('slug');
 
     Route::get('ui/{component?}', function (?string $component = null) use ($catalog) {
         abort_if($component !== null && ! $catalog->has($component), 404);
