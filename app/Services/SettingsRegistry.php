@@ -15,6 +15,12 @@ class SettingsRegistry
         foreach ([
             'general' => [
                 'display_name' => ['string', config('app.name'), ['required', 'string', 'max:100']],
+                'description' => ['string', '', ['nullable', 'string', 'max:500']],
+                'logo' => ['string', '', ['nullable', 'string', 'max:2048']],
+                'favicon' => ['string', '', ['nullable', 'string', 'max:2048']],
+                'support_contact' => ['string', '', ['nullable', 'string', 'max:255']],
+                'default_landing_page' => ['string', 'welcome', ['required', Rule::in(['welcome', 'dashboard'])]],
+                'admin_theme' => ['string', 'system', ['required', Rule::in(['light', 'dark', 'system'])]],
             ],
             'authentication' => [
                 'registration_mode' => ['string', 'public', ['required', Rule::in(['public', 'disabled'])]],

@@ -7,12 +7,20 @@ use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\FirstTimeSetupController;
 use App\Services\InstallationService;
+use App\Services\SettingsService;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-Route::get('/', fn (InstallationService $installation) => $installation->isInstalled()
-    ? Inertia::render('Welcome')
-    : redirect()->route('setup.create'))->name('home');
+Route::get('/', function (InstallationService $installation, SettingsService $settings) {
+    if (! $installation->isInstalled()) {
+        return redirect()->route('setup.create');
+    }
+    if ($settings->get('general.default_landing_page') === 'dashboard' && auth()->check()) {
+        return redirect()->route('dashboard');
+    }
+
+    return Inertia::render('Welcome');
+})->name('home');
 
 Route::get('setup', [FirstTimeSetupController::class, 'create'])->name('setup.create');
 Route::post('setup', [FirstTimeSetupController::class, 'store'])

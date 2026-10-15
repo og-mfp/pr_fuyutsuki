@@ -56,9 +56,13 @@ const getStoredAppearance = (): Appearance => {
 
     const stored = localStorage.getItem('appearance');
 
+    const defaultTheme = document.documentElement.dataset.defaultTheme;
+
     return stored === 'light' || stored === 'dark' || stored === 'system'
         ? stored
-        : 'system';
+        : defaultTheme === 'light' || defaultTheme === 'dark'
+          ? defaultTheme
+          : 'system';
 };
 
 const handleSystemThemeChange = (): void => {
@@ -83,8 +87,9 @@ export function initializeTheme(): () => void {
     }
 
     if (!localStorage.getItem('appearance')) {
-        localStorage.setItem('appearance', 'system');
-        setCookie('appearance', 'system');
+        const defaultTheme = getStoredAppearance();
+        localStorage.setItem('appearance', defaultTheme);
+        setCookie('appearance', defaultTheme);
     }
 
     appearance.value = getStoredAppearance();
