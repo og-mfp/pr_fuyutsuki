@@ -50,6 +50,21 @@ class ApplicationConfigurationTest extends TestCase
         $this->assertSame('std-user', app(SettingsService::class)->get('users.default_role'));
     }
 
+    public function test_blank_optional_setting_saves_empty_default(): void
+    {
+        $super = User::factory()->create();
+        $super->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
+        $settings = app(SettingsService::class);
+
+        $this->actingAs($super)->put(route('admin.configuration.update', 'general'), ['description' => ''])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('', $settings->get('general.description'));
+        $this->actingAs($super)->put(route('admin.configuration.update', 'general'), ['description' => 'Existing description'])->assertRedirect();
+        $this->put(route('admin.configuration.update', 'general'), ['description' => ''])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame('', AppSetting::where('key', 'general.description')->firstOrFail()->value);
+        $this->assertSame('', $settings->get('general.description'));
+    }
+
     public function test_sensitive_updates_require_password_every_time_and_initialization_is_idempotent(): void
     {
         $super = User::factory()->create();

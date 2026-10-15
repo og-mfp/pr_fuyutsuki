@@ -15,6 +15,12 @@ return [
 
     'default' => env('FILESYSTEM_DISK', 'local'),
 
+    'attachment_disk' => match (strtoupper((string) env('ATTACHMENT_STORAGE_MODE', 'LOCAL'))) {
+        'LOCAL' => 'public',
+        'S3' => 's3',
+        default => throw new InvalidArgumentException('ATTACHMENT_STORAGE_MODE must be LOCAL or S3.'),
+    },
+
     /*
     |--------------------------------------------------------------------------
     | Filesystem Disks
@@ -56,7 +62,7 @@ return [
             'url' => env('AWS_URL'),
             'endpoint' => env('AWS_ENDPOINT'),
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
-            'throw' => false,
+            'throw' => true,
             'report' => false,
         ],
 

@@ -36,18 +36,27 @@ class ConfigurationController extends Controller
         $definitions = array_filter($registry->all(), fn ($definition) => $definition['category'] === $category);
         abort_if($definitions === [], 404);
         $allowed = array_map(fn ($key) => substr($key, strlen($category) + 1), array_keys($definitions));
-        $unknown = array_diff(array_keys($request->except('_token', '_method', 'current_password')), $allowed);
+        $removeFields = $category === 'general' ? ['remove_logo', 'remove_favicon'] : [];
+        $unknown = array_diff(array_keys($request->except('_token', '_method', 'current_password')), [...$allowed, ...$removeFields]);
         if ($unknown !== []) {
             throw ValidationException::withMessages([reset($unknown) => 'Unknown setting.']);
         }
         $request->validate([
             'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
             'favicon' => ['nullable', 'file', 'mimes:png,ico', 'max:512'],
+            'remove_logo' => ['sometimes', 'boolean'],
+            'remove_favicon' => ['sometimes', 'boolean'],
         ]);
         $values = $request->only($allowed);
+        $removedImages = [];
+        $attachmentDiskName = config('filesystems.attachment_disk', 'public');
+        $attachmentDisk = Storage::disk($attachmentDiskName);
         foreach (['logo', 'favicon'] as $image) {
             if ($request->hasFile($image)) {
-                $values[$image] = Storage::disk('public')->url($request->file($image)->store('branding', 'public'));
+                $values[$image] = $attachmentDisk->url($request->file($image)->store('branding', $attachmentDiskName));
+            } elseif ($category === 'general' && $request->boolean('remove_'.$image)) {
+                $values[$image] = '';
+                $removedImages[] = $settings->get('general.'.$image);
             } elseif (isset($values[$image]) && is_string($values[$image])) {
                 unset($values[$image]);
             }
@@ -59,6 +68,15 @@ class ConfigurationController extends Controller
             $request->validate(['current_password' => ['required', 'current_password']]);
         }
         $settings->update($category, $values, $request->user());
+        foreach ($removedImages as $url) {
+            $prefix = rtrim($attachmentDisk->url(''), '/').'/';
+            if (str_starts_with((string) $url, $prefix)) {
+                $path = substr((string) $url, strlen($prefix));
+                if (preg_match('#^branding/[^/]+$#', $path)) {
+                    $attachmentDisk->delete($path);
+                }
+            }
+        }
 
         return back();
     }

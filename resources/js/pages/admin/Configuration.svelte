@@ -1,18 +1,20 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
+    import XIcon from '@lucide/svelte/icons/x';
     import { Form } from '@inertiajs/svelte';
     import AppHead from '@/components/AppHead.svelte';
     import { AspectRatio } from '@/components/ui/aspect-ratio';
     import { Button } from '@/components/ui/button';
-    import * as Attachment from '@/components/ui/attachment';
     import * as Card from '@/components/ui/card';
-    import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+    import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
     import * as Empty from '@/components/ui/empty';
     import * as Field from '@/components/ui/field';
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
     import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+    import { Progress } from '@/components/ui/progress';
     import { Textarea } from '@/components/ui/textarea';
+    import { cn } from '@/lib/utils';
     import PasswordInput from '@/components/PasswordInput.svelte';
 
     type Value = string | number;
@@ -56,6 +58,13 @@
         previews[key] = { name: file.name, url: URL.createObjectURL(file) };
         changed = true;
     }
+    function removeImage(key: string) {
+        if (previews[key]) URL.revokeObjectURL(previews[key].url);
+        delete previews[key];
+        uploadValues[key] = '';
+        values[key] = '';
+        changed = true;
+    }
     function clearUploads() {
         Object.values(previews).forEach(({ url }) => URL.revokeObjectURL(url));
         previews = {};
@@ -83,36 +92,53 @@
             {/each}
         </nav>
         <Form id="configuration-form" action={`/admin/configuration/${category}`} method="put" options={{ preserveScroll: true }} onSuccess={() => { changed = false; passwordDialogOpen = false; clearUploads(); }}>
-            {#snippet children({ errors, processing })}
+            {#snippet children({ errors, processing, progress })}
                 {#snippet settingField(key: string, value: Value)}
                     <Field.Field data-invalid={!!errors[key]}>
                         <Field.Label for={key}>{fieldLabels[key] ?? key.replaceAll('_', ' ')}</Field.Label>
                         {#if category === 'general' && uploads.includes(key)}
                             {@const preview = previews[key]}
                             {@const image = preview?.url ?? String(value)}
-                            <Attachment.Root orientation="vertical" state={image ? 'done' : 'idle'} class="w-full max-w-sm">
-                                <Attachment.Media variant="image" class="aspect-auto w-full p-0">
-                                    <AspectRatio ratio={key === 'logo' ? 2 / 2 : 1}>
-                                        {#if image}
-                                            <img src={image} alt={`Preview of ${fieldLabels[key]}`} class="size-full object-contain" />
-                                        {:else}
-                                            <Empty.Root class="h-full border">
-                                                <Empty.Header>
-                                                    <Empty.Title>No {fieldLabels[key].toLowerCase()} uploaded</Empty.Title>
-                                                    <Empty.Description>Select an image below to preview it.</Empty.Description>
-                                                </Empty.Header>
-                                            </Empty.Root>
-                                        {/if}
+                            {#if image}
+                                <figure class={cn('group relative', key === 'logo' ? 'w-40' : 'w-20')}>
+                                    <Dialog>
+                                        <DialogTrigger>
+                                            {#snippet child({ props })}
+                                                <Button {...props} variant="ghost" class="h-auto w-full cursor-zoom-in p-0" aria-label={`Enlarge ${fieldLabels[key].toLowerCase()} preview`}>
+                                                    <AspectRatio ratio={key === 'logo' ? 2 : 1}>
+                                                        <img src={image} alt={`Preview of ${fieldLabels[key]}`} class="size-full object-contain" />
+                                                    </AspectRatio>
+                                                </Button>
+                                            {/snippet}
+                                        </DialogTrigger>
+                                        <DialogContent class="sm:max-w-3xl">
+                                            <DialogTitle>{fieldLabels[key]} preview</DialogTitle>
+                                            <img src={image} alt={`Preview of ${fieldLabels[key]}`} class="max-h-[75vh] w-full object-contain" />
+                                        </DialogContent>
+                                    </Dialog>
+                                    <Button type="button" variant="destructive" size="icon-sm" class="absolute right-2 top-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100" aria-label={`Remove ${fieldLabels[key].toLowerCase()}`} onclick={() => removeImage(key)}>
+                                        <XIcon aria-hidden="true" />
+                                    </Button>
+                                    <figcaption class="break-all text-sm text-muted-foreground">
+                                        {preview ? 'Selected for upload' : 'Currently saved'}
+                                    </figcaption>
+                                </figure>
+                            {:else}
+                                <div class="w-full max-w-sm">
+                                    <AspectRatio ratio={key === 'logo' ? 2 : 1}>
+                                        <Empty.Root class="h-full border">
+                                            <Empty.Header>
+                                                <Empty.Title>No {fieldLabels[key].toLowerCase()} uploaded</Empty.Title>
+                                                <Empty.Description>Select an image below to preview it.</Empty.Description>
+                                            </Empty.Header>
+                                        </Empty.Root>
                                     </AspectRatio>
-                                </Attachment.Media>
-                                {#if image}
-                                    <Attachment.Content>
-                                        <Attachment.Title>{preview?.name ?? decodeURIComponent(String(value).split('/').pop() ?? '')}</Attachment.Title>
-                                        <Attachment.Description>{preview ? 'Selected for upload' : 'Currently saved'}</Attachment.Description>
-                                    </Attachment.Content>
-                                {/if}
-                            </Attachment.Root>
+                                </div>
+                            {/if}
                             <Input id={key} name={key} type="file" accept={key === 'logo' ? 'image/png,image/jpeg,image/webp' : 'image/png,image/x-icon'} bind:value={uploadValues[key]} aria-invalid={!!errors[key]} onchange={(event) => selectImage(key, event)} />
+                            {#if !preview && !value && settings.general[key]}
+                                <input type="hidden" name={`remove_${key}`} value="1" />
+                            {/if}
                         {:else if key === 'description'}
                             <Textarea id={key} name={key} rows={3} value={String(value)} aria-invalid={!!errors[key]} oninput={(event) => { values[key] = event.currentTarget.value; changed = true; }} />
                         {:else if choices[`${category}.${key}`]}
@@ -139,6 +165,12 @@
                                             {#each section.fields as key}
                                                 {@render settingField(key, values[key] ?? '')}
                                             {/each}
+                                            {#if section.title === 'Branding' && processing && (previews.logo || previews.favicon)}
+                                                <div class="flex flex-col gap-2" role="status" aria-live="polite">
+                                                    <p class="text-sm">{progress?.percentage === 100 ? 'Upload complete; saving…' : `Uploading images: ${progress?.percentage ?? 0}%`}</p>
+                                                    <Progress value={progress?.percentage ?? 0} aria-label="Branding image upload progress" />
+                                                </div>
+                                            {/if}
                                         </Field.Group>
                                     </Card.Content>
                                 </Card.Root>

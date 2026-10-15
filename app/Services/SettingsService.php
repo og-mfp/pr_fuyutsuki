@@ -53,8 +53,10 @@ class SettingsService
         DB::transaction(function () use ($category, $validated, $actor) {
             foreach ($validated as $name => $value) {
                 $key = $category.'.'.$name;
+                $default = $this->registry->definition($key)['default'];
+                $value ??= $default;
                 $old = AppSetting::where('key', $key)->lockForUpdate()->first();
-                $before = $old->value ?? $this->registry->definition($key)['default'];
+                $before = $old->value ?? $default;
                 if ($before === $value) {
                     continue;
                 }
