@@ -58,6 +58,8 @@ class SecurityController extends Controller
         $request->user()->update([
             'password' => $request->password,
         ]);
+        activity('security')->event('password.changed')->causedBy($request->user())
+            ->performedOn($request->user())->log('password.changed');
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Password updated.')]);
 

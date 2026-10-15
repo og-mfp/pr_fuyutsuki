@@ -1,0 +1,189 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Concerns\ProfileValidationRules;
+use App\Http\Controllers\Controller;
+use App\Models\Group;
+use App\Models\Permission;
+use App\Models\User;
+use App\Services\AdminAccessGuard;
+use App\Services\AuditRelationships;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Password as PasswordBroker;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class UserController extends Controller
+{
+    use ProfileValidationRules;
+
+    public function index(Request $request, AdminAccessGuard $guard): Response
+    {
+        Gate::authorize('viewAny', User::class);
+
+        // shortcut: load the full user directory for instant table controls; restore server paging when it grows large.
+        return Inertia::render('admin/Users', [
+            'users' => fn () => User::with('groups:id,name,slug')
+                ->orderBy('name')->get(['id', 'name', 'email', 'email_verified_at', 'frozen_at', 'created_at']),
+            'groups' => function () use ($request, $guard) {
+                $actorPermissions = $request->user()->permissionSlugs();
+
+                return Group::with('permissions:id,slug')->orderBy('name')->get(['id', 'name', 'slug'])->map(fn ($group) => [
+                    'id' => $group->id,
+                    'name' => $group->name,
+                    'slug' => $group->slug,
+                    'assignable' => ($group->slug !== 'super-admin' || $guard->isSuperAdministrator($request->user()))
+                        && $group->permissions->pluck('slug')->diff($actorPermissions)->isEmpty(),
+                ]);
+            },
+            'passwordRules' => fn () => Password::defaults()->toPasswordRulesString(),
+        ]);
+    }
+
+    public function store(Request $request, AdminAccessGuard $guard): RedirectResponse
+    {
+        Gate::authorize('create', User::class);
+        $data = $request->validate([
+            ...$this->profileRules(),
+            'password' => ['required', 'string', Password::default(), 'confirmed'],
+            'groups' => ['array'],
+            'groups.*' => ['integer', 'distinct', Rule::exists('groups', 'id')],
+        ]);
+        DB::transaction(function () use ($request, $data, $guard) {
+            $guard->lockAssignments();
+            $this->authorizeGroups($request, array_map('intval', $data['groups'] ?? []), $guard);
+            $user = User::create(['name' => $data['name'], 'email' => $data['email'], 'password' => $data['password']]);
+            $user->groups()->sync($data['groups'] ?? [Group::where('slug', 'std-user')->firstOrFail()->id]);
+            AuditRelationships::record($user, 'groups', [], $user->groups()->pluck('groups.id')->map(fn ($id) => (int) $id)->all());
+        });
+
+        return back();
+    }
+
+    public function update(Request $request, User $user, AdminAccessGuard $guard): RedirectResponse
+    {
+        Gate::authorize('update', $user);
+        $data = $request->validate([
+            ...$this->profileRules($user->id),
+            'groups' => ['array'],
+            'groups.*' => ['integer', 'distinct', Rule::exists('groups', 'id')],
+            'groups_present' => ['sometimes', 'boolean'],
+        ]);
+        DB::transaction(function () use ($request, $user, $data, $guard) {
+            $guard->lockAssignments();
+            $currentIds = $user->groups()->pluck('groups.id')->all();
+            $ids = array_map('intval', array_key_exists('groups', $data) || ($data['groups_present'] ?? false)
+                ? ($data['groups'] ?? []) : $currentIds);
+            $changedIds = array_values(array_unique([...array_diff($ids, $currentIds), ...array_diff($currentIds, $ids)]));
+            $this->authorizeGroups($request, $changedIds, $guard);
+            if ($guard->isSuperAdministrator($user)
+                && ! Group::whereIn('id', $ids)->where('slug', 'super-admin')->exists()) {
+                $guard->ensureAnotherSuperAdministrator($user);
+            }
+            if ($user->hasPermission('admin.access') && ! Group::whereIn('id', $ids)->whereHas('permissions', fn ($q) => $q->where('slug', 'admin.access'))->exists()) {
+                if ($request->user()->is($user)) {
+                    throw ValidationException::withMessages(['groups' => 'You cannot remove your own administrator access.']);
+                }
+                $guard->ensureAnotherAdministrator($user);
+            }
+            $user->fill(['name' => $data['name'], 'email' => $data['email']]);
+            if ($user->isDirty('email')) {
+                $user->email_verified_at = null;
+            }
+            $user->save();
+            $user->groups()->sync($ids);
+            AuditRelationships::record($user, 'groups', array_map('intval', $currentIds), $ids);
+        });
+
+        return back();
+    }
+
+    public function destroy(User $user, AdminAccessGuard $guard): RedirectResponse
+    {
+        Gate::authorize('delete', $user);
+        DB::transaction(function () use ($user, $guard) {
+            $guard->lockAssignments();
+            if ($guard->isSuperAdministrator($user)) {
+                $guard->ensureAnotherSuperAdministrator($user);
+            }
+            if ($user->hasPermission('admin.access')) {
+                $guard->ensureAnotherAdministrator($user);
+            }
+            $user->delete();
+        });
+
+        return back();
+    }
+
+    public function sendPasswordReset(User $user): RedirectResponse
+    {
+        Gate::authorize('resetPassword', $user);
+        $status = PasswordBroker::broker(config('fortify.passwords'))->sendResetLink(['email' => $user->email]);
+
+        if ($status !== PasswordBroker::RESET_LINK_SENT) {
+            throw ValidationException::withMessages(['password_reset' => __($status)]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Password reset link sent.']);
+
+        return back();
+    }
+
+    public function freeze(User $user, AdminAccessGuard $guard): RedirectResponse
+    {
+        Gate::authorize('freeze', $user);
+        DB::transaction(function () use ($user, $guard) {
+            $guard->lockAssignments();
+            $user->refresh();
+            if ($user->frozen_at) {
+                return;
+            }
+            if ($guard->isSuperAdministrator($user)) {
+                $guard->ensureAnotherSuperAdministrator($user);
+            }
+            if ($user->hasPermission('admin.access')) {
+                $guard->ensureAnotherAdministrator($user);
+            }
+            $user->frozen_at = now();
+            $user->setRememberToken(Str::random(60));
+            $user->save();
+            if (config('session.driver') === 'database') {
+                DB::connection(config('session.connection'))->table(config('session.table', 'sessions'))
+                    ->where('user_id', $user->id)->delete();
+            }
+        });
+
+        return back();
+    }
+
+    public function unfreeze(User $user, AdminAccessGuard $guard): RedirectResponse
+    {
+        Gate::authorize('unfreeze', $user);
+        DB::transaction(function () use ($user, $guard) {
+            $guard->lockAssignments();
+            $user->forceFill(['frozen_at' => null])->save();
+        });
+
+        return back();
+    }
+
+    /** @param array<int> $ids */
+    private function authorizeGroups(Request $request, array $ids, AdminAccessGuard $guard): void
+    {
+        if ($ids === []) {
+            return;
+        }
+        Gate::authorize('assign', Permission::class);
+        abort_if(! $guard->isSuperAdministrator($request->user())
+            && Group::whereIn('id', $ids)->where('slug', 'super-admin')->exists(), 403);
+        $guard->ensureCanAssign($request->user(), Permission::whereHas('groups', fn ($query) => $query->whereIn('groups.id', $ids))->pluck('slug'));
+    }
+}

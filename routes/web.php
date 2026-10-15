@@ -1,7 +1,11 @@
 <?php
 
+use App\Http\Controllers\Admin\ActivityLogController;
+use App\Http\Controllers\Admin\ConfigurationController;
+use App\Http\Controllers\Admin\GroupController;
+use App\Http\Controllers\Admin\PermissionController;
+use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\FirstTimeSetupController;
-use App\Http\Controllers\Settings\AccessController;
 use App\Services\InstallationService;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -16,13 +20,45 @@ Route::post('setup', [FirstTimeSetupController::class, 'store'])
     ->name('setup.store');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'Dashboard')
-        ->middleware('permission:view dashboard')
-        ->name('dashboard');
+    Route::inertia('dashboard', 'Dashboard')->name('dashboard');
 
-    Route::get('super/rbac/users', [AccessController::class, 'users'])
-        ->middleware('permission:manage access')
-        ->name('super.rbac.users');
+    $catalogJson = file_get_contents(resource_path('js/lib/ui-catalog.json'));
+    if ($catalogJson === false) {
+        throw new RuntimeException('Unable to read the UI catalog.');
+    }
+    /** @var array<int, array<string, mixed>> $catalogEntries */
+    $catalogEntries = json_decode($catalogJson, true, 512, JSON_THROW_ON_ERROR);
+    $catalog = collect($catalogEntries)->keyBy('slug');
+
+    Route::get('ui/{component?}', function (?string $component = null) use ($catalog) {
+        abort_if($component !== null && ! $catalog->has($component), 404);
+
+        return redirect($component === null ? '/admin/ui' : '/admin/ui/'.$component);
+    })->middleware('can:access-admin')->name('ui.index');
+
+    Route::prefix('admin')->name('admin.')->middleware('can:access-admin')->group(function () use ($catalog) {
+        Route::get('ui', fn () => Inertia::render('ui/Index', ['components' => $catalog->values()]))->name('ui.index');
+        Route::get('ui/{component}', function (string $component) use ($catalog) {
+            abort_unless($catalog->has($component), 404);
+            $entry = $catalog->get($component);
+
+            return Inertia::render($entry['page'], ['component' => $entry]);
+        })->name('ui.show');
+        Route::inertia('/', 'admin/Index')->name('index');
+        Route::get('configuration', [ConfigurationController::class, 'index'])->middleware('can:manage-system-settings')->name('configuration.index');
+        Route::put('configuration/{category}', [ConfigurationController::class, 'update'])->middleware('can:manage-system-settings')->name('configuration.update');
+        Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::post('users/{user}/password-reset', [UserController::class, 'sendPasswordReset'])
+            ->middleware('throttle:6,1')->name('users.password-reset');
+        Route::put('users/{user}/freeze', [UserController::class, 'freeze'])->name('users.freeze');
+        Route::delete('users/{user}/freeze', [UserController::class, 'unfreeze'])->name('users.unfreeze');
+        Route::resource('groups', GroupController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::put('groups/{group}/permissions', [GroupController::class, 'syncPermissions'])->name('groups.permissions');
+        Route::get('permissions', [PermissionController::class, 'index'])->name('permissions.index');
+        Route::get('activity-logs/export', [ActivityLogController::class, 'export'])->name('activity-logs.export');
+        Route::get('activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
+        Route::get('activity-logs/{activity}', [ActivityLogController::class, 'show'])->name('activity-logs.show');
+    });
 });
 
 require __DIR__.'/settings.php';

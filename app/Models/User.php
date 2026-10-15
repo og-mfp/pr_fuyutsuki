@@ -3,23 +3,27 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Carbon\CarbonInterface;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
-use Spatie\Permission\Traits\HasRoles;
+use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 /**
  * @property int $id
  * @property string $name
  * @property string $email
  * @property Carbon|null $email_verified_at
+ * @property CarbonInterface|null $frozen_at
  * @property string $password
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
@@ -33,7 +37,37 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable implements PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+    use HasFactory, LogsActivity, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()->useLogName('users')
+            ->logOnly(['name', 'email', 'email_verified_at', 'frozen_at'])
+            ->logOnlyDirty()->dontSubmitEmptyLogs();
+    }
+
+    /** @return BelongsToMany<Group, $this> */
+    public function groups(): BelongsToMany
+    {
+        return $this->belongsToMany(Group::class);
+    }
+
+    public function hasPermission(string $slug): bool
+    {
+        return ! $this->frozen_at && in_array($slug, Permission::catalogSlugs(), true)
+            && $this->groups()->whereHas('permissions', fn ($query) => $query->where('slug', $slug))->exists();
+    }
+
+    /** @return list<string> */
+    public function permissionSlugs(): array
+    {
+        if ($this->frozen_at) {
+            return [];
+        }
+
+        return array_values(Permission::query()->whereIn('slug', Permission::catalogSlugs())->whereHas('groups.users', fn ($query) => $query->whereKey($this->getKey()))
+            ->distinct()->pluck('slug')->map(fn (string $slug): string => $slug)->all());
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -44,6 +78,7 @@ class User extends Authenticatable implements PasskeyUser
     {
         return [
             'email_verified_at' => 'datetime',
+            'frozen_at' => 'datetime',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
         ];

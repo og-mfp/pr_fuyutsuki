@@ -6,7 +6,7 @@
 </script>
 
 <script lang="ts">
-    import { Form } from '@inertiajs/svelte';
+    import { Form, page } from '@inertiajs/svelte';
     import AppHead from '@/components/AppHead.svelte';
     import InputError from '@/components/InputError.svelte';
     import PasswordInput from '@/components/PasswordInput.svelte';
@@ -97,9 +97,11 @@
             </Button>
         </div>
 
-        <div class="text-center text-sm text-muted-foreground">
-            Don't have an account?
-            <TextLink href={register()}>Sign up</TextLink>
-        </div>
+        {#if page.props.canRegister}
+            <div class="text-center text-sm text-muted-foreground">
+                Don't have an account?
+                <TextLink href={register()}>Sign up</TextLink>
+            </div>
+        {/if}
     {/snippet}
 </Form>

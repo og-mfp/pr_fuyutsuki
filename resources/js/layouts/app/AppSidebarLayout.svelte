@@ -5,6 +5,8 @@
     import AppSidebar from '@/components/AppSidebar.svelte';
     import AppSidebarHeader from '@/components/AppSidebarHeader.svelte';
     import { Toaster } from '@/components/ui/sonner';
+    import { themeState } from '@/lib/theme.svelte';
+    const { resolvedAppearance } = themeState();
     import type { BreadcrumbItem } from '@/types';
 
     let {
@@ -22,5 +24,5 @@
         <AppSidebarHeader {breadcrumbs} />
         {@render children?.()}
     </AppContent>
-    <Toaster />
+    <Toaster theme={resolvedAppearance()} richColors />
 </AppShell>

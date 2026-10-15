@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
+    import { page } from '@inertiajs/svelte';
 
     let {
         title = '',
@@ -9,7 +10,7 @@
         children?: Snippet;
     } = $props();
 
-    const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+    const appName = $derived(page.props.name || 'Laravel');
     const fullTitle = $derived(title ? `${title} - ${appName}` : appName);
 </script>
 

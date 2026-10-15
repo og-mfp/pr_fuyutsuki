@@ -1,0 +1,79 @@
+<script lang="ts">
+    import { Link } from '@inertiajs/svelte';
+    import AppHead from '@/components/AppHead.svelte';
+    import AppearanceTabs from '@/components/AppearanceTabs.svelte';
+    import * as Card from '@/components/ui/card';
+    import * as Field from '@/components/ui/field';
+    import { Input } from '@/components/ui/input';
+    import type { CatalogEntry } from '@/lib/ui-catalog';
+
+    let { components }: { components: CatalogEntry[] } = $props();
+    let search = $state('');
+    const categories = $derived([
+        ...new Set(components.map((item) => item.category)),
+    ]);
+    const matches = $derived(
+        components.filter((item) =>
+            `${item.name} ${item.description} ${item.category}`
+                .toLowerCase()
+                .includes(search.trim().toLowerCase()),
+        ),
+    );
+</script>
+
+<AppHead title="UI component catalog" />
+<div class="flex flex-col gap-6 p-4 md:p-6">
+    <header class="flex flex-wrap items-start justify-between gap-4">
+        <div class="flex flex-col gap-2">
+            <h1 class="text-2xl font-semibold">UI component catalog</h1>
+            <p class="text-muted-foreground">
+                Interactive examples using the application's official
+                shadcn-svelte foundation.
+            </p>
+        </div>
+        <AppearanceTabs />
+    </header>
+    <Field.Field class="max-w-lg">
+        <Field.Label for="component-search">Search components</Field.Label>
+        <Input
+            id="component-search"
+            type="search"
+            bind:value={search}
+            placeholder="Search by name, category or description"
+        />
+        <Field.Description role="status">
+            {matches.length} of {components.length} categories
+        </Field.Description>
+    </Field.Field>
+    {#each categories as category}
+        {@const items = matches.filter((item) => item.category === category)}
+        {#if items.length}
+            <section aria-label={category} class="flex flex-col gap-3">
+                <h2 class="text-lg font-medium">{category}</h2>
+                <nav
+                    aria-label={`${category} components`}
+                    class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+                >
+                    {#each items as item (item.slug)}
+                        <Link
+                            href={`/admin/ui/${item.slug}`}
+                            class="rounded-xl outline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+                        >
+                            <Card.Root class="h-full">
+                                <Card.Header>
+                                    <Card.Title>{item.name}</Card.Title>
+                                    <Card.Description>
+                                        {item.description}
+                                    </Card.Description>
+                                </Card.Header>
+                            </Card.Root>
+                        </Link>
+                    {/each}
+                </nav>
+            </section>
+        {/if}
+    {/each}
+    {#if matches.length === 0}<p role="status">
+            No components match your search.
+        </p>{/if}
+</div>

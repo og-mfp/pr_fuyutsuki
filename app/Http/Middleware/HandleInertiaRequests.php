@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\SettingsService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -39,12 +40,18 @@ class HandleInertiaRequests extends Middleware
 
         return [
             ...parent::share($request),
-            'name' => config('app.name'),
+            'name' => app(SettingsService::class)->get('general.display_name'),
+            'branding' => app(SettingsService::class)->category('general'),
+            'canRegister' => app(SettingsService::class)->get('authentication.registration_mode') === 'public',
             'auth' => [
                 'user' => $user ? [
-                    ...$user->toArray(),
-                    'groups' => $user->getRoleNames(),
-                    'permissions' => $user->getAllPermissions()->pluck('name'),
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'email_verified_at' => $user->email_verified_at,
+                    'two_factor_enabled' => (bool) $user->two_factor_confirmed_at,
+                    'groups' => $user->groups()->pluck('slug'),
+                    'permissions' => $user->permissionSlugs(),
                 ] : null,
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',

@@ -2,28 +2,37 @@
 
 namespace App\Services;
 
+use App\Models\Group;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
-use Spatie\Permission\Models\Role;
 use Throwable;
 
 class InstallationService
 {
     private const REQUIRED_TABLES = [
+        'app_settings',
         'users',
-        'roles',
+        'groups',
         'permissions',
-        'model_has_roles',
-        'role_has_permissions',
+        'group_user',
+        'group_permission',
         'installation_metadata',
     ];
 
     public function isInstalled(): bool
     {
-        return $this->databaseMarkerExists() && is_file($this->lockPath());
+        if ($this->databaseMarkerExists() && is_file($this->lockPath())) {
+            return true;
+        }
+
+        try {
+            return User::query()->exists();
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     /**
@@ -32,9 +41,9 @@ class InstallationService
     public function checks(): array
     {
         $databaseReady = $this->databaseReady();
-        $accessReady = $databaseReady && Role::query()
-            ->where('name', 'admin')
-            ->whereHas('permissions', fn ($query) => $query->where('name', 'manage access'))
+        $accessReady = $databaseReady && Group::query()
+            ->where('slug', 'super-admin')
+            ->whereHas('permissions', fn ($query) => $query->where('slug', 'admin.access'))
             ->exists();
         $uninstalled = $databaseReady
             && ! User::query()->exists()
@@ -45,7 +54,7 @@ class InstallationService
             ['label' => 'Application key', 'ready' => filled(config('app.key'))],
             ['label' => 'Application URL', 'ready' => filter_var(config('app.url'), FILTER_VALIDATE_URL) !== false],
             ['label' => 'Database connection and migrations', 'ready' => $databaseReady],
-            ['label' => 'Administrator permissions', 'ready' => $accessReady],
+            ['label' => 'Super Administrator permissions', 'ready' => $accessReady],
             ['label' => 'Writable installation storage', 'ready' => is_writable(dirname($this->lockPath()))],
             ['label' => 'Installation state', 'ready' => $uninstalled],
         ];
@@ -64,7 +73,8 @@ class InstallationService
             try {
                 return DB::transaction(function () use ($attributes): User {
                     $user = User::query()->create($attributes);
-                    $user->assignRole('admin');
+                    $user->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
+                    app(SettingsService::class)->initialize();
 
                     DB::table('installation_metadata')->insert([
                         'id' => 1,
