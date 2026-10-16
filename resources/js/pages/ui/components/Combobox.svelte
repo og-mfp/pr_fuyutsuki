@@ -3,7 +3,6 @@
     import * as Command from '@/components/ui/command';
     import * as Popover from '@/components/ui/popover';
     import { Button } from '@/components/ui/button';
-    const options = ['Laravel', 'Svelte', 'TypeScript'];
     let open = $state(false);
     let value = $state('');
     let trigger = $state<HTMLButtonElement | null>(null);
@@ -22,7 +21,6 @@
     import * as Command from '@/components/ui/command';
     import * as Popover from '@/components/ui/popover';
     import { Button } from '@/components/ui/button';
-    const options = ['Laravel', 'Svelte', 'TypeScript'];
     let open = $state(false);
     let value = $state('');
     let trigger = $state<HTMLButtonElement | null>(null);
@@ -51,14 +49,9 @@
                 <Command.Input placeholder="Search technologies" /><Command.List
                 >
                     <Command.Empty>No matches.</Command.Empty><Command.Group>
-                        {#each options as option}<Command.Item
-                                value={option}
-                                onSelect={() => {
-                                    void choose(option);
-                                }}
-                            >
-                                {option}
-                            </Command.Item>{/each}
+                        <Command.Item value="Laravel" onSelect={() => { void choose('Laravel'); }}>Laravel</Command.Item>
+                        <Command.Item value="Svelte" onSelect={() => { void choose('Svelte'); }}>Svelte</Command.Item>
+                        <Command.Item value="TypeScript" onSelect={() => { void choose('TypeScript'); }}>TypeScript</Command.Item>
                     </Command.Group>
                 </Command.List>
             </Command.Root>
@@ -92,14 +85,9 @@
                     /><Command.List>
                         <Command.Empty>No matches.</Command.Empty><Command.Group
                         >
-                            {#each options as option}<Command.Item
-                                    value={option}
-                                    onSelect={() => {
-                                        void choose(option);
-                                    }}
-                                >
-                                    {option}
-                                </Command.Item>{/each}
+                            <Command.Item value="Laravel" onSelect={() => { void choose('Laravel'); }}>Laravel</Command.Item>
+                            <Command.Item value="Svelte" onSelect={() => { void choose('Svelte'); }}>Svelte</Command.Item>
+                            <Command.Item value="TypeScript" onSelect={() => { void choose('TypeScript'); }}>TypeScript</Command.Item>
                         </Command.Group>
                     </Command.List>
                 </Command.Root>

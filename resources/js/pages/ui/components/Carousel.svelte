@@ -10,13 +10,9 @@
 
 <Carousel.Root class="mx-auto w-[calc(100%_-_5rem)] max-w-xs">
     <Carousel.Content>
-        {#each [1, 2, 3] as number}<Carousel.Item>
-                <div
-                    class="flex aspect-video items-center justify-center rounded-lg bg-muted text-2xl"
-                >
-                    {number}
-                </div>
-            </Carousel.Item>{/each}
+        <Carousel.Item><div class="flex aspect-video items-center justify-center rounded-lg bg-muted text-2xl">1</div></Carousel.Item>
+        <Carousel.Item><div class="flex aspect-video items-center justify-center rounded-lg bg-muted text-2xl">2</div></Carousel.Item>
+        <Carousel.Item><div class="flex aspect-video items-center justify-center rounded-lg bg-muted text-2xl">3</div></Carousel.Item>
     </Carousel.Content><Carousel.Previous /><Carousel.Next />
 </Carousel.Root>`;
 </script>
@@ -28,13 +24,9 @@
 >
     <Carousel.Root class="mx-auto w-[calc(100%_-_5rem)] max-w-xs">
         <Carousel.Content>
-            {#each [1, 2, 3] as number}<Carousel.Item>
-                    <div
-                        class="flex aspect-video items-center justify-center rounded-lg bg-muted text-2xl"
-                    >
-                        {number}
-                    </div>
-                </Carousel.Item>{/each}
+            <Carousel.Item><div class="flex aspect-video items-center justify-center rounded-lg bg-muted text-2xl">1</div></Carousel.Item>
+            <Carousel.Item><div class="flex aspect-video items-center justify-center rounded-lg bg-muted text-2xl">2</div></Carousel.Item>
+            <Carousel.Item><div class="flex aspect-video items-center justify-center rounded-lg bg-muted text-2xl">3</div></Carousel.Item>
         </Carousel.Content><Carousel.Previous /><Carousel.Next />
     </Carousel.Root>
 </Showcase>

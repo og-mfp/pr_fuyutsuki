@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
     import XIcon from '@lucide/svelte/icons/x';
+    import { SaveIcon } from '@lucide/svelte';
     import { Form } from '@inertiajs/svelte';
     import AppHead from '@/components/AppHead.svelte';
     import { AspectRatio } from '@/components/ui/aspect-ratio';
@@ -14,7 +15,6 @@
     import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
     import { Progress } from '@/components/ui/progress';
     import { Textarea } from '@/components/ui/textarea';
-    import { cn } from '@/lib/utils';
     import PasswordInput from '@/components/PasswordInput.svelte';
 
     type Value = string | number;
@@ -35,13 +35,6 @@
         'general.default_landing_page': ['welcome', 'dashboard'],
         'general.admin_theme': ['system', 'light', 'dark'],
     };
-    const uploads = ['logo', 'favicon'];
-    const generalSections = [
-        { title: 'Application', description: 'Name and description shown across the app and in page metadata.', fields: ['display_name', 'description'] },
-        { title: 'Branding', description: 'Images shown in the app and browser tab.', fields: ['logo', 'favicon'] },
-        { title: 'Support', description: 'Contact information for people who need help.', fields: ['support_contact'] },
-        { title: 'Defaults', description: 'Starting page and appearance for the application.', fields: ['default_landing_page', 'admin_theme'] },
-    ];
     const fieldLabels: Record<string, string> = {
         display_name: 'Application name',
         description: 'Meta description',
@@ -93,53 +86,72 @@
         </nav>
         <Form id="configuration-form" action={`/admin/configuration/${category}`} method="put" options={{ preserveScroll: true }} onSuccess={() => { changed = false; passwordDialogOpen = false; clearUploads(); }}>
             {#snippet children({ errors, processing, progress })}
-                {#snippet settingField(key: string, value: Value)}
+                {#snippet imageSetting(key: 'logo' | 'favicon', label: string, ratio: number, accept: string)}
+                    {@const preview = previews[key]}
+                    {@const image = preview?.url ?? String(values[key] ?? '')}
+                    <Field.Field data-invalid={!!errors[key]}>
+                        <Field.Label for={key}>{label}</Field.Label>
+                        {#if image}
+                            <figure class="group relative w-full">
+                                <Dialog>
+                                    <DialogTrigger>
+                                        {#snippet child({ props })}
+                                            <Button {...props} variant="ghost" class="h-auto w-full cursor-zoom-in p-0" aria-label={`Enlarge ${label.toLowerCase()} preview`}>
+                                                <AspectRatio ratio={ratio} class="w-full">
+                                                    <img src={image} alt={`Preview of ${label}`} class="size-full w-full object-contain" />
+                                                </AspectRatio>
+                                            </Button>
+                                        {/snippet}
+                                    </DialogTrigger>
+                                    <DialogContent class="sm:max-w-3xl">
+                                        <DialogTitle>{label} preview</DialogTitle>
+                                        <img src={image} alt={`Preview of ${label}`} class="max-h-[75vh] w-full object-contain" />
+                                    </DialogContent>
+                                </Dialog>
+                                <Button type="button" variant="destructive" size="icon-sm" class="absolute right-2 top-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100" aria-label={`Remove ${label.toLowerCase()}`} onclick={() => removeImage(key)}>
+                                    <XIcon aria-hidden="true" />
+                                </Button>
+                                <figcaption class="break-all text-sm text-muted-foreground">
+                                    {preview ? 'Selected for upload' : 'Currently saved'}
+                                </figcaption>
+                            </figure>
+                        {:else}
+                            <AspectRatio ratio={ratio} class="w-full">
+                                <Empty.Root class="h-full border">
+                                    <Empty.Header>
+                                        <Empty.Title>No {label.toLowerCase()} uploaded</Empty.Title>
+                                        <Empty.Description>Select an image below to preview it.</Empty.Description>
+                                    </Empty.Header>
+                                </Empty.Root>
+                            </AspectRatio>
+                        {/if}
+                        <Input id={key} name={key} type="file" accept={accept} bind:value={uploadValues[key]} aria-invalid={!!errors[key]} onchange={(event) => selectImage(key, event)} />
+                        {#if !preview && !values[key] && settings.general[key]}
+                            <input type="hidden" name={`remove_${key}`} value="1" />
+                        {/if}
+                        {#if errors[key]}<Field.Error>{errors[key]}</Field.Error>{/if}
+                    </Field.Field>
+                {/snippet}
+                {#snippet textSetting(key: string, label: string)}
+                    <Field.Field data-invalid={!!errors[key]}>
+                        <Field.Label for={key}>{label}</Field.Label>
+                        <Input id={key} name={key} value={values[key] ?? ''} aria-invalid={!!errors[key]} oninput={(event) => { values[key] = event.currentTarget.value; changed = true; }} />
+                        {#if errors[key]}<Field.Error>{errors[key]}</Field.Error>{/if}
+                    </Field.Field>
+                {/snippet}
+                {#snippet selectSetting(key: string, label: string, options: string[])}
+                    <Field.Field data-invalid={!!errors[key]}>
+                        <Field.Label for={key}>{label}</Field.Label>
+                        <NativeSelect id={key} name={key} value={String(values[key] ?? '')} aria-invalid={!!errors[key]} onchange={(event) => { values[key] = event.currentTarget.value; changed = true; }} class="w-full">
+                            {#each options as option}<NativeSelectOption value={option}>{option}</NativeSelectOption>{/each}
+                        </NativeSelect>
+                        {#if errors[key]}<Field.Error>{errors[key]}</Field.Error>{/if}
+                    </Field.Field>
+                {/snippet}
+                {#snippet databaseSetting(key: string, value: Value)}
                     <Field.Field data-invalid={!!errors[key]}>
                         <Field.Label for={key}>{fieldLabels[key] ?? key.replaceAll('_', ' ')}</Field.Label>
-                        {#if category === 'general' && uploads.includes(key)}
-                            {@const preview = previews[key]}
-                            {@const image = preview?.url ?? String(value)}
-                            {#if image}
-                                <figure class={cn('group relative', key === 'logo' ? 'w-40' : 'w-20')}>
-                                    <Dialog>
-                                        <DialogTrigger>
-                                            {#snippet child({ props })}
-                                                <Button {...props} variant="ghost" class="h-auto w-full cursor-zoom-in p-0" aria-label={`Enlarge ${fieldLabels[key].toLowerCase()} preview`}>
-                                                    <AspectRatio ratio={key === 'logo' ? 2 : 1}>
-                                                        <img src={image} alt={`Preview of ${fieldLabels[key]}`} class="size-full object-contain" />
-                                                    </AspectRatio>
-                                                </Button>
-                                            {/snippet}
-                                        </DialogTrigger>
-                                        <DialogContent class="sm:max-w-3xl">
-                                            <DialogTitle>{fieldLabels[key]} preview</DialogTitle>
-                                            <img src={image} alt={`Preview of ${fieldLabels[key]}`} class="max-h-[75vh] w-full object-contain" />
-                                        </DialogContent>
-                                    </Dialog>
-                                    <Button type="button" variant="destructive" size="icon-sm" class="absolute right-2 top-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100" aria-label={`Remove ${fieldLabels[key].toLowerCase()}`} onclick={() => removeImage(key)}>
-                                        <XIcon aria-hidden="true" />
-                                    </Button>
-                                    <figcaption class="break-all text-sm text-muted-foreground">
-                                        {preview ? 'Selected for upload' : 'Currently saved'}
-                                    </figcaption>
-                                </figure>
-                            {:else}
-                                <div class="w-full max-w-sm">
-                                    <AspectRatio ratio={key === 'logo' ? 2 : 1}>
-                                        <Empty.Root class="h-full border">
-                                            <Empty.Header>
-                                                <Empty.Title>No {fieldLabels[key].toLowerCase()} uploaded</Empty.Title>
-                                                <Empty.Description>Select an image below to preview it.</Empty.Description>
-                                            </Empty.Header>
-                                        </Empty.Root>
-                                    </AspectRatio>
-                                </div>
-                            {/if}
-                            <Input id={key} name={key} type="file" accept={key === 'logo' ? 'image/png,image/jpeg,image/webp' : 'image/png,image/x-icon'} bind:value={uploadValues[key]} aria-invalid={!!errors[key]} onchange={(event) => selectImage(key, event)} />
-                            {#if !preview && !value && settings.general[key]}
-                                <input type="hidden" name={`remove_${key}`} value="1" />
-                            {/if}
-                        {:else if key === 'description'}
+                        {#if key === 'description'}
                             <Textarea id={key} name={key} rows={3} value={String(value)} aria-invalid={!!errors[key]} oninput={(event) => { values[key] = event.currentTarget.value; changed = true; }} />
                         {:else if choices[`${category}.${key}`]}
                             <NativeSelect id={key} name={key} value={String(value)} aria-invalid={!!errors[key]} onchange={(event) => { values[key] = event.currentTarget.value; changed = true; }} class="w-full">
@@ -151,40 +163,75 @@
                         {#if errors[key]}<Field.Error>{errors[key]}</Field.Error>{/if}
                     </Field.Field>
                 {/snippet}
-                <div class="flex  flex-col gap-6">
+                <div class="flex flex-col gap-6">
                     {#if category === 'general'}
                         <div class="columns-1 gap-6 md:columns-2">
-                            {#each generalSections as section}
-                                <Card.Root class="mb-6 w-full break-inside-avoid">
-                                    <Card.Header>
-                                        <Card.Title>{section.title}</Card.Title>
-                                        <Card.Description>{section.description}</Card.Description>
-                                    </Card.Header>
-                                    <Card.Content>
-                                        <Field.Group>
-                                            {#each section.fields as key}
-                                                {@render settingField(key, values[key] ?? '')}
-                                            {/each}
-                                            {#if section.title === 'Branding' && processing && (previews.logo || previews.favicon)}
-                                                <div class="flex flex-col gap-2" role="status" aria-live="polite">
-                                                    <p class="text-sm">{progress?.percentage === 100 ? 'Upload complete; saving…' : `Uploading images: ${progress?.percentage ?? 0}%`}</p>
-                                                    <Progress value={progress?.percentage ?? 0} aria-label="Branding image upload progress" />
-                                                </div>
-                                            {/if}
-                                        </Field.Group>
-                                    </Card.Content>
-                                </Card.Root>
-                            {/each}
+                            <Card.Root class="mb-6 w-full break-inside-avoid">
+                                <Card.Header>
+                                    <Card.Title>Application</Card.Title>
+                                    <Card.Description>Name and description shown across the app and in page metadata.</Card.Description>
+                                </Card.Header>
+                                <Card.Content>
+                                    <Field.Group>
+                                        {@render textSetting('display_name', 'Application name')}
+                                        <Field.Field data-invalid={!!errors.description}>
+                                            <Field.Label for="description">Meta description</Field.Label>
+                                            <Textarea id="description" name="description" rows={3} value={String(values.description ?? '')} aria-invalid={!!errors.description} oninput={(event) => { values.description = event.currentTarget.value; changed = true; }} />
+                                            {#if errors.description}<Field.Error>{errors.description}</Field.Error>{/if}
+                                        </Field.Field>
+                                    </Field.Group>
+                                </Card.Content>
+                            </Card.Root>
+                            <Card.Root class="mb-6 w-full break-inside-avoid">
+                                <Card.Header>
+                                    <Card.Title>Branding</Card.Title>
+                                    <Card.Description>Images shown in the app and browser tab.</Card.Description>
+                                </Card.Header>
+                                <Card.Content>
+                                    <Field.Group>
+                                        {@render imageSetting('logo', 'Logo', 2, 'image/png,image/jpeg,image/webp')}
+                                        {@render imageSetting('favicon', 'Favicon', 2, 'image/png,image/x-icon')}
+                                        {#if processing && (previews.logo || previews.favicon)}
+                                            <div class="flex flex-col gap-2" role="status" aria-live="polite">
+                                                <p class="text-sm">{progress?.percentage === 100 ? 'Upload complete; saving…' : `Uploading images: ${progress?.percentage ?? 0}%`}</p>
+                                                <Progress value={progress?.percentage ?? 0} aria-label="Branding image upload progress" />
+                                            </div>
+
+                                        {/if}
+                                    </Field.Group>
+                                </Card.Content>
+                            </Card.Root>
+                            <Card.Root class="mb-6 w-full break-inside-avoid">
+                                <Card.Header>
+                                    <Card.Title>Support</Card.Title>
+                                    <Card.Description>Contact information for people who need help.</Card.Description>
+                                </Card.Header>
+                                <Card.Content>
+                                    <Field.Group>{@render textSetting('support_contact', 'Support contact')}</Field.Group>
+                                </Card.Content>
+                            </Card.Root>
+                            <Card.Root class="mb-6 w-full break-inside-avoid">
+                                <Card.Header>
+                                    <Card.Title>Defaults</Card.Title>
+                                    <Card.Description>Starting page and appearance for the application.</Card.Description>
+                                </Card.Header>
+                                <Card.Content>
+                                    <Field.Group>
+                                        {@render selectSetting('default_landing_page', 'Default landing page', choices['general.default_landing_page'])}
+                                        {@render selectSetting('admin_theme', 'Administrative theme', choices['general.admin_theme'])}
+                                    </Field.Group>
+                                </Card.Content>
+                            </Card.Root>
                         </div>
                     {:else}
                         <Field.Group>
                             {#each Object.entries(values) as [key, value]}
-                                {@render settingField(key, value)}
+                                {@render databaseSetting(key, value)}
                             {/each}
                         </Field.Group>
                     {/if}
                     {#if changed}<p class="text-sm">Unsaved changes</p>{/if}
-                    <Button type={sensitive ? 'button' : 'submit'} onclick={sensitive ? () => (passwordDialogOpen = true) : undefined} disabled={processing || !changed}>Save changes</Button>
+                    <Button type={sensitive ? 'button' : 'submit'} onclick={sensitive ? () => (passwordDialogOpen = true) : undefined} disabled={processing || !changed}><SaveIcon/> Save changes</Button>
                     {#if sensitive}
                         <Dialog bind:open={passwordDialogOpen}>
                           <DialogContent>

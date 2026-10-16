@@ -38,6 +38,20 @@ Button and Alert use official variants. Custom `warning`, `danger`, `success` an
 
 DataTable imports from `@/components/shared/DataTable.svelte`. It retains its generic TanStack v9 table contract, header/cell snippets, sorting, filtering, visibility and pagination. The underlying markup uses official Table primitives. Do not move application table behavior back into `ui/`.
 
+## Icons
+
+Use the `@lucide/svelte` icon package used by shadcn-svelte. Import an icon directly by its kebab-case name from `@lucide/svelte/icons/`, for example:
+
+```svelte
+<script lang="ts">
+    import SearchIcon from '@lucide/svelte/icons/search';
+</script>
+
+<SearchIcon class="size-4" aria-hidden="true" />
+```
+
+Import only icons used by the page so unrelated icons stay out of its bundle. Give decorative icons `aria-hidden="true"`; give icon-only controls an accessible name on the control. Browse and search the installed icon set at `/admin/ui/icon-library`.
+
 ## Reviewed registry differences
 
 The installed Bits UI 2 release emits `data-state` and `data-orientation` attributes. Keep the existing selector corrections for overlay transitions, switch state, separators, sliders and toggle groups until upstream registry output matches those attributes. Keep the sidebar's presence-only `data-active` correction so inactive entries are not highlighted. Type-only corrections in Chart and Toggle preserve type checking; they do not change interactions.

@@ -42,14 +42,9 @@
                 <Select.Value placeholder="Choose frequency" />
             </Select.Trigger><Select.Content>
                 <Select.Group>
-                    {#each options as option}<Select.Item value={option.value}>
-                            {option.label}
-                        </Select.Item>{/each}<Select.Item
-                        value="unavailable"
-                        disabled
-                    >
-                        Unavailable
-                    </Select.Item>
+                    <Select.Item value="daily">Daily digest</Select.Item>
+                    <Select.Item value="weekly">Weekly digest</Select.Item>
+                    <Select.Item value="unavailable" disabled>Unavailable</Select.Item>
                 </Select.Group>
             </Select.Content>
         </Select.Root>
@@ -83,16 +78,9 @@
                     <Select.Value placeholder="Choose frequency" />
                 </Select.Trigger><Select.Content>
                     <Select.Group>
-                        {#each options as option}<Select.Item
-                                value={option.value}
-                            >
-                                {option.label}
-                            </Select.Item>{/each}<Select.Item
-                            value="unavailable"
-                            disabled
-                        >
-                            Unavailable
-                        </Select.Item>
+                        <Select.Item value="daily">Daily digest</Select.Item>
+                        <Select.Item value="weekly">Weekly digest</Select.Item>
+                        <Select.Item value="unavailable" disabled>Unavailable</Select.Item>
                     </Select.Group>
                 </Select.Content>
             </Select.Root>
