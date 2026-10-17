@@ -24,7 +24,7 @@
     <SidebarGroupLabel>Platform</SidebarGroupLabel>
     <SidebarMenu>
         {#each items as item (toUrl(item.href))}
-            <SidebarMenuItem>
+            <SidebarMenuItem class="py-1">
                 <SidebarMenuButton
                     isActive={url.isCurrentUrl(item.href, url.currentUrl)}
                     tooltipContent={item.title}

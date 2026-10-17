@@ -88,48 +88,46 @@
         {/if}
     </div>
 
-    <div class="rounded-lg border">
-        <DataTable {table} emptyMessage="No users found." filterColumn="name" filterLabel="Search users" filterPlaceholder="Name or email" headClass={(id) => id === 'actions' ? 'text-right' : ''} cellClass={(id) => id === 'name' ? 'font-medium' : ''}>
-            {#snippet header(header)}<FlexRender {header} />{/snippet}
-            {#snippet cell(cell)}
-                {@const user = cell.row.original}
-                    {#if cell.column.id === 'actions'}
-                    <div class="flex justify-end gap-2">
-                        <DropdownMenu>
-                            <DropdownMenuTrigger>
-                                {#snippet child({props})}
-                                    <Button variant="outline" {...props}>Action</Button>
-                                {/snippet}
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                                {#if can(permissions, 'users.update') && (!user.groups.some((group) => group.slug === 'super-admin') || page.props.auth.user.groups.includes('super-admin'))}
-                                    <DropdownMenuItem onclick={() => openDialog(user, 'edit')}>Edit</DropdownMenuItem>
-                                    <DropdownMenuItem onclick={() => openDialog(user, 'reset')}>Reset</DropdownMenuItem>
-                                    {#if user.frozen_at}
-                                        <Form {...unfreeze.form(user.id)}>
-                                            {#snippet children({ processing })}
-                                            <DropdownMenuItem disabled={processing}>Unfreeze</DropdownMenuItem>
-                                            {/snippet}
-                                        </Form>
-                                    {:else if user.id !== page.props.auth.user.id}
-                                        <DropdownMenuItem onclick={() => openDialog(user, 'freeze')}>Freeze</DropdownMenuItem>
-                                    {/if}
+    <DataTable {table} emptyMessage="No users found." filterColumn="name" filterLabel="Search users" filterPlaceholder="Name or email" headClass={(id) => id === 'actions' ? 'text-right' : ''} cellClass={(id) => id === 'name' ? 'font-medium' : ''}>
+        {#snippet header(header)}<FlexRender {header} />{/snippet}
+        {#snippet cell(cell)}
+            {@const user = cell.row.original}
+                {#if cell.column.id === 'actions'}
+                <div class="flex justify-end gap-2">
+                    <DropdownMenu>
+                        <DropdownMenuTrigger>
+                            {#snippet child({props})}
+                                <Button variant="outline" {...props}>Action</Button>
+                            {/snippet}
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            {#if can(permissions, 'users.update') && (!user.groups.some((group) => group.slug === 'super-admin') || page.props.auth.user.groups.includes('super-admin'))}
+                                <DropdownMenuItem onclick={() => openDialog(user, 'edit')}>Edit</DropdownMenuItem>
+                                <DropdownMenuItem onclick={() => openDialog(user, 'reset')}>Reset</DropdownMenuItem>
+                                {#if user.frozen_at}
+                                    <Form {...unfreeze.form(user.id)}>
+                                        {#snippet children({ processing })}
+                                        <DropdownMenuItem disabled={processing}>Unfreeze</DropdownMenuItem>
+                                        {/snippet}
+                                    </Form>
+                                {:else if user.id !== page.props.auth.user.id}
+                                    <DropdownMenuItem onclick={() => openDialog(user, 'freeze')}>Freeze</DropdownMenuItem>
                                 {/if}
-                                <DropdownMenuSeparator/>
-                                {#if can(permissions, 'users.delete') && (!user.groups.some((group) => group.slug === 'super-admin') || page.props.auth.user.groups.includes('super-admin')) && user.id !== page.props.auth.user.id}
-                                    <DropdownMenuItem variant="destructive" onclick={() => openDialog(user, 'delete')}>Delete</DropdownMenuItem>
-                                {/if}
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    </div>
-                    
-                    {:else if cell.column.id === 'status'}{cell.getValue()}
-                    {:else if cell.column.id === 'created_at'}{new Date(user.created_at).toLocaleDateString()}
-                    {:else}{cell.getValue()}{/if}
+                            {/if}
+                            <DropdownMenuSeparator/>
+                            {#if can(permissions, 'users.delete') && (!user.groups.some((group) => group.slug === 'super-admin') || page.props.auth.user.groups.includes('super-admin')) && user.id !== page.props.auth.user.id}
+                                <DropdownMenuItem variant="destructive" onclick={() => openDialog(user, 'delete')}>Delete</DropdownMenuItem>
+                            {/if}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
+                
+                {:else if cell.column.id === 'status'}{cell.getValue()}
+                {:else if cell.column.id === 'created_at'}{new Date(user.created_at).toLocaleDateString()}
+                {:else}{cell.getValue()}{/if}
 
-            {/snippet}
-        </DataTable>
-    </div>
+        {/snippet}
+    </DataTable>
 
     <Dialog bind:open={editOpen}>
         <DialogContent escapeKeydownBehavior="ignore" interactOutsideBehavior="ignore" class="max-h-[90vh] overflow-y-auto sm:max-w-xl">
