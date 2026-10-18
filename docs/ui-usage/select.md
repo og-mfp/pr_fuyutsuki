@@ -52,3 +52,5 @@ Showcase: `/admin/ui/select`. Source: [ui/components/Select.svelte](../../resour
     <p role="status">Submitted: {submitted || 'Nothing yet'}</p>
 </form>
 ```
+
+For a single-choice menu with text search, use `Select.Searchable`. It takes `options` as `{ value, label }` objects and supports `bind:value`, `name`, `placeholder`, `searchPlaceholder`, and `emptyMessage`. See [Combobox](combobox.md) for an example.

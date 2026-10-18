@@ -273,13 +273,6 @@
         "page": "ui/components/MessageScroller"
     },
     {
-        "slug": "native-select",
-        "name": "Native Select",
-        "description": "A styled native HTML select element with consistent design system integration.",
-        "category": "Forms",
-        "page": "ui/components/NativeSelect"
-    },
-    {
         "slug": "navigation-menu",
         "name": "Navigation Menu",
         "description": "A collection of links for navigating websites.",

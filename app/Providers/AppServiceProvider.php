@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Listeners\AuditAuthentication;
 use App\Listeners\RejectFrozenLogin;
 use App\Models\User;
+use App\Services\SettingsService;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
@@ -61,14 +62,13 @@ class AppServiceProvider extends ServiceProvider
             app()->isProduction(),
         );
 
-        Password::defaults(fn (): ?Password => app()->isProduction()
-            ? Password::min(12)
-                ->mixedCase()
-                ->letters()
-                ->numbers()
-                ->symbols()
-                ->uncompromised()
-            : null,
-        );
+        Password::defaults(function (): Password {
+            $settings = app(SettingsService::class);
+            $rule = Password::min((int) $settings->get('authentication.password_min_length'));
+
+            return $settings->get('authentication.password_policy') === 'strong'
+                ? $rule->mixedCase()->letters()->numbers()->symbols()->uncompromised()
+                : $rule;
+        });
     }
 }

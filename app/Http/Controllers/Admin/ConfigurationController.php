@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Services\SettingsRegistry;
 use App\Services\SettingsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -27,7 +29,11 @@ class ConfigurationController extends Controller
             $values[$category] = $settings->category($category);
         }
 
-        return Inertia::render('admin/Configuration', ['settings' => $values]);
+        return Inertia::render('admin/Configuration', [
+            'settings' => $values,
+            'minimumPasswordLength' => app()->isProduction() ? 12 : 8,
+            'timezones' => \DateTimeZone::listIdentifiers(),
+        ]);
     }
 
     public function update(Request $request, string $category, SettingsRegistry $registry, SettingsService $settings): RedirectResponse
@@ -36,6 +42,9 @@ class ConfigurationController extends Controller
         $definitions = array_filter($registry->all(), fn ($definition) => $definition['category'] === $category);
         abort_if($definitions === [], 404);
         $allowed = array_map(fn ($key) => substr($key, strlen($category) + 1), array_keys($definitions));
+        if ($category === 'authentication') {
+            $allowed = array_values(array_diff($allowed, ['authentication_lockdown', 'lockdown_reason']));
+        }
         $removeFields = $category === 'general' ? ['remove_logo', 'remove_favicon'] : [];
         $unknown = array_diff(array_keys($request->except('_token', '_method', 'current_password')), [...$allowed, ...$removeFields]);
         if ($unknown !== []) {
@@ -64,8 +73,20 @@ class ConfigurationController extends Controller
         if ($values === []) {
             throw ValidationException::withMessages(['settings' => 'Select a setting to update.']);
         }
+        if ($category === 'authentication') {
+            $mfaEnabled = $request->has('mfa_enabled') ? $request->boolean('mfa_enabled') : $settings->get('authentication.mfa_enabled');
+            $mfaRequirement = $values['mfa_requirement'] ?? $settings->get('authentication.mfa_requirement');
+            if (! $mfaEnabled && $mfaRequirement === 'required') {
+                throw ValidationException::withMessages(['mfa_requirement' => 'Required MFA needs MFA to be enabled.']);
+            }
+        }
         if (collect(array_keys($values))->contains(fn ($key) => $registry->definition($category.'.'.$key)['sensitive'])) {
-            $request->validate(['current_password' => ['required', 'current_password']]);
+            $confirmedAt = (int) $request->session()->get('auth.password_confirmed_at', 0);
+            $minutes = (int) $settings->get('authentication.reauthentication_minutes');
+            if ($minutes === 0 || $confirmedAt < time() - $minutes * 60) {
+                $request->validate(['current_password' => ['required', 'current_password']]);
+                $request->session()->put('auth.password_confirmed_at', time());
+            }
         }
         $settings->update($category, $values, $request->user());
         foreach ($removedImages as $url) {
@@ -77,6 +98,44 @@ class ConfigurationController extends Controller
                 }
             }
         }
+
+        return back();
+    }
+
+    public function emergency(Request $request, SettingsService $settings): RedirectResponse
+    {
+        Gate::authorize('manage-system-settings');
+        $data = $request->validate([
+            'action' => ['required', 'in:logout,lockdown,unlock'],
+            'current_password' => ['required', 'current_password'],
+            'reason' => ['required_if:action,lockdown', 'prohibited_unless:action,lockdown', 'string', 'max:500'],
+        ]);
+        if (in_array($data['action'], ['logout', 'lockdown'], true)) {
+            // shortcut: bulk revocation uses database sessions; add per-user session versions for other drivers.
+            if (config('session.driver') !== 'database') {
+                throw ValidationException::withMessages(['action' => 'Logging out all accounts requires database sessions.']);
+            }
+            $superIds = User::whereHas('groups', fn ($query) => $query->where('slug', 'super-admin'))->pluck('id');
+            DB::transaction(function () use ($superIds, $data, $settings, $request) {
+                if ($data['action'] === 'lockdown') {
+                    $settings->update('authentication', [
+                        'authentication_lockdown' => true,
+                        'lockdown_reason' => $data['reason'],
+                    ], $request->user());
+                }
+                DB::connection(config('session.connection'))->table(config('session.table', 'sessions'))
+                    ->whereNotNull('user_id')->whereNotIn('user_id', $superIds)->delete();
+                User::whereNotIn('id', $superIds)->update(['remember_token' => null]);
+            });
+            activity('security')->causedBy($request->user())->log('all non-super sessions revoked'.($data['action'] === 'lockdown' ? ' for lockdown' : ''));
+        } else {
+            $settings->update('authentication', ['authentication_lockdown' => false, 'lockdown_reason' => ''], $request->user());
+        }
+        Inertia::flash('toast', ['type' => 'success', 'message' => match ($data['action']) {
+            'logout' => 'Other accounts have been logged out.',
+            'lockdown' => 'Authentication lockdown is active.',
+            'unlock' => 'Authentication lockdown has ended.',
+        }]);
 
         return back();
     }

@@ -12,6 +12,7 @@
     import PasswordInput from '@/components/PasswordInput.svelte';
     import TextLink from '@/components/TextLink.svelte';
     import { Button } from '@/components/ui/button';
+    import * as Alert from '@/components/ui/alert';
     import { Checkbox } from '@/components/ui/checkbox';
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
@@ -24,9 +25,11 @@
     let {
         status = '',
         canResetPassword,
+        lockdownReason = null,
     }: {
         status?: string;
         canResetPassword: boolean;
+        lockdownReason?: string | null;
     } = $props();
 </script>
 
@@ -36,6 +39,13 @@
     <div class="mb-4 text-center text-sm font-medium text-green-600">
         {status}
     </div>
+{/if}
+
+{#if lockdownReason}
+    <Alert.Root variant="destructive" class="mb-4">
+        <Alert.Title>Authentication lockdown</Alert.Title>
+        <Alert.Description>{lockdownReason}</Alert.Description>
+    </Alert.Root>
 {/if}
 
 <PasskeyVerify />

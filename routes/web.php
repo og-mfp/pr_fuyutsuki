@@ -55,6 +55,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::inertia('/', 'admin/Index')->name('index');
         Route::get('configuration', [ConfigurationController::class, 'index'])->middleware('can:manage-system-settings')->name('configuration.index');
         Route::put('configuration/{category}', [ConfigurationController::class, 'update'])->middleware('can:manage-system-settings')->name('configuration.update');
+        Route::post('configuration/emergency', [ConfigurationController::class, 'emergency'])
+            ->middleware(['can:manage-system-settings', 'throttle:5,1'])->name('configuration.emergency');
         Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::post('users/{user}/password-reset', [UserController::class, 'sendPasswordReset'])
             ->middleware('throttle:6,1')->name('users.password-reset');

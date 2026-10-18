@@ -24,9 +24,29 @@ class SettingsRegistry
             ],
             'authentication' => [
                 'registration_mode' => ['string', 'public', ['required', Rule::in(['public', 'disabled'])]],
+                'mfa_enabled' => ['boolean', true, ['required', 'boolean']],
+                'mfa_requirement' => ['string', 'optional', ['required', Rule::in(['optional', 'required'])]],
+                'password_policy' => ['string', app()->isProduction() ? 'strong' : 'standard', ['required', Rule::in(['standard', 'strong'])]],
+                'password_min_length' => ['integer', app()->isProduction() ? 12 : 8, ['required', 'integer', 'between:'.(app()->isProduction() ? 12 : 8).',128']],
+                'password_reset_expiration_minutes' => ['integer', 60, ['required', 'integer', 'between:1,1440']],
+                'login_max_attempts' => ['integer', 5, ['required', 'integer', 'between:1,100']],
+                'account_lockout_minutes' => ['integer', 1, ['required', 'integer', 'between:1,1440']],
+                'email_confirmation_required' => ['boolean', false, ['required', 'boolean']],
+                'reauthentication_minutes' => ['integer', 0, ['required', 'integer', 'between:0,120']],
+                'authentication_lockdown' => ['boolean', false, ['required', 'boolean']],
+                'lockdown_reason' => ['string', '', ['nullable', 'string', 'max:500']],
             ],
             'users' => [
                 'default_role' => ['string', 'std-user', ['required', 'string', Rule::exists('groups', 'slug')->where(fn ($query) => $query->whereNotIn('slug', ['super-admin', 'admin'])->whereNotIn('id', fn ($groups) => $groups->select('group_id')->from('group_permission')))]],
+            ],
+            'localization' => [
+                'language' => ['string', 'en', ['required', Rule::in(['en', 'id'])]],
+                'timezone' => ['string', 'UTC', ['required', 'timezone']],
+                'date_format' => ['string', 'Y-m-d', ['required', Rule::in(['Y-m-d', 'd/m/Y', 'm/d/Y'])]],
+                'time_format' => ['string', 'H:i', ['required', Rule::in(['H:i', 'h:i A'])]],
+                'number_format' => ['string', '1,234.56', ['required', Rule::in(['1,234.56', '1.234,56', '1 234,56'])]],
+                'currency' => ['string', 'USD', ['required', 'string', 'size:3', 'alpha', 'uppercase']],
+                'currency_display' => ['string', 'symbol', ['required', Rule::in(['symbol', 'code'])]],
             ],
         ] as $category => $settings) {
             foreach ($settings as $key => [$type, $default, $rules]) {

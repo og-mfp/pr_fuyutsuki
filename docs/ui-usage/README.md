@@ -64,7 +64,6 @@ Source components were reviewed against official shadcn-svelte CLI 1.7.0, nova r
 | [Menubar](menubar.md)                   | /admin/ui/menubar          | ui/components/Menubar         |
 | [Message](message.md)                   | /admin/ui/message          | ui/components/Message         |
 | [Message Scroller](message-scroller.md) | /admin/ui/message-scroller | ui/components/MessageScroller |
-| [Native Select](native-select.md)       | /admin/ui/native-select    | ui/components/NativeSelect    |
 | [Navigation Menu](navigation-menu.md)   | /admin/ui/navigation-menu  | ui/components/NavigationMenu  |
 | [Pagination](pagination.md)             | /admin/ui/pagination       | ui/components/Pagination      |
 | [Popover](popover.md)                   | /admin/ui/popover          | ui/components/Popover         |

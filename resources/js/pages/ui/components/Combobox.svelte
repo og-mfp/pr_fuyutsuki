@@ -1,98 +1,47 @@
 <script lang="ts">
-    import { tick } from 'svelte';
-    import * as Command from '@/components/ui/command';
-    import * as Popover from '@/components/ui/popover';
-    import { Button } from '@/components/ui/button';
-    let open = $state(false);
-    let value = $state('');
-    let trigger = $state<HTMLButtonElement | null>(null);
-    async function choose(option: string) {
-        value = option;
-        open = false;
-        await tick();
-        trigger?.focus();
-    }
-
+    import * as Select from '@/components/ui/select';
     import Showcase from '@/components/features/ui/Showcase.svelte';
     import type { CatalogEntry } from '@/lib/ui-catalog';
-    let { component }: { component: CatalogEntry } = $props();
-    const usage = `<script lang="ts">
-    import { tick } from 'svelte';
-    import * as Command from '@/components/ui/command';
-    import * as Popover from '@/components/ui/popover';
-    import { Button } from '@/components/ui/button';
-    let open = $state(false);
-    let value = $state('');
-    let trigger = $state<HTMLButtonElement | null>(null);
-    async function choose(option: string) {
-        value = option;
-        open = false;
-        await tick();
-        trigger?.focus();
-    }
-<\x2fscript>
 
-<div class="flex flex-col gap-4">
-    <Popover.Root bind:open>
-        <Popover.Trigger bind:ref={trigger}>
-            {#snippet child({ props })}<Button
-                    {...props}
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={open}
-                    aria-label="Choose technology"
-                >
-                    {value || 'Choose technology'}
-                </Button>{/snippet}
-        </Popover.Trigger><Popover.Content class="w-64 p-0">
-            <Command.Root>
-                <Command.Input placeholder="Search technologies" /><Command.List
-                >
-                    <Command.Empty>No matches.</Command.Empty><Command.Group>
-                        <Command.Item value="Laravel" onSelect={() => { void choose('Laravel'); }}>Laravel</Command.Item>
-                        <Command.Item value="Svelte" onSelect={() => { void choose('Svelte'); }}>Svelte</Command.Item>
-                        <Command.Item value="TypeScript" onSelect={() => { void choose('TypeScript'); }}>TypeScript</Command.Item>
-                    </Command.Group>
-                </Command.List>
-            </Command.Root>
-        </Popover.Content>
-    </Popover.Root>
-    <p role="status">Selected: {value || 'None'}</p>
-</div>`;
+    let { component }: { component: CatalogEntry } = $props();
+    const options = [
+        { value: 'laravel', label: 'Laravel' },
+        { value: 'svelte', label: 'Svelte' },
+        { value: 'typescript', label: 'TypeScript' },
+    ];
+    let value = $state('');
+    const usage = `<script lang="ts">
+    import * as Select from '@/components/ui/select';
+    const options = [
+        { value: 'laravel', label: 'Laravel' },
+        { value: 'svelte', label: 'Svelte' },
+        { value: 'typescript', label: 'TypeScript' },
+    ];
+    let value = $state('');
+<\\x2fscript>
+
+<Select.Searchable
+    {options}
+    bind:value
+    name="technology"
+    placeholder="Choose technology"
+    searchPlaceholder="Search technologies"
+/>`;
 </script>
 
 <Showcase
     {component}
     {usage}
-    accessibility="Open with Enter, type to filter, then use arrow keys and Enter. Choosing an item returns focus to the trigger."
+    accessibility="Open the select, type to filter options, then use arrow keys and Enter. Choosing an option returns focus to the trigger."
 >
-    <div class="flex flex-col gap-4">
-        <Popover.Root bind:open>
-            <Popover.Trigger bind:ref={trigger}>
-                {#snippet child({ props })}<Button
-                        {...props}
-                        variant="outline"
-                        role="combobox"
-                        aria-expanded={open}
-                        aria-label="Choose technology"
-                    >
-                        {value || 'Choose technology'}
-                    </Button>{/snippet}
-            </Popover.Trigger><Popover.Content class="w-64 p-0">
-                <Command.Root>
-                    <Command.Input
-                        placeholder="Search technologies"
-                    /><Command.List>
-                        <Command.Empty>No matches.</Command.Empty><Command.Group
-                        >
-                            <Command.Item value="Laravel" onSelect={() => { void choose('Laravel'); }}>Laravel</Command.Item>
-                            <Command.Item value="Svelte" onSelect={() => { void choose('Svelte'); }}>Svelte</Command.Item>
-                            <Command.Item value="TypeScript" onSelect={() => { void choose('TypeScript'); }}>TypeScript</Command.Item>
-                        </Command.Group>
-                    </Command.List>
-                </Command.Root>
-            </Popover.Content>
-        </Popover.Root>
-        <p role="status">Selected: {value || 'None'}</p>
+    <div class="max-w-sm space-y-3">
+        <Select.Searchable
+            {options}
+            bind:value
+            name="technology"
+            placeholder="Choose technology"
+            searchPlaceholder="Search technologies"
+        />
+        <p role="status">Selected: {options.find((option) => option.value === value)?.label ?? 'None'}</p>
     </div>
 </Showcase>

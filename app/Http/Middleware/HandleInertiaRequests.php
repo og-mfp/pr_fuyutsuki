@@ -42,7 +42,8 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'name' => app(SettingsService::class)->get('general.display_name'),
             'branding' => app(SettingsService::class)->category('general'),
-            'canRegister' => app(SettingsService::class)->get('authentication.registration_mode') === 'public',
+            'canRegister' => app(SettingsService::class)->get('authentication.registration_mode') === 'public'
+                && ! app(SettingsService::class)->get('authentication.authentication_lockdown'),
             'auth' => [
                 'user' => $user ? [
                     'id' => $user->id,

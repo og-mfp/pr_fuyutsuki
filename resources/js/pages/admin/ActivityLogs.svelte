@@ -7,7 +7,7 @@
     import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
-    import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+    import * as Select from '@/components/ui/select';
     import * as Table from '@/components/ui/table';
     import { index, exportMethod as exportLogs } from '@/routes/admin/activity-logs';
 
@@ -22,6 +22,12 @@
     } = $props();
     const query = $derived(new URLSearchParams(Object.entries(filters).filter(([key, value]) => key !== 'page' && value)).toString());
     let loading = $state(false);
+    let category = $state('all');
+    let subject = $state('all');
+    $effect(() => {
+        category = filters.category || 'all';
+        subject = filters.subject || 'all';
+    });
     let selected = $state<Activity | null>(null);
     let detailOpen = $state(false);
     const features = tableFeatures({ columnVisibilityFeature });
@@ -55,8 +61,8 @@
         <div class="grid gap-1"><Label for="audit-to">To</Label><Input id="audit-to" name="to" type="date" value={filters.to ?? ''} /></div>
         <div class="grid gap-1"><Label for="audit-actor">Actor ID</Label><Input id="audit-actor" name="actor" type="number" min="1" value={filters.actor ?? ''} /></div>
         <div class="grid gap-1"><Label for="audit-event">Event</Label><Input id="audit-event" name="event" value={filters.event ?? ''} /></div>
-        <div class="grid gap-1"><Label for="audit-category">Category</Label><NativeSelect id="audit-category" name="category" value={filters.category ?? ''} class="w-full"><NativeSelectOption value="">All</NativeSelectOption><NativeSelectOption value="users">users</NativeSelectOption><NativeSelectOption value="security">security</NativeSelectOption><NativeSelectOption value="authorization">authorization</NativeSelectOption><NativeSelectOption value="system">system</NativeSelectOption></NativeSelect></div>
-        <div class="grid gap-1"><Label for="audit-subject">Target type</Label><NativeSelect id="audit-subject" name="subject" value={filters.subject ?? ''} class="w-full"><NativeSelectOption value="">All</NativeSelectOption><NativeSelectOption value="user">user</NativeSelectOption><NativeSelectOption value="group">group</NativeSelectOption><NativeSelectOption value="permission">permission</NativeSelectOption></NativeSelect></div>
+        <div class="grid gap-1"><Label for="audit-category">Category</Label><input type="hidden" name="category" value={category === 'all' ? '' : category} /><Select.Root type="single" bind:value={category}><Select.Trigger id="audit-category" class="w-full"><Select.Value /></Select.Trigger><Select.Content><Select.Group><Select.Item value="all">All</Select.Item><Select.Item value="users">users</Select.Item><Select.Item value="security">security</Select.Item><Select.Item value="authorization">authorization</Select.Item><Select.Item value="system">system</Select.Item></Select.Group></Select.Content></Select.Root></div>
+        <div class="grid gap-1"><Label for="audit-subject">Target type</Label><input type="hidden" name="subject" value={subject === 'all' ? '' : subject} /><Select.Root type="single" bind:value={subject}><Select.Trigger id="audit-subject" class="w-full"><Select.Value /></Select.Trigger><Select.Content><Select.Group><Select.Item value="all">All</Select.Item><Select.Item value="user">user</Select.Item><Select.Item value="group">group</Select.Item><Select.Item value="permission">permission</Select.Item></Select.Group></Select.Content></Select.Root></div>
         <div class="grid gap-1"><Label for="audit-subject-id">Target ID</Label><Input id="audit-subject-id" name="subject_id" type="number" min="1" value={filters.subject_id ?? ''} /></div>
         <div class="flex items-end gap-2"><Button type="submit" disabled={loading}>Apply filters</Button><Link href={index()} class="text-sm underline">Clear</Link></div>
     </form>

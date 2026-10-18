@@ -12,6 +12,11 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
+use Laravel\Fortify\Actions\AttemptToAuthenticate;
+use Laravel\Fortify\Actions\CanonicalizeUsername;
+use Laravel\Fortify\Actions\EnsureLoginIsNotThrottled;
+use Laravel\Fortify\Actions\PrepareAuthenticatedSession;
+use Laravel\Fortify\Actions\RedirectIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 
@@ -33,6 +38,16 @@ class FortifyServiceProvider extends ServiceProvider
         $this->configureActions();
         $this->configureViews();
         $this->configureRateLimiting();
+        $this->app->beforeResolving('auth.password', function () {
+            config(['auth.passwords.users.expire' => app(SettingsService::class)->get('authentication.password_reset_expiration_minutes')]);
+        });
+        Fortify::authenticateThrough(fn () => array_filter([
+            config('fortify.limiters.login') ? null : EnsureLoginIsNotThrottled::class,
+            config('fortify.lowercase_usernames') ? CanonicalizeUsername::class : null,
+            app(SettingsService::class)->get('authentication.mfa_enabled') ? RedirectIfTwoFactorAuthenticatable::class : null,
+            AttemptToAuthenticate::class,
+            PrepareAuthenticatedSession::class,
+        ]));
     }
 
     /**
@@ -49,10 +64,17 @@ class FortifyServiceProvider extends ServiceProvider
      */
     private function configureViews(): void
     {
-        Fortify::loginView(fn (Request $request) => Inertia::render('auth/Login', [
-            'canResetPassword' => Features::enabled(Features::resetPasswords()),
-            'status' => $request->session()->get('status'),
-        ]));
+        Fortify::loginView(function (Request $request) {
+            $settings = app(SettingsService::class);
+
+            return Inertia::render('auth/Login', [
+                'canResetPassword' => Features::enabled(Features::resetPasswords()),
+                'status' => $request->session()->get('status'),
+                'lockdownReason' => $settings->get('authentication.authentication_lockdown')
+                    ? ($settings->get('authentication.lockdown_reason') ?: 'Authentication is temporarily locked.')
+                    : null,
+            ]);
+        });
 
         Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/ResetPassword', [
             'email' => $request->email,
@@ -69,6 +91,7 @@ class FortifyServiceProvider extends ServiceProvider
         ]));
 
         Fortify::registerView(fn () => app(SettingsService::class)->get('authentication.registration_mode') === 'public'
+            && ! app(SettingsService::class)->get('authentication.authentication_lockdown')
             ? Inertia::render('auth/Register', ['passwordRules' => Password::defaults()->toPasswordRulesString()])
             : abort(404));
 
@@ -89,7 +112,12 @@ class FortifyServiceProvider extends ServiceProvider
         RateLimiter::for('login', function (Request $request) {
             $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
 
-            return Limit::perMinute(5)->by($throttleKey);
+            $settings = app(SettingsService::class);
+
+            return Limit::perMinute(
+                (int) $settings->get('authentication.login_max_attempts'),
+                (int) $settings->get('authentication.account_lockout_minutes'),
+            )->by($throttleKey);
         });
 
         RateLimiter::for('passkeys', function (Request $request) {

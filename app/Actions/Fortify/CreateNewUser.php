@@ -32,7 +32,8 @@ class CreateNewUser implements CreatesNewUsers
             ]);
         }
 
-        if ($this->settings->get('authentication.registration_mode') !== 'public') {
+        if ($this->settings->get('authentication.registration_mode') !== 'public'
+            || $this->settings->get('authentication.authentication_lockdown')) {
             throw ValidationException::withMessages(['email' => 'Registration is disabled.']);
         }
 
