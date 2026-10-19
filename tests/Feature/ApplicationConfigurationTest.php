@@ -92,21 +92,21 @@ class ApplicationConfigurationTest extends TestCase
     {
         $super = User::factory()->create();
         $super->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
-        $this->actingAs($super)->put(route('admin.configuration.update', 'authentication'), ['registration_mode' => 'disabled'])
+        $this->actingAs($super)->put(route('admin.configuration.update', 'users'), ['registration_mode' => 'administrator_created'])
             ->assertSessionHasErrors('current_password');
-        $this->put(route('admin.configuration.update', 'authentication'), ['registration_mode' => 'disabled', 'current_password' => 'wrong'])
+        $this->put(route('admin.configuration.update', 'users'), ['registration_mode' => 'administrator_created', 'current_password' => 'wrong'])
             ->assertSessionHasErrors('current_password');
-        $this->put(route('admin.configuration.update', 'authentication'), ['registration_mode' => 'disabled', 'current_password' => 'password'])
+        $this->put(route('admin.configuration.update', 'users'), ['registration_mode' => 'administrator_created', 'current_password' => 'password'])
             ->assertRedirect();
         $this->withSession(['auth.password_confirmed_at' => time()])
-            ->put(route('admin.configuration.update', 'authentication'), ['registration_mode' => 'public'])
+            ->put(route('admin.configuration.update', 'users'), ['registration_mode' => 'public'])
             ->assertSessionHasErrors('current_password');
         $settings = app(SettingsService::class);
         $settings->initialize();
         $count = AppSetting::count();
         $settings->initialize();
         $this->assertSame($count, AppSetting::count());
-        $this->assertSame('disabled', $settings->get('authentication.registration_mode'));
+        $this->assertSame('administrator_created', $settings->get('users.registration_mode'));
     }
 
     public function test_authentication_policies_are_validated_and_enforced(): void
@@ -121,22 +121,29 @@ class ApplicationConfigurationTest extends TestCase
         $this->put(route('admin.configuration.update', 'authentication'), [
             'password_min_length' => 14, 'password_reset_expiration_minutes' => 15,
             'login_max_attempts' => 2, 'account_lockout_minutes' => 10,
-            'email_confirmation_required' => '1', 'current_password' => 'password',
+            'current_password' => 'password',
         ])->assertSessionHasNoErrors();
         $settings = app(SettingsService::class);
         $this->assertSame(14, $settings->get('authentication.password_min_length'));
-        $this->assertTrue($settings->get('authentication.email_confirmation_required'));
+        $this->actingAs($super)->put(route('admin.configuration.update', 'users'), [
+            'email_confirmation_required' => '1', 'current_password' => 'password',
+        ])->assertSessionHasNoErrors();
+        $this->assertTrue($settings->get('users.email_confirmation_required'));
         Password::broker();
         $this->assertSame(15, config('auth.passwords.users.expire'));
-        $limit = RateLimiter::limiter('login')(Request::create('/login', 'POST', ['email' => 'a@example.com']));
-        $this->assertSame(2, $limit->maxAttempts);
-        $this->assertSame(600, $limit->decaySeconds);
+        $limits = RateLimiter::limiter('login')(Request::create('/login', 'POST', ['email' => 'a@example.com']));
+        $this->assertSame(2, $limits[0]->maxAttempts);
+        $this->assertSame(600, $limits[0]->decaySeconds);
+        $this->assertSame(30, $limits[1]->maxAttempts);
         $this->assertTrue(Validator::make(['password' => 'shortpassword'], ['password' => PasswordRule::default()])->fails());
         $this->actingAs($normal)->get(route('dashboard'))->assertRedirect(route('verification.notice'));
 
         $this->actingAs($super)->put(route('admin.configuration.update', 'authentication'), [
-            'email_confirmation_required' => '0', 'mfa_requirement' => 'required',
+            'mfa_requirement' => 'required',
             'current_password' => 'password',
+        ])->assertSessionHasNoErrors();
+        $this->actingAs($super)->put(route('admin.configuration.update', 'users'), [
+            'email_confirmation_required' => '0', 'current_password' => 'password',
         ])->assertSessionHasNoErrors();
         $this->actingAs($normal)->get(route('dashboard'))->assertRedirect(route('security.edit'));
     }

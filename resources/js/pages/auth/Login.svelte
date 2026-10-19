@@ -26,10 +26,14 @@
         status = '',
         canResetPassword,
         lockdownReason = null,
+        maintenanceAnnouncements = [],
+        timezone = 'UTC',
     }: {
         status?: string;
         canResetPassword: boolean;
         lockdownReason?: string | null;
+        maintenanceAnnouncements?: { id: number; title: string; public_message: string; scheduled_start_at: string; scheduled_end_at: string }[];
+        timezone?: string;
     } = $props();
 </script>
 
@@ -47,6 +51,13 @@
         <Alert.Description>{lockdownReason}</Alert.Description>
     </Alert.Root>
 {/if}
+
+{#each maintenanceAnnouncements as notice (notice.id)}
+    <Alert.Root class="mb-4">
+        <Alert.Title>Scheduled System Maintenance</Alert.Title>
+        <Alert.Description>{notice.public_message} {new Date(notice.scheduled_start_at).toLocaleString(undefined, { timeZone: timezone })} to {new Date(notice.scheduled_end_at).toLocaleString(undefined, { timeZone: timezone })} ({timezone}). You can continue signing in until maintenance begins.</Alert.Description>
+    </Alert.Root>
+{/each}
 
 <PasskeyVerify />
 

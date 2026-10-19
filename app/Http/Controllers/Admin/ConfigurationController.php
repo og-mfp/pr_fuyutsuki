@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\ApplicationHealthService;
 use App\Services\SettingsRegistry;
 use App\Services\SettingsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -17,7 +19,7 @@ use Inertia\Response;
 
 class ConfigurationController extends Controller
 {
-    public function index(SettingsRegistry $registry, SettingsService $settings): Response
+    public function index(SettingsRegistry $registry, SettingsService $settings, ApplicationHealthService $health): Response
     {
         Gate::authorize('manage-system-settings');
         $categories = [];
@@ -33,6 +35,7 @@ class ConfigurationController extends Controller
             'settings' => $values,
             'minimumPasswordLength' => app()->isProduction() ? 12 : 8,
             'timezones' => \DateTimeZone::listIdentifiers(),
+            'health' => $health->snapshot(),
         ]);
     }
 
@@ -62,7 +65,11 @@ class ConfigurationController extends Controller
         $attachmentDisk = Storage::disk($attachmentDiskName);
         foreach (['logo', 'favicon'] as $image) {
             if ($request->hasFile($image)) {
-                $values[$image] = $attachmentDisk->url($request->file($image)->store('branding', $attachmentDiskName));
+                $path = $request->file($image)->store('branding', $attachmentDiskName);
+                if ($path === false) {
+                    throw ValidationException::withMessages([$image => 'Unable to store the image.']);
+                }
+                $values[$image] = $attachmentDisk->url($path);
             } elseif ($category === 'general' && $request->boolean('remove_'.$image)) {
                 $values[$image] = '';
                 $removedImages[] = $settings->get('general.'.$image);
@@ -74,6 +81,9 @@ class ConfigurationController extends Controller
             throw ValidationException::withMessages(['settings' => 'Select a setting to update.']);
         }
         if ($category === 'authentication') {
+            if ($request->boolean('concurrent_sessions') && config('session.driver') !== 'database') {
+                throw ValidationException::withMessages(['concurrent_sessions' => 'Concurrent-session restriction requires database sessions.']);
+            }
             $mfaEnabled = $request->has('mfa_enabled') ? $request->boolean('mfa_enabled') : $settings->get('authentication.mfa_enabled');
             $mfaRequirement = $values['mfa_requirement'] ?? $settings->get('authentication.mfa_requirement');
             if (! $mfaEnabled && $mfaRequirement === 'required') {
@@ -135,7 +145,21 @@ class ConfigurationController extends Controller
             'logout' => 'Other accounts have been logged out.',
             'lockdown' => 'Authentication lockdown is active.',
             'unlock' => 'Authentication lockdown has ended.',
+            default => throw new \LogicException('Invalid emergency action.'),
         }]);
+
+        return back();
+    }
+
+    public function testNotification(Request $request, SettingsService $settings): RedirectResponse
+    {
+        Gate::authorize('manage-system-settings');
+        $data = $request->validate(['email' => ['required', 'email', 'max:255']]);
+        Mail::raw($settings->get('notifications.template_body'), function ($message) use ($data, $settings) {
+            $message->to($data['email'])->subject($settings->get('notifications.template_subject'));
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Test notification sent.']);
 
         return back();
     }

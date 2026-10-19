@@ -4,21 +4,25 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Models\MaintenanceWindow;
+use App\Security\AssessPasswordLoginRisk;
+use App\Security\RecordLoginRequest;
+use App\Security\RiskCounterService;
+use App\Security\SecureLoginRateLimiter;
 use App\Services\SettingsService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Laravel\Fortify\Actions\AttemptToAuthenticate;
 use Laravel\Fortify\Actions\CanonicalizeUsername;
 use Laravel\Fortify\Actions\EnsureLoginIsNotThrottled;
 use Laravel\Fortify\Actions\PrepareAuthenticatedSession;
-use Laravel\Fortify\Actions\RedirectIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\LoginRateLimiter;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -27,7 +31,7 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(LoginRateLimiter::class, SecureLoginRateLimiter::class);
     }
 
     /**
@@ -44,7 +48,8 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::authenticateThrough(fn () => array_filter([
             config('fortify.limiters.login') ? null : EnsureLoginIsNotThrottled::class,
             config('fortify.lowercase_usernames') ? CanonicalizeUsername::class : null,
-            app(SettingsService::class)->get('authentication.mfa_enabled') ? RedirectIfTwoFactorAuthenticatable::class : null,
+            RecordLoginRequest::class,
+            AssessPasswordLoginRisk::class,
             AttemptToAuthenticate::class,
             PrepareAuthenticatedSession::class,
         ]));
@@ -73,6 +78,8 @@ class FortifyServiceProvider extends ServiceProvider
                 'lockdownReason' => $settings->get('authentication.authentication_lockdown')
                     ? ($settings->get('authentication.lockdown_reason') ?: 'Authentication is temporarily locked.')
                     : null,
+                'maintenanceAnnouncements' => rescue(fn () => MaintenanceWindow::where('status', 'scheduled')->where('published', true)->whereBetween('scheduled_start_at', [now(), now()->addHours((int) $settings->get('health_maintenance.announcement_lead_hours'))])->orderBy('scheduled_start_at')->get(['id', 'title', 'public_message', 'scheduled_start_at', 'scheduled_end_at']), collect(), report: false),
+                'timezone' => config('app.timezone'),
             ]);
         });
 
@@ -90,7 +97,7 @@ class FortifyServiceProvider extends ServiceProvider
             'status' => $request->session()->get('status'),
         ]));
 
-        Fortify::registerView(fn () => app(SettingsService::class)->get('authentication.registration_mode') === 'public'
+        Fortify::registerView(fn () => app(SettingsService::class)->get('users.registration_mode') === 'public'
             && ! app(SettingsService::class)->get('authentication.authentication_lockdown')
             ? Inertia::render('auth/Register', ['passwordRules' => Password::defaults()->toPasswordRulesString()])
             : abort(404));
@@ -106,23 +113,29 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureRateLimiting(): void
     {
         RateLimiter::for('two-factor', function (Request $request) {
-            return Limit::perMinute(5)->by($request->session()->get('login.id'));
+            return Limit::perMinute(5)->by(app(RiskCounterService::class)->key('two-factor', (string) $request->session()->get('login.id')));
         });
 
         RateLimiter::for('login', function (Request $request) {
-            $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
-
+            $counters = app(RiskCounterService::class);
+            $identity = $counters->identity($request);
+            $ip = (string) $request->ip();
             $settings = app(SettingsService::class);
 
-            return Limit::perMinute(
-                (int) $settings->get('authentication.login_max_attempts'),
-                (int) $settings->get('authentication.account_lockout_minutes'),
-            )->by($throttleKey);
+            return [
+                Limit::perMinute((int) $settings->get('authentication.login_max_attempts'),
+                    (int) $settings->get('authentication.account_lockout_minutes'))
+                    ->by($counters->key('login-identity-ip', $identity.'|'.$ip)),
+                Limit::perMinute((int) $settings->get('authentication.ip_login_threshold'))
+                    ->by($counters->key('login-ip', $ip)),
+            ];
         });
 
         RateLimiter::for('passkeys', function (Request $request) {
+            $credential = $request->input('credential.id');
+
             return Limit::perMinute(10)->by(
-                ($request->input('credential.id') ?: $request->session()->getId()).'|'.$request->ip(),
+                app(RiskCounterService::class)->key('passkey', (is_string($credential) ? $credential : $request->session()->getId()).'|'.$request->ip()),
             );
         });
     }

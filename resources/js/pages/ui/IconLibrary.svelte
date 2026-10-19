@@ -1,12 +1,12 @@
 <script lang="ts">
     import AppHead from '@/components/AppHead.svelte';
     import { Input } from '@/components/ui/input';
-    import type { Component } from 'svelte';
-    import { icons as IconSet } from '@lucide/svelte';
-
-    const icons = Object.entries(IconSet).map(([exportName, component]) => [
-        exportName.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase(),
-        component as Component,
+    const iconModules = import.meta.glob<{ default: import('svelte').Component }>(
+        '/node_modules/@lucide/svelte/dist/icons/*.js',
+    );
+    const icons = Object.keys(iconModules).map((path) => [
+        path.split('/').at(-1)!.replace(/\.js$/, ''),
+        iconModules[path],
     ] as const);
     let search = $state('');
     const filteredIcons = $derived(icons.filter(([name]) => name.includes(search.trim().toLowerCase())));
@@ -20,9 +20,11 @@
     </header>
     <Input aria-label="Search icons" type="search" bind:value={search} placeholder="Search icons" class="max-w-sm" />
     <section aria-label="Icons" class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-        {#each filteredIcons as [name, Icon] (name)}
+        {#each filteredIcons as [name, loadIcon] (name)}
             <div class="flex min-h-24 flex-col items-center justify-center gap-2 rounded-lg border p-3 text-center">
-                <Icon aria-hidden="true" class="size-5" />
+                {#await loadIcon() then module}
+                    <module.default aria-hidden="true" class="size-5" />
+                {/await}
                 <code class="text-xs">{name}</code>
             </div>
         {/each}

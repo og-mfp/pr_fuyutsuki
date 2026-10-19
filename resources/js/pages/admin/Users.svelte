@@ -11,7 +11,7 @@
 </script>
 
 <script lang="ts">
-    import { Form, page } from '@inertiajs/svelte';
+    import { Form, Link, page } from '@inertiajs/svelte';
     import { columnFilteringFeature, columnVisibilityFeature, createFilteredRowModel, createPaginatedRowModel, createSortedRowModel, createTable, FlexRender, rowPaginationFeature, rowSortingFeature, tableFeatures, type ColumnDef } from '@tanstack/svelte-table';
     import AppHead from '@/components/AppHead.svelte';
     import InputError from '@/components/InputError.svelte';
@@ -29,7 +29,7 @@
     
 
     type Group = { id: number; name: string; slug?: string; assignable?: boolean };
-    type User = { id: number; name: string; email: string; email_verified_at: string | null; frozen_at: string | null; created_at: string; groups: Group[] };
+    type User = { id: number; name: string; email: string; email_verified_at: string | null; frozen_at: string | null; created_at: string; groups: Group[]; latest_security_event: string | null; latest_security_at: string | null };
     let { users, groups, passwordRules }: {
         users: User[];
         groups: Group[];
@@ -49,6 +49,7 @@
         { id: 'groups', accessorFn: (user) => user.groups.map((group) => group.name).join(', ') || 'None', header: 'Groups' },
         { id: 'status', accessorFn: (user) => `${user.frozen_at ? 'Frozen' : 'Active'} · ${user.email_verified_at ? 'Verified' : 'Unverified'}`, header: 'Status' },
         { accessorKey: 'created_at', header: 'Created' },
+        { id: 'security', header: 'Recent security activity', enableSorting: false, enableHiding: false },
         { id: 'actions', header: 'Actions', enableSorting: false, enableHiding: false },
     ];
     const table = createTable({ features, columns, get data() { return users; }, getRowId: (user) => String(user.id), initialState: { pagination: { pageIndex: 0, pageSize: 10 } } });
@@ -122,6 +123,11 @@
                     </DropdownMenu>
                 </div>
                 
+                {:else if cell.column.id === 'security'}
+                    <div class="flex flex-col items-start gap-1">
+                        <span class="text-sm">{user.latest_security_event ? `${user.latest_security_event}${user.latest_security_at ? ` · ${new Date(user.latest_security_at).toLocaleString()}` : ''}` : 'No recorded events'}</span>
+                        {#if can(permissions, 'audit.view')}<Link class="text-sm underline" href={`/admin/activity-logs?category=security&subject=user&subject_id=${user.id}`}>Investigate</Link>{/if}
+                    </div>
                 {:else if cell.column.id === 'status'}{cell.getValue()}
                 {:else if cell.column.id === 'created_at'}{new Date(user.created_at).toLocaleDateString()}
                 {:else}{cell.getValue()}{/if}

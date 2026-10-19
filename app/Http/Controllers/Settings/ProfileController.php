@@ -22,7 +22,7 @@ class ProfileController extends Controller
     {
         return Inertia::render('settings/Profile', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail
-                && app(SettingsService::class)->get('authentication.email_confirmation_required'),
+                && app(SettingsService::class)->get('users.email_confirmation_required'),
             'status' => $request->session()->get('status'),
         ]);
     }

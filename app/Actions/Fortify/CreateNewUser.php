@@ -32,7 +32,7 @@ class CreateNewUser implements CreatesNewUsers
             ]);
         }
 
-        if ($this->settings->get('authentication.registration_mode') !== 'public'
+        if ($this->settings->get('users.registration_mode') !== 'public'
             || $this->settings->get('authentication.authentication_lockdown')) {
             throw ValidationException::withMessages(['email' => 'Registration is disabled.']);
         }
@@ -48,6 +48,9 @@ class CreateNewUser implements CreatesNewUsers
                 'email' => $input['email'],
                 'password' => $input['password'],
             ]);
+            if ($this->settings->get('users.registration_approval_required')) {
+                $user->forceFill(['frozen_at' => now()])->save();
+            }
             $group = Group::where('slug', $this->settings->get('users.default_role'))
                 ->whereNotIn('slug', ['super-admin', 'admin'])->whereDoesntHave('permissions')->firstOrFail();
             $user->groups()->attach($group);

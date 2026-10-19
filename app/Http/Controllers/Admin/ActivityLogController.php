@@ -27,6 +27,7 @@ class ActivityLogController extends Controller
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
             'actor' => ['nullable', 'integer', 'min:1'],
             'event' => ['nullable', 'string', 'max:80', 'regex:/^[a-z.]+$/'],
+            'risk_level' => ['nullable', Rule::in(['medium', 'high'])],
             'category' => ['nullable', Rule::in(['users', 'security', 'authorization', 'system'])],
             'subject' => ['nullable', Rule::in(array_keys(self::SUBJECTS))],
             'subject_id' => ['nullable', 'integer', 'min:1', 'required_with:subject'],
@@ -44,6 +45,7 @@ class ActivityLogController extends Controller
             ->when($filters['to'] ?? null, fn ($q, $date) => $q->whereDate('created_at', '<=', $date))
             ->when($filters['actor'] ?? null, fn ($q, $id) => $q->where('causer_type', User::class)->where('causer_id', $id))
             ->when($filters['event'] ?? null, fn ($q, $event) => $q->where('event', $event))
+            ->when($filters['risk_level'] ?? null, fn ($q, $level) => $q->whereJsonContains('properties->level', $level))
             ->when($filters['category'] ?? null, fn ($q, $name) => $q->where('log_name', $name))
             ->when($filters['subject'] ?? null, fn ($q, $type) => $q->where('subject_type', self::SUBJECTS[$type]))
             ->when($filters['subject_id'] ?? null, fn ($q, $id) => $q->where('subject_id', $id))
@@ -75,6 +77,9 @@ class ActivityLogController extends Controller
             'subject' => array_search($activity->subject_type, self::SUBJECTS, true) ?: null,
             'subject_id' => $activity->subject_id,
             'ip' => $activity->log_name === 'security' ? $props->get('ip') : null,
+            'risk_level' => $activity->log_name === 'security' ? $props->get('level') : null,
+            'risk_score' => $activity->log_name === 'security' ? $props->get('score') : null,
+            'risk_signals' => $activity->log_name === 'security' ? $props->get('signals', []) : [],
             'old' => $old,
             'new' => $new,
         ];

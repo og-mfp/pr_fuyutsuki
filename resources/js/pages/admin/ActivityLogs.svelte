@@ -14,7 +14,8 @@
     type Activity = {
         id: number; timestamp: string; actor: { id: number; name: string } | null;
         event: string; category: string; subject: string | null; subject_id: number | null;
-        ip: string | null; old: Record<string, unknown>; new: Record<string, unknown>;
+        ip: string | null; risk_level: string | null; risk_score: number | null; risk_signals: string[];
+        old: Record<string, unknown>; new: Record<string, unknown>;
     };
     let { activities, filters, canExport }: {
         activities: { data: Activity[]; prev_page_url: string | null; next_page_url: string | null; total: number };
@@ -24,9 +25,11 @@
     let loading = $state(false);
     let category = $state('all');
     let subject = $state('all');
+    let riskLevel = $state('all');
     $effect(() => {
         category = filters.category || 'all';
         subject = filters.subject || 'all';
+        riskLevel = filters.risk_level || 'all';
     });
     let selected = $state<Activity | null>(null);
     let detailOpen = $state(false);
@@ -62,6 +65,7 @@
         <div class="grid gap-1"><Label for="audit-actor">Actor ID</Label><Input id="audit-actor" name="actor" type="number" min="1" value={filters.actor ?? ''} /></div>
         <div class="grid gap-1"><Label for="audit-event">Event</Label><Input id="audit-event" name="event" value={filters.event ?? ''} /></div>
         <div class="grid gap-1"><Label for="audit-category">Category</Label><input type="hidden" name="category" value={category === 'all' ? '' : category} /><Select.Root type="single" bind:value={category}><Select.Trigger id="audit-category" class="w-full"><Select.Value /></Select.Trigger><Select.Content><Select.Group><Select.Item value="all">All</Select.Item><Select.Item value="users">users</Select.Item><Select.Item value="security">security</Select.Item><Select.Item value="authorization">authorization</Select.Item><Select.Item value="system">system</Select.Item></Select.Group></Select.Content></Select.Root></div>
+        <div class="grid gap-1"><Label for="audit-risk-level">Security severity</Label><input type="hidden" name="risk_level" value={riskLevel === 'all' ? '' : riskLevel} /><Select.Root type="single" bind:value={riskLevel}><Select.Trigger id="audit-risk-level" class="w-full"><Select.Value /></Select.Trigger><Select.Content><Select.Group><Select.Item value="all">All severities</Select.Item><Select.Item value="medium">Medium</Select.Item><Select.Item value="high">High</Select.Item></Select.Group></Select.Content></Select.Root></div>
         <div class="grid gap-1"><Label for="audit-subject">Target type</Label><input type="hidden" name="subject" value={subject === 'all' ? '' : subject} /><Select.Root type="single" bind:value={subject}><Select.Trigger id="audit-subject" class="w-full"><Select.Value /></Select.Trigger><Select.Content><Select.Group><Select.Item value="all">All</Select.Item><Select.Item value="user">user</Select.Item><Select.Item value="group">group</Select.Item><Select.Item value="permission">permission</Select.Item></Select.Group></Select.Content></Select.Root></div>
         <div class="grid gap-1"><Label for="audit-subject-id">Target ID</Label><Input id="audit-subject-id" name="subject_id" type="number" min="1" value={filters.subject_id ?? ''} /></div>
         <div class="flex items-end gap-2"><Button type="submit" disabled={loading}>Apply filters</Button><Link href={index()} class="text-sm underline">Clear</Link></div>
@@ -81,7 +85,7 @@
     <Dialog bind:open={detailOpen}><DialogContent class="max-h-[85vh] overflow-y-auto">
         {#if selected}
             <DialogTitle>Activity #{selected.id}</DialogTitle><DialogDescription>{selected.event} · {new Date(selected.timestamp).toLocaleString()}</DialogDescription>
-            <dl class="grid grid-cols-2 gap-2 text-sm"><dt>Actor</dt><dd>{selected.actor?.name ?? 'System / unknown'}</dd><dt>Target</dt><dd>{selected.subject ? `${selected.subject} #${selected.subject_id}` : '—'}</dd><dt>Category</dt><dd>{selected.category}</dd><dt>IP</dt><dd>{selected.ip ?? '—'}</dd></dl>
+            <dl class="grid grid-cols-2 gap-2 text-sm"><dt>Actor</dt><dd>{selected.actor?.name ?? 'System / unknown'}</dd><dt>Target</dt><dd>{selected.subject ? `${selected.subject} #${selected.subject_id}` : '—'}</dd><dt>Category</dt><dd>{selected.category}</dd><dt>IP</dt><dd>{selected.ip ?? '—'}</dd>{#if selected.risk_level}<dt>Risk</dt><dd>{selected.risk_level} · {selected.risk_score ?? 'score unavailable'}</dd><dt>Signals</dt><dd>{selected.risk_signals.join(', ') || '—'}</dd>{/if}</dl>
             <div class="overflow-x-auto"><Table.Root><Table.Header><Table.Row><Table.Head>Field</Table.Head><Table.Head>Before</Table.Head><Table.Head>After</Table.Head></Table.Row></Table.Header><Table.Body>{#each [...new Set([...Object.keys(selected.old), ...Object.keys(selected.new)])] as key}<Table.Row><Table.Cell>{key}</Table.Cell><Table.Cell>{JSON.stringify(selected.old[key] ?? '—')}</Table.Cell><Table.Cell>{JSON.stringify(selected.new[key] ?? '—')}</Table.Cell></Table.Row>{/each}</Table.Body></Table.Root></div>
         {/if}
     </DialogContent></Dialog>

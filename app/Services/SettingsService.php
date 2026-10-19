@@ -12,12 +12,14 @@ use Illuminate\Validation\ValidationException;
 
 class SettingsService
 {
+    private ?bool $hasSettingsTable = null;
+
     public function __construct(private SettingsRegistry $registry) {}
 
     public function get(string $key): mixed
     {
         $definition = $this->registry->definition($key);
-        if (! Schema::hasTable('app_settings')) {
+        if (! ($this->hasSettingsTable ??= Schema::hasTable('app_settings'))) {
             return $definition['default'];
         }
 
@@ -77,6 +79,7 @@ class SettingsService
 
     public function initialize(): void
     {
+        $this->hasSettingsTable = true;
         foreach ($this->registry->all() as $key => $definition) {
             AppSetting::firstOrCreate(['key' => $key], ['value' => $definition['default']]);
         }

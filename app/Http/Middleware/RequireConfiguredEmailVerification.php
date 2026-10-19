@@ -11,7 +11,7 @@ class RequireConfiguredEmailVerification
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (app(SettingsService::class)->get('authentication.email_confirmation_required')
+        if (app(SettingsService::class)->get('users.email_confirmation_required')
             && $request->user() && ! $request->user()->hasVerifiedEmail()) {
             return $request->expectsJson()
                 ? abort(403, 'Your email address is not verified.')

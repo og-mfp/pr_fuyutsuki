@@ -1,0 +1,78 @@
+# Application maintenance
+
+## Managed maintenance workflow
+
+Super Administrators plan operations at **Admin → Configuration → Health & Maintenance → Manage maintenance schedules and history**. Each schedule requires an internal reason and a separate public announcement. Schedules store UTC timestamps; the interface accepts the configured application timezone. Published notices appear on sign-in and authenticated pages within the configured lead time (24 hours by default). Cancelled, completed, or elapsed schedules are not announced. The schedule never runs `down` or `up` automatically.
+
+Run commands inside the production application container or release container. In Coolify, open the application's **Terminal/Execute Command** for the running deployment, then run `php artisan maintenance:status` before acting.
+
+```sh
+php artisan maintenance:begin --window=42
+# If outside scheduled window, explicitly confirm:
+php artisan maintenance:begin --window=42 --override
+php artisan maintenance:status
+php artisan maintenance:end --summary="Release deployed and smoke checks passed"
+```
+
+For emergency containment, supply a reason. Operator identifier is optional and should be a non-secret human or ticket reference:
+
+```sh
+php artisan maintenance:begin --emergency --reason="Critical authentication security patch" --operator="INC-1234"
+php artisan maintenance:end --summary="Patch deployed and sign-in verified" --operator="INC-1234"
+```
+
+CLI transitions write Spatie activity events and update schedule history. If PostgreSQL is unavailable during emergency activation, the command logs a critical application event and activates native maintenance without a history row when the configured maintenance driver remains available; completion restores Laravel first, then reports recording failures. `php artisan down` and `php artisan up` remain available for break-glass recovery and bypass custom reason enforcement. Native file state is not shared across replicas. Cache-driver maintenance requires a genuinely shared cache store and namespace; if PostgreSQL backs that cache, it cannot contain an outage caused by PostgreSQL failure. Choose the file driver for database-independent recovery on a single container, or use a separate shared cache backend already operated by the deployment. For a single-container service whose currently running web process already uses file maintenance, emergency command remains usable without PostgreSQL. If every app replica uses a PostgreSQL-backed maintenance cache, use Coolify/server SSH to enable the proxy's static 503 page; changing only the CLI process to file would not block requests on web replicas still using the cache driver. Do not add PostgreSQL as the maintenance state store when PostgreSQL outage is in scope.
+
+`maintenance:status` compares Laravel's actual state with `in_progress` records. It reports untracked activation, native/external completion, and conflicting records. `maintenance:reconcile --explanation="Native up used after rollback and health checks" --operator="INC-1234"` records a timestamped snapshot and mandatory explanation without changing availability or inventing a start/end time, reason, or actor. `--operator` is optional. Authorized Super Administrators can record the same evidence from the dashboard after password confirmation. Reconciliation acknowledges observed discrepancy; it does not rewrite maintenance history or make the underlying states consistent. The original operation and native state remain visible as separate evidence.
+
+Laravel command events add a maintenance event row and application log entry for native `down` and `up` when storage is available; this is supplementary evidence only. It can be missed if the process crashes, logging is unavailable, or changes bypass Artisan. Production operators must enable Coolify audit/activity logging for terminal and deployment access, retain VPS SSH authentication logs (`journald`/`auth.log`) and `sudo` records, use named individual accounts, and forward logs off-host with retention and restricted access. Shell history alone is not a sufficient audit trail.
+
+When the application or database cannot start, use Coolify's container terminal/release task or server SSH to access a healthy application container. Restore service at infrastructure level if no app container can boot. Configure the reverse proxy/load balancer with a static HTTP 503 maintenance page for complete application, database, or shared-cache outages; application-rendered error pages cannot cover a stopped application container. Scheduler cannot operate after its container stops.
+
+`maintenance:begin` embeds escaped public content in Laravel's native maintenance response before activation. The response is self-contained HTML and makes no database query. It returns HTTP 503 with the configured retry interval (300 seconds by default; zero omits `Retry-After`). If settings cannot load, command uses static defaults and 300 seconds. The snapshot is taken at activation; changing announcement text does not change an already active response.
+
+Authentication lockdown only blocks authentication and revokes sessions according to its own policy. It is not application maintenance and does not activate Laravel's request-blocking maintenance mode.
+
+Laravel maintenance mode blocks normal HTTP requests and returns HTTP 503. Fuyutsuki uses Laravel's maintenance repository; the configuration page only reports its status. Web activation and deactivation are intentionally disabled, so a lost administrator session cannot strand operators.
+
+## Configure the maintenance driver
+
+Laravel defaults to the file driver. It writes `storage/framework/down` inside one container, so the state is lost when that container is replaced and is not shared by multiple replicas. For Docker or Coolify deployments with more than one app container, configure a shared Laravel cache store:
+
+```dotenv
+APP_MAINTENANCE_DRIVER=cache
+APP_MAINTENANCE_STORE=database
+```
+
+Use an existing shared cache store configured in `config/cache.php`; maintenance does not require adding Redis. All replicas must use the same store and application cache namespace. A cache connectivity or maintenance repository error is shown as unavailable in the admin overview, not operational. `/up` remains Laravel's infrastructure liveness endpoint; it does not establish database/cache readiness and may remain reachable during maintenance depending on the proxy and Laravel version.
+
+## Break-glass recovery
+
+Normal managed activation uses `maintenance:begin` so Laravel captures the public page and records the operation. Privileged shell operators can still use native commands directly; these bypass the managed reason and history safeguards:
+
+```sh
+php artisan down --render="errors::maintenance" --retry=300
+php artisan up
+```
+
+Use native `up` when managed recovery cannot run. With the file driver, recovery is independent of PostgreSQL. With the cache driver, the configured maintenance cache store must be reachable. For file-driver multi-replica deployments, issue native commands on each replica or move to a genuinely shared cache. A replaced file-driver container may start operational while another replica remains down. If no application container can boot, recover the container or maintenance store through Coolify/server SSH and use an infrastructure-level static 503 page during the outage. Native commands are not written to managed history; retain deployment logs for break-glass actions.
+
+## Planned PostgreSQL release example
+
+1. Confirm the release image, database connectivity, shared cache, and a tested recovery command.
+2. Announce the maintenance window in Health & Maintenance, then save settings with current-password confirmation.
+3. Run `php artisan maintenance:begin --window=<id>` in the release container. Use `--override` only when operator confirms early or late execution.
+4. Apply the forward PostgreSQL migration with `php artisan migrate --force`. Review migration locks, duration, and compatibility with the currently deployed code before starting. Prefer expand/contract changes when the migration cannot safely run while old code is present.
+5. Deploy the compatible application image, verify database/cache/queue configuration, then run `php artisan maintenance:end --summary="Schema update deployed and verified"`.
+6. Verify `/up`, public pages, sign-in, an authorized admin route, and worker/scheduler operation. Re-enable maintenance through Artisan if checks fail; diagnose and prepare a forward fix. Do not automatically roll back irreversible database migrations.
+
+Queue workers do not stop merely because HTTP requests are in maintenance mode. Pause or drain workers and scheduler-triggered work using the deployment's existing process controls when the migration requires it, then restart workers after deployment so they load the new code. Maintenance mode is not an application-wide read-only switch. Direct `down` and `up` remain break-glass commands and are not recorded in the managed history.
+
+## Troubleshooting and verification
+
+- If the public page is generic, verify the maintenance activation snapshot was generated and the fallback view is available.
+- If replicas disagree, verify `APP_MAINTENANCE_DRIVER=cache`, the same `APP_MAINTENANCE_STORE`, cache namespace, and connectivity on each replica.
+- If Laravel cannot boot, run `php artisan up` in a working container with the same environment. If the database is down, this is normally independent of the database when using the file driver; cache-driver recovery needs the cache backend.
+- Never expose `storage/framework/down`, maintenance secrets, environment values, or deployment paths publicly.
+- Check the admin health overview after boot. It reports Laravel's maintenance repository, database `select 1`, a read-only cache lookup, and the configured queue connection; it does not count queue workers or prove end-to-end readiness.
+- Confirm the response is HTTP 503, includes configured `Retry-After` when nonzero, and displays escaped public text. Confirm standard application routes are blocked.

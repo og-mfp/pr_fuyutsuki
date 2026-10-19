@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\ConfigurationController;
 use App\Http\Controllers\Admin\GroupController;
+use App\Http\Controllers\Admin\MaintenanceWindowController;
 use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\FirstTimeSetupController;
@@ -55,6 +56,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::inertia('/', 'admin/Index')->name('index');
         Route::get('configuration', [ConfigurationController::class, 'index'])->middleware('can:manage-system-settings')->name('configuration.index');
         Route::put('configuration/{category}', [ConfigurationController::class, 'update'])->middleware('can:manage-system-settings')->name('configuration.update');
+        Route::get('maintenance', [MaintenanceWindowController::class, 'index'])->middleware('can:manage-system-settings')->name('maintenance.index');
+        Route::post('maintenance', [MaintenanceWindowController::class, 'store'])->middleware(['can:manage-system-settings', 'throttle:10,1'])->name('maintenance.store');
+        Route::put('maintenance/{window}', [MaintenanceWindowController::class, 'update'])->middleware(['can:manage-system-settings', 'throttle:10,1'])->name('maintenance.update');
+        Route::delete('maintenance/{window}', [MaintenanceWindowController::class, 'destroy'])->middleware(['can:manage-system-settings', 'throttle:5,1'])->name('maintenance.destroy');
+        Route::post('maintenance/reconcile', [MaintenanceWindowController::class, 'reconcile'])->middleware(['can:manage-system-settings', 'throttle:5,1'])->name('maintenance.reconcile');
+        Route::post('configuration/test-notification', [ConfigurationController::class, 'testNotification'])
+            ->middleware('can:manage-system-settings')->middleware('throttle:5,1')->name('configuration.test-notification');
         Route::post('configuration/emergency', [ConfigurationController::class, 'emergency'])
             ->middleware(['can:manage-system-settings', 'throttle:5,1'])->name('configuration.emergency');
         Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);

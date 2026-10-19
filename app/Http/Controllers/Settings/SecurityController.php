@@ -40,6 +40,14 @@ class SecurityController extends Controller
                     ->all()
                 : [],
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
+            'trustedDevices' => $request->user()->trustedDevices()->whereNull('revoked_at')
+                ->where('expires_at', '>', now())->latest('last_seen_at')->get()
+                ->map(fn ($device) => [
+                    'id' => $device->id,
+                    'name' => $device->name,
+                    'first_seen_at' => $device->first_seen_at->toDateString(),
+                    'last_seen_at' => $device->last_seen_at->toDateString(),
+                ])->all(),
         ];
 
         if (Features::canManageTwoFactorAuthentication()) {

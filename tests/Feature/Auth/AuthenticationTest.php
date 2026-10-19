@@ -3,6 +3,7 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
+use App\Security\RiskCounterService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Fortify\Features;
@@ -80,7 +81,8 @@ class AuthenticationTest extends TestCase
     {
         $user = User::factory()->create();
 
-        RateLimiter::increment(md5('login'.implode('|', [$user->email, '127.0.0.1'])), amount: 5);
+        $key = app(RiskCounterService::class)->key('login-identity-ip', $user->email.'|127.0.0.1');
+        RateLimiter::increment(md5('login'.$key), amount: 5);
 
         $response = $this->post(route('login.store'), [
             'email' => $user->email,

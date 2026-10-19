@@ -3,6 +3,11 @@
 namespace App\Providers;
 
 use App\Listeners\AuditAuthentication;
+use App\Events\HighRiskAuthenticationDetected;
+use App\Listeners\GuardRiskChallenge;
+use App\Listeners\MarkRiskRecovery;
+use App\Listeners\RecordAuthenticationRisk;
+use App\Listeners\SendHighRiskAuthenticationAlert;
 use App\Listeners\RejectFrozenLogin;
 use App\Models\User;
 use App\Services\SettingsService;
@@ -12,6 +17,8 @@ use Illuminate\Auth\Events\Lockout;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Console\Events\CommandFinished;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -21,6 +28,8 @@ use Illuminate\Validation\Rules\Password;
 use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
 use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
 use Laravel\Fortify\Events\TwoFactorAuthenticationEnabled;
+use Laravel\Fortify\Events\TwoFactorAuthenticationFailed;
+use Laravel\Fortify\Events\ValidTwoFactorAuthenticationCodeProvided;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -38,12 +47,39 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        if ($proxies = config('authentication-risk.trusted_proxies')) {
+            TrustProxies::at($proxies);
+        }
+        app()->resolving('mailer', function ($mailer) {
+            $settings = app(SettingsService::class);
+            $mailer->alwaysFrom(config('mail.from.address'), $settings->get('notifications.sender_name'));
+            $replyTo = $settings->get('notifications.reply_to');
+            if ($replyTo) {
+                $mailer->alwaysReplyTo($replyTo);
+            }
+        });
         Gate::define('manage-system-settings', fn (User $user) => ! $user->frozen_at && $user->groups()->where('slug', 'super-admin')->exists());
         Gate::define('access-admin', fn (User $user) => $user->hasPermission('admin.access'));
         Gate::define('audit.view', fn (User $user) => $user->hasPermission('audit.view'));
         Gate::define('audit.export', fn (User $user) => $user->hasPermission('audit.export'));
         Gate::define('audit.manage-retention', fn (User $user) => $user->hasPermission('audit.manage-retention'));
         Event::listen(Login::class, RejectFrozenLogin::class);
+        Event::listen(CommandFinished::class, function (CommandFinished $event): void {
+            if (! in_array($event->command, ['down', 'up'], true)) {
+                return;
+            }
+            try {
+                app(\App\Services\MaintenanceManagementService::class)->recordNativeCommand($event->command, $event->exitCode);
+            } catch (\Throwable $exception) {
+                error_log('Native maintenance command audit failed: '.$exception->getMessage());
+            }
+        });
+        Event::listen(Login::class, RecordAuthenticationRisk::class);
+        Event::listen(Failed::class, RecordAuthenticationRisk::class);
+        Event::listen(TwoFactorAuthenticationFailed::class, GuardRiskChallenge::class);
+        Event::listen(ValidTwoFactorAuthenticationCodeProvided::class, GuardRiskChallenge::class);
+        Event::listen(PasswordReset::class, MarkRiskRecovery::class);
+        Event::listen(HighRiskAuthenticationDetected::class, SendHighRiskAuthenticationAlert::class);
         foreach ([Login::class, Logout::class, Failed::class, Lockout::class, PasswordReset::class,
             TwoFactorAuthenticationEnabled::class, TwoFactorAuthenticationConfirmed::class,
             TwoFactorAuthenticationDisabled::class] as $event) {

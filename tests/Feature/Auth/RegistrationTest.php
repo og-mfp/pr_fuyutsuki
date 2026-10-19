@@ -48,15 +48,34 @@ class RegistrationTest extends TestCase
         $response->assertRedirect(route('dashboard', absolute: false));
     }
 
+    public function test_registration_approval_keeps_new_accounts_frozen_until_review(): void
+    {
+        app(InstallationService::class)->install([
+            'name' => 'Super User', 'email' => 'admin@example.com', 'password' => 'password',
+        ]);
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        $this->actingAs($admin)->put(route('admin.configuration.update', 'users'), [
+            'registration_approval_required' => '1', 'current_password' => 'password',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post(route('logout'));
+
+        $this->post(route('register.store'), [
+            'name' => 'Test User', 'email' => 'test@example.com',
+            'password' => 'password', 'password_confirmation' => 'password',
+        ])->assertRedirect('/');
+
+        $this->assertNotNull(User::where('email', 'test@example.com')->firstOrFail()->frozen_at);
+    }
+
     public function test_disabling_registration_blocks_the_form_and_submission(): void
     {
         $super = app(InstallationService::class)->install([
             'name' => 'Super User', 'email' => 'admin@example.com', 'password' => 'password',
         ]);
         $this->actingAs($super)->withSession(['auth.password_confirmed_at' => time()])
-            ->put(route('admin.configuration.update', 'authentication'), ['registration_mode' => 'disabled', 'current_password' => 'password'])
+            ->put(route('admin.configuration.update', 'users'), ['registration_mode' => 'administrator_created', 'current_password' => 'password'])
             ->assertRedirect();
-        $this->assertSame('disabled', app(SettingsService::class)->get('authentication.registration_mode'));
+        $this->assertSame('administrator_created', app(SettingsService::class)->get('users.registration_mode'));
         $this->post(route('logout'));
         $this->get(route('register'))->assertNotFound();
         $this->post(route('register.store'), [
