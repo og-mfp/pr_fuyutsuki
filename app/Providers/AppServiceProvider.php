@@ -2,14 +2,15 @@
 
 namespace App\Providers;
 
-use App\Listeners\AuditAuthentication;
 use App\Events\HighRiskAuthenticationDetected;
+use App\Listeners\AuditAuthentication;
 use App\Listeners\GuardRiskChallenge;
 use App\Listeners\MarkRiskRecovery;
 use App\Listeners\RecordAuthenticationRisk;
-use App\Listeners\SendHighRiskAuthenticationAlert;
 use App\Listeners\RejectFrozenLogin;
+use App\Listeners\SendHighRiskAuthenticationAlert;
 use App\Models\User;
+use App\Services\MaintenanceManagementService;
 use App\Services\SettingsService;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Failed;
@@ -69,7 +70,7 @@ class AppServiceProvider extends ServiceProvider
                 return;
             }
             try {
-                app(\App\Services\MaintenanceManagementService::class)->recordNativeCommand($event->command, $event->exitCode);
+                app(MaintenanceManagementService::class)->recordNativeCommand($event->command, $event->exitCode);
             } catch (\Throwable $exception) {
                 error_log('Native maintenance command audit failed: '.$exception->getMessage());
             }

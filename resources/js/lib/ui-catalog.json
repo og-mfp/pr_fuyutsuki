@@ -200,7 +200,7 @@
         "name": "Icon Library",
         "description": "Browse and search the Lucide icon library.",
         "category": "Assets",
-        "page": "ui/IconLibrary"
+        "page": "ui/components/IconLibrary"
     },
     {
         "slug": "input",
