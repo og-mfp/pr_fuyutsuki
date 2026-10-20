@@ -64,7 +64,7 @@
     </Field.Field>
     <Field.Field>
         <Field.Label for="technology">Searchable technology</Field.Label>
-        <Select.Searchable id="technology" {technologies} bind:value={technology} name="technology" placeholder="Choose technology" searchPlaceholder="Type to search technologies" />
+        <Select.Searchable id="technology" options={technologies} bind:value={technology} name="technology" placeholder="Choose technology" searchPlaceholder="Type to search technologies" />
     </Field.Field>
     <Button type="submit">Submit selection</Button>
     <p role="status">Submitted: {submitted || 'Nothing yet'}</p>
@@ -106,7 +106,7 @@
             <Field.Label for="technology">Searchable technology</Field.Label>
             <Select.Searchable
                 id="technology"
-                {technologies}
+                options={technologies}
                 bind:value={technology}
                 name="technology"
                 placeholder="Choose technology"

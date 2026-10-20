@@ -49,7 +49,7 @@
         {#if !maintenanceConsistent && !maintenanceAcknowledged}
             <Form action="/admin/maintenance/reconcile" method="post" class="grid max-w-xl gap-3">
                 {#snippet children({ errors })}
-                    <Field.Field><Field.Label for="reconcile_explanation">Document why this observed state is accepted</Field.Label><Textarea id="reconcile_explanation" name="explanation" required maxlength="4000" /><InputError message={errors.explanation} /></Field.Field>
+                    <Field.Field><Field.Label for="reconcile_explanation">Document why this observed state is accepted</Field.Label><Textarea id="reconcile_explanation" name="explanation" required maxlength={4000} /><InputError message={errors.explanation} /></Field.Field>
                     <Field.Field><Field.Label for="reconcile_password">Confirm current password</Field.Label><Input id="reconcile_password" name="current_password" type="password" autocomplete="current-password" required /><InputError message={errors.current_password} /></Field.Field>
                     <Button type="submit">Record reconciliation</Button>
                 {/snippet}
@@ -67,14 +67,14 @@
                 <Form id="maintenance-create-form" action="/admin/maintenance" method="post" resetOnSuccess onSuccess={() => { createOpen = false; createConfirmOpen = false; }}>
                     {#snippet children({ errors, processing })}
                         <div class="grid gap-4 md:grid-cols-2">
-                        <Field.Field><Field.Label for="title">Title</Field.Label><Input id="title" name="title" required maxlength="160" /><InputError message={errors.title} /></Field.Field>
+                        <Field.Field><Field.Label for="title">Title</Field.Label><Input id="title" name="title" required maxlength={160} /><InputError message={errors.title} /></Field.Field>
                         <Field.Field><Field.Label for="type">Type</Field.Label><select class="h-10 rounded-md border bg-background px-3" id="type" name="type"><option value="infrastructure">Infrastructure</option><option value="deployment">Deployment</option><option value="security">Security</option><option value="database">Database</option><option value="other">Other</option></select><InputError message={errors.type} /></Field.Field>
-                        <Field.Field><Field.Label for="reason">Internal reason</Field.Label><Textarea id="reason" name="reason" required maxlength="2000" /><InputError message={errors.reason} /></Field.Field>
-                        <Field.Field><Field.Label for="public_message">Public announcement</Field.Label><Textarea id="public_message" name="public_message" required maxlength="2000" /><InputError message={errors.public_message} /></Field.Field>
+                        <Field.Field><Field.Label for="reason">Internal reason</Field.Label><Textarea id="reason" name="reason" required maxlength={2000} /><InputError message={errors.reason} /></Field.Field>
+                        <Field.Field><Field.Label for="public_message">Public announcement</Field.Label><Textarea id="public_message" name="public_message" required maxlength={2000} /><InputError message={errors.public_message} /></Field.Field>
                         <Field.Field><Field.Label for="scheduled_start_at">Scheduled start</Field.Label><Input id="scheduled_start_at" type="datetime-local" name="scheduled_start_at" required /><InputError message={errors.scheduled_start_at} /></Field.Field>
                         <Field.Field><Field.Label for="scheduled_end_at">Estimated completion</Field.Label><Input id="scheduled_end_at" type="datetime-local" name="scheduled_end_at" required /><InputError message={errors.scheduled_end_at} /></Field.Field>
-                        <Field.Field><Field.Label for="deployment_ref">Deployment reference</Field.Label><Input id="deployment_ref" name="deployment_ref" maxlength="160" /><InputError message={errors.deployment_ref} /></Field.Field>
-                        <Field.Field><Field.Label for="operator_notes">Operator notes</Field.Label><Textarea id="operator_notes" name="operator_notes" maxlength="4000" /><InputError message={errors.operator_notes} /></Field.Field>
+                        <Field.Field><Field.Label for="deployment_ref">Deployment reference</Field.Label><Input id="deployment_ref" name="deployment_ref" maxlength={160} /><InputError message={errors.deployment_ref} /></Field.Field>
+                        <Field.Field><Field.Label for="operator_notes">Operator notes</Field.Label><Textarea id="operator_notes" name="operator_notes" maxlength={4000} /><InputError message={errors.operator_notes} /></Field.Field>
                         <label class="flex items-center gap-2 self-center"><input type="checkbox" name="published" value="1" checked /> Publish announcement</label>
                         </div>
                         <Dialog.Root bind:open={createConfirmOpen}>
@@ -111,20 +111,21 @@
     <Dialog.Root bind:open={editOpen}>
         <Dialog.Content class="max-h-[90vh] overflow-hidden sm:max-w-2xl">
             {#if selected}
-                <Dialog.Header><Dialog.Title>Edit {selected.title}</Dialog.Title><Dialog.Description>Update this scheduled window. Confirm with your current password.</Dialog.Description></Dialog.Header>
+                {@const selectedWindow = selected}
+                <Dialog.Header><Dialog.Title>Edit {selectedWindow.title}</Dialog.Title><Dialog.Description>Update this scheduled window. Confirm with your current password.</Dialog.Description></Dialog.Header>
                 <div class="-mx-4 no-scrollbar max-h-[50vh] overflow-y-auto px-4">
-                <Form id="maintenance-edit-form" action={`/admin/maintenance/${selected.id}`} method="put" onSuccess={() => (editOpen = false)}>
+                <Form id="maintenance-edit-form" action={`/admin/maintenance/${selectedWindow.id}`} method="put" onSuccess={() => (editOpen = false)}>
                     {#snippet children({ errors })}
                         <div class="grid gap-3">
-                        <Field.Field><Field.Label for="edit-title">Title</Field.Label><Input id="edit-title" name="title" value={selected.title} required /><InputError message={errors.title} /></Field.Field>
-                        <Field.Field><Field.Label for="edit-type">Type</Field.Label><select class="h-10 rounded-md border bg-background px-3" id="edit-type" name="type" value={selected.type}><option value="infrastructure">Infrastructure</option><option value="deployment">Deployment</option><option value="security">Security</option><option value="database">Database</option><option value="other">Other</option></select><InputError message={errors.type} /></Field.Field>
-                        <Field.Field><Field.Label for="edit-reason">Internal reason</Field.Label><Textarea id="edit-reason" name="reason" value={selected.reason} required /><InputError message={errors.reason} /></Field.Field>
-                        <Field.Field><Field.Label for="edit-message">Public announcement</Field.Label><Textarea id="edit-message" name="public_message" value={selected.public_message} required /><InputError message={errors.public_message} /></Field.Field>
-                        <Field.Field><Field.Label for="edit-start">Scheduled start</Field.Label><Input id="edit-start" type="datetime-local" name="scheduled_start_at" value={selected.start_local} required /><InputError message={errors.scheduled_start_at} /></Field.Field>
-                        <Field.Field><Field.Label for="edit-end">Estimated completion</Field.Label><Input id="edit-end" type="datetime-local" name="scheduled_end_at" value={selected.end_local} required /><InputError message={errors.scheduled_end_at} /></Field.Field>
-                        <Field.Field><Field.Label for="edit-reference">Deployment reference</Field.Label><Input id="edit-reference" name="deployment_ref" value={selected.deployment_ref ?? ''} /><InputError message={errors.deployment_ref} /></Field.Field>
-                        <Field.Field><Field.Label for="edit-notes">Operator notes</Field.Label><Textarea id="edit-notes" name="operator_notes" value={selected.operator_notes ?? ''} /><InputError message={errors.operator_notes} /></Field.Field>
-                        <label class="flex items-center gap-2"><input type="checkbox" name="published" value="1" checked={selected.published} /> Publish announcement</label>
+                        <Field.Field><Field.Label for="edit-title">Title</Field.Label><Input id="edit-title" name="title" value={selectedWindow.title} required /><InputError message={errors.title} /></Field.Field>
+                        <Field.Field><Field.Label for="edit-type">Type</Field.Label><select class="h-10 rounded-md border bg-background px-3" id="edit-type" name="type" value={selectedWindow.type}><option value="infrastructure">Infrastructure</option><option value="deployment">Deployment</option><option value="security">Security</option><option value="database">Database</option><option value="other">Other</option></select><InputError message={errors.type} /></Field.Field>
+                        <Field.Field><Field.Label for="edit-reason">Internal reason</Field.Label><Textarea id="edit-reason" name="reason" value={selectedWindow.reason} required /><InputError message={errors.reason} /></Field.Field>
+                        <Field.Field><Field.Label for="edit-message">Public announcement</Field.Label><Textarea id="edit-message" name="public_message" value={selectedWindow.public_message} required /><InputError message={errors.public_message} /></Field.Field>
+                        <Field.Field><Field.Label for="edit-start">Scheduled start</Field.Label><Input id="edit-start" type="datetime-local" name="scheduled_start_at" value={selectedWindow.start_local} required /><InputError message={errors.scheduled_start_at} /></Field.Field>
+                        <Field.Field><Field.Label for="edit-end">Estimated completion</Field.Label><Input id="edit-end" type="datetime-local" name="scheduled_end_at" value={selectedWindow.end_local} required /><InputError message={errors.scheduled_end_at} /></Field.Field>
+                        <Field.Field><Field.Label for="edit-reference">Deployment reference</Field.Label><Input id="edit-reference" name="deployment_ref" value={selectedWindow.deployment_ref ?? ''} /><InputError message={errors.deployment_ref} /></Field.Field>
+                        <Field.Field><Field.Label for="edit-notes">Operator notes</Field.Label><Textarea id="edit-notes" name="operator_notes" value={selectedWindow.operator_notes ?? ''} /><InputError message={errors.operator_notes} /></Field.Field>
+                        <label class="flex items-center gap-2"><input type="checkbox" name="published" value="1" checked={selectedWindow.published} /> Publish announcement</label>
                         <Field.Field><Field.Label for="edit-password">Confirm current password</Field.Label><Input id="edit-password" name="current_password" type="password" autocomplete="current-password" required /><InputError message={errors.current_password} /></Field.Field>
                         </div>
                     {/snippet}
