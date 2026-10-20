@@ -9,12 +9,6 @@
     import * as Card from '@/components/ui/card';
 
     const currentDate = today(getLocalTimeZone());
-    const presets = [
-        { label: 'Today', date: currentDate },
-        { label: 'Tomorrow', date: currentDate.add({ days: 1 }) },
-        { label: 'In three days', date: currentDate.add({ days: 3 }) },
-        { label: 'In one week', date: currentDate.add({ weeks: 1 }) },
-    ];
     const unavailableDates = Array.from({ length: 5 }, (_, index) =>
         currentDate.add({ days: index + 3 }),
     );
@@ -50,12 +44,6 @@
     import * as Card from '@/components/ui/card';
 
     const currentDate = today(getLocalTimeZone());
-    const presets = [
-        { label: 'Today', date: currentDate },
-        { label: 'Tomorrow', date: currentDate.add({ days: 1 }) },
-        { label: 'In three days', date: currentDate.add({ days: 3 }) },
-        { label: 'In one week', date: currentDate.add({ weeks: 1 }) },
-    ];
     const unavailableDates = Array.from({ length: 5 }, (_, index) =>
         currentDate.add({ days: index + 3 }),
     );
@@ -127,15 +115,10 @@
             />
         </Card.Content>
         <Card.Footer class="flex flex-wrap gap-2">
-            {#each presets as preset (preset.label)}
-                <Button
-                    size="sm"
-                    variant="outline"
-                    onclick={() => selectPreset(preset.date)}
-                >
-                    {preset.label}
-                </Button>
-            {/each}
+            <Button size="sm" variant="outline" onclick={() => selectPreset(currentDate)}>Today</Button>
+            <Button size="sm" variant="outline" onclick={() => selectPreset(currentDate.add({ days: 1 }))}>Tomorrow</Button>
+            <Button size="sm" variant="outline" onclick={() => selectPreset(currentDate.add({ days: 3 }))}>In three days</Button>
+            <Button size="sm" variant="outline" onclick={() => selectPreset(currentDate.add({ weeks: 1 }))}>In one week</Button>
         </Card.Footer>
     </Card.Root>
 
@@ -213,15 +196,10 @@
                 />
             </Card.Content>
             <Card.Footer class="flex flex-wrap gap-2">
-                {#each presets as preset (preset.label)}
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        onclick={() => selectPreset(preset.date)}
-                    >
-                        {preset.label}
-                    </Button>
-                {/each}
+                <Button size="sm" variant="outline" onclick={() => selectPreset(currentDate)}>Today</Button>
+                <Button size="sm" variant="outline" onclick={() => selectPreset(currentDate.add({ days: 1 }))}>Tomorrow</Button>
+                <Button size="sm" variant="outline" onclick={() => selectPreset(currentDate.add({ days: 3 }))}>In three days</Button>
+                <Button size="sm" variant="outline" onclick={() => selectPreset(currentDate.add({ weeks: 1 }))}>In one week</Button>
             </Card.Footer>
         </Card.Root>
 

@@ -12,12 +12,14 @@ use Illuminate\Validation\ValidationException;
 
 class SettingsService
 {
+    private ?bool $hasSettingsTable = null;
+
     public function __construct(private SettingsRegistry $registry) {}
 
     public function get(string $key): mixed
     {
         $definition = $this->registry->definition($key);
-        if (! Schema::hasTable('app_settings')) {
+        if (! ($this->hasSettingsTable ??= Schema::hasTable('app_settings'))) {
             return $definition['default'];
         }
 
@@ -53,8 +55,16 @@ class SettingsService
         DB::transaction(function () use ($category, $validated, $actor) {
             foreach ($validated as $name => $value) {
                 $key = $category.'.'.$name;
+                $definition = $this->registry->definition($key);
+                $default = $definition['default'];
+                $value ??= $default;
+                $value = match ($definition['type']) {
+                    'boolean' => (bool) $value,
+                    'integer' => (int) $value,
+                    default => $value,
+                };
                 $old = AppSetting::where('key', $key)->lockForUpdate()->first();
-                $before = $old->value ?? $this->registry->definition($key)['default'];
+                $before = $old->value ?? $default;
                 if ($before === $value) {
                     continue;
                 }
@@ -69,6 +79,7 @@ class SettingsService
 
     public function initialize(): void
     {
+        $this->hasSettingsTable = true;
         foreach ($this->registry->all() as $key => $definition) {
             AppSetting::firstOrCreate(['key' => $key], ['value' => $definition['default']]);
         }

@@ -1,35 +1,22 @@
 <script lang="ts">
     import * as Bubble from '@/components/ui/bubble';
-    const variants = [
-        'default',
-        'secondary',
-        'muted',
-        'tinted',
-        'outline',
-        'ghost',
-        'destructive',
-    ] as const;
 
     import Showcase from '@/components/features/ui/Showcase.svelte';
     import type { CatalogEntry } from '@/lib/ui-catalog';
     let { component }: { component: CatalogEntry } = $props();
     const usage = `<script lang="ts">
     import * as Bubble from '@/components/ui/bubble';
-    const variants = [
-        'default',
-        'secondary',
-        'muted',
-        'tinted',
-        'outline',
-        'ghost',
-        'destructive',
-    ] as const;
 <\x2fscript>
 
 <div class="flex flex-col gap-4">
-    {#each variants as variant}<Bubble.Root {variant}>
-            <Bubble.Content>{variant} message bubble</Bubble.Content>
-        </Bubble.Root>{/each}<Bubble.Root align="end">
+    <Bubble.Root><Bubble.Content>Default message bubble</Bubble.Content></Bubble.Root>
+    <Bubble.Root variant="secondary"><Bubble.Content>Secondary message bubble</Bubble.Content></Bubble.Root>
+    <Bubble.Root variant="muted"><Bubble.Content>Muted message bubble</Bubble.Content></Bubble.Root>
+    <Bubble.Root variant="tinted"><Bubble.Content>Tinted message bubble</Bubble.Content></Bubble.Root>
+    <Bubble.Root variant="outline"><Bubble.Content>Outline message bubble</Bubble.Content></Bubble.Root>
+    <Bubble.Root variant="ghost"><Bubble.Content>Ghost message bubble</Bubble.Content></Bubble.Root>
+    <Bubble.Root variant="destructive"><Bubble.Content>Destructive message bubble</Bubble.Content></Bubble.Root>
+    <Bubble.Root align="end">
         <Bubble.Content>Aligned to the end</Bubble.Content>
     </Bubble.Root>
 </div>`;
@@ -41,9 +28,14 @@
     accessibility="Explore the examples in both themes. Use Tab to reach controls, Enter or Space to activate them, and inspect visible labels and states."
 >
     <div class="flex flex-col gap-4">
-        {#each variants as variant}<Bubble.Root {variant}>
-                <Bubble.Content>{variant} message bubble</Bubble.Content>
-            </Bubble.Root>{/each}<Bubble.Root align="end">
+        <Bubble.Root><Bubble.Content>Default message bubble</Bubble.Content></Bubble.Root>
+        <Bubble.Root variant="secondary"><Bubble.Content>Secondary message bubble</Bubble.Content></Bubble.Root>
+        <Bubble.Root variant="muted"><Bubble.Content>Muted message bubble</Bubble.Content></Bubble.Root>
+        <Bubble.Root variant="tinted"><Bubble.Content>Tinted message bubble</Bubble.Content></Bubble.Root>
+        <Bubble.Root variant="outline"><Bubble.Content>Outline message bubble</Bubble.Content></Bubble.Root>
+        <Bubble.Root variant="ghost"><Bubble.Content>Ghost message bubble</Bubble.Content></Bubble.Root>
+        <Bubble.Root variant="destructive"><Bubble.Content>Destructive message bubble</Bubble.Content></Bubble.Root>
+        <Bubble.Root align="end">
             <Bubble.Content>Aligned to the end</Bubble.Content>
         </Bubble.Root>
     </div>

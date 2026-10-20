@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
+use App\Http\Controllers\Settings\TrustedDeviceController;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
@@ -11,6 +12,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::patch('settings/profile/personal-information', [ProfileController::class, 'updatePersonalInformation'])->name('profile.personal-information.update');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -19,6 +21,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('settings/security', [SecurityController::class, 'edit'])
         ->middleware(RequirePassword::class)
         ->name('security.edit');
+    Route::delete('settings/security/trusted-devices/{device}', [TrustedDeviceController::class, 'destroy'])
+        ->middleware(RequirePassword::class)->name('security.trusted-devices.destroy');
+    Route::delete('settings/security/trusted-devices', [TrustedDeviceController::class, 'destroyAll'])
+        ->middleware(RequirePassword::class)->name('security.trusted-devices.destroy-all');
 
     Route::put('settings/password', [SecurityController::class, 'update'])
         ->middleware('throttle:6,1')

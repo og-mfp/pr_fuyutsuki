@@ -20,6 +20,7 @@ use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Spatie\Activitylog\Models\Activity;
 
 class UserController extends Controller
 {
@@ -31,8 +32,15 @@ class UserController extends Controller
 
         // shortcut: load the full user directory for instant table controls; restore server paging when it grows large.
         return Inertia::render('admin/Users', [
-            'users' => fn () => User::with('groups:id,name,slug')
-                ->orderBy('name')->get(['id', 'name', 'email', 'email_verified_at', 'frozen_at', 'created_at']),
+            'users' => fn () => User::select(['id', 'name', 'email', 'email_verified_at', 'frozen_at', 'created_at'])
+                ->with('groups:id,name,slug')
+                ->addSelect([
+                    'latest_security_event' => Activity::select('event')->whereColumn('subject_id', 'users.id')
+                        ->where('subject_type', User::class)->where('log_name', 'security')->orderByDesc('id')->limit(1),
+                    'latest_security_at' => Activity::select('created_at')->whereColumn('subject_id', 'users.id')
+                        ->where('subject_type', User::class)->where('log_name', 'security')->orderByDesc('id')->limit(1),
+                ])
+                ->orderBy('name')->get(),
             'groups' => function () use ($request, $guard) {
                 $actorPermissions = $request->user()->permissionSlugs();
 

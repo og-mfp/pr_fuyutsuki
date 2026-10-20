@@ -2,9 +2,12 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\MaintenanceWindow;
+use App\Services\ApplicationHealthService;
 use App\Services\SettingsService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
+use Throwable;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -37,12 +40,24 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
+        try {
+            $lead = (int) app(SettingsService::class)->get('health_maintenance.announcement_lead_hours');
+            $announcements = MaintenanceWindow::where('status', 'scheduled')->where('published', true)
+                ->whereBetween('scheduled_start_at', [now(), now()->addHours($lead)])
+                ->orderBy('scheduled_start_at')->get(['id', 'title', 'public_message', 'scheduled_start_at', 'scheduled_end_at']);
+        } catch (Throwable) {
+            $announcements = collect();
+        }
 
         return [
             ...parent::share($request),
             'name' => app(SettingsService::class)->get('general.display_name'),
+            'appVersion' => config('app.version'),
+            'maintenanceActive' => app(ApplicationHealthService::class)->maintenanceStatus()['active'],
+            'maintenanceAnnouncements' => $announcements,
             'branding' => app(SettingsService::class)->category('general'),
-            'canRegister' => app(SettingsService::class)->get('authentication.registration_mode') === 'public',
+            'canRegister' => app(SettingsService::class)->get('users.registration_mode') === 'public'
+                && ! app(SettingsService::class)->get('authentication.authentication_lockdown'),
             'auth' => [
                 'user' => $user ? [
                     'id' => $user->id,

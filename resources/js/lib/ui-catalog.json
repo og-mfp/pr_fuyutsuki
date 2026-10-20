@@ -196,6 +196,13 @@
         "page": "ui/components/HoverCard"
     },
     {
+        "slug": "icon-library",
+        "name": "Icon Library",
+        "description": "Browse and search the Lucide icon library.",
+        "category": "Assets",
+        "page": "ui/components/IconLibrary"
+    },
+    {
         "slug": "input",
         "name": "Input",
         "description": "A text input component for forms and user data entry with built-in styling and accessibility features.",
@@ -264,13 +271,6 @@
         "description": "A conversation viewport with scroll anchoring and a jump-to-latest control.",
         "category": "Data display",
         "page": "ui/components/MessageScroller"
-    },
-    {
-        "slug": "native-select",
-        "name": "Native Select",
-        "description": "A styled native HTML select element with consistent design system integration.",
-        "category": "Forms",
-        "page": "ui/components/NativeSelect"
     },
     {
         "slug": "navigation-menu",

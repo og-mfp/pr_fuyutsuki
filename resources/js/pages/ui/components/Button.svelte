@@ -2,15 +2,6 @@
     import { Button } from '@/components/ui/button';
     import { Spinner } from '@/components/ui/spinner';
     let clicks = $state(0);
-    const variants = [
-        'default',
-        'secondary',
-        'outline',
-        'ghost',
-        'destructive',
-        'link',
-    ] as const;
-    const sizes = ['xs', 'sm', 'default', 'lg'] as const;
 
     import Showcase from '@/components/features/ui/Showcase.svelte';
     import type { CatalogEntry } from '@/lib/ui-catalog';
@@ -19,27 +10,23 @@
     import { Button } from '@/components/ui/button';
     import { Spinner } from '@/components/ui/spinner';
     let clicks = $state(0);
-    const variants = [
-        'default',
-        'secondary',
-        'outline',
-        'ghost',
-        'destructive',
-        'link',
-    ] as const;
-    const sizes = ['xs', 'sm', 'default', 'lg'] as const;
 <\x2fscript>
 
 <div class="flex flex-col gap-4">
     <div class="flex flex-wrap gap-2">
-        {#each variants as variant}<Button {variant} onclick={() => clicks++}>
-                {variant}
-            </Button>{/each}
+        <Button onclick={() => clicks++}>Default</Button>
+        <Button variant="secondary" onclick={() => clicks++}>Secondary</Button>
+        <Button variant="outline" onclick={() => clicks++}>Outline</Button>
+        <Button variant="ghost" onclick={() => clicks++}>Ghost</Button>
+        <Button variant="destructive" onclick={() => clicks++}>Destructive</Button>
+        <Button variant="link" onclick={() => clicks++}>Link</Button>
     </div>
     <div class="flex flex-wrap items-center gap-2">
-        {#each sizes as size}<Button {size} onclick={() => clicks++}>
-                {size}
-            </Button>{/each}<Button disabled>Disabled</Button><Button disabled>
+        <Button size="xs" onclick={() => clicks++}>Extra small</Button>
+        <Button size="sm" onclick={() => clicks++}>Small</Button>
+        <Button onclick={() => clicks++}>Default size</Button>
+        <Button size="lg" onclick={() => clicks++}>Large</Button>
+        <Button disabled>Disabled</Button><Button disabled>
             <Spinner data-icon="inline-start" />Saving
         </Button>
     </div>
@@ -54,17 +41,19 @@
 >
     <div class="flex flex-col gap-4">
         <div class="flex flex-wrap gap-2">
-            {#each variants as variant}<Button
-                    {variant}
-                    onclick={() => clicks++}
-                >
-                    {variant}
-                </Button>{/each}
+            <Button onclick={() => clicks++}>Default</Button>
+            <Button variant="secondary" onclick={() => clicks++}>Secondary</Button>
+            <Button variant="outline" onclick={() => clicks++}>Outline</Button>
+            <Button variant="ghost" onclick={() => clicks++}>Ghost</Button>
+            <Button variant="destructive" onclick={() => clicks++}>Destructive</Button>
+            <Button variant="link" onclick={() => clicks++}>Link</Button>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-            {#each sizes as size}<Button {size} onclick={() => clicks++}>
-                    {size}
-                </Button>{/each}<Button disabled>Disabled</Button><Button
+            <Button size="xs" onclick={() => clicks++}>Extra small</Button>
+            <Button size="sm" onclick={() => clicks++}>Small</Button>
+            <Button onclick={() => clicks++}>Default size</Button>
+            <Button size="lg" onclick={() => clicks++}>Large</Button>
+            <Button disabled>Disabled</Button><Button
                 disabled
             >
                 <Spinner data-icon="inline-start" />Saving

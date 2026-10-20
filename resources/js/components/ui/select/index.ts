@@ -9,6 +9,7 @@ import ScrollUpButton from "./select-scroll-up-button.svelte";
 import Separator from "./select-separator.svelte";
 import Trigger from "./select-trigger.svelte";
 import Value from "./select-value.svelte";
+import Searchable from "./select-searchable.svelte";
 import Root from "./select.svelte";
 
 export {
@@ -24,6 +25,7 @@ export {
 	GroupHeading,
 	Portal,
 	Value,
+	Searchable,
 	//
 	Root as Select,
 	Group as SelectGroup,
@@ -37,4 +39,5 @@ export {
 	GroupHeading as SelectGroupHeading,
 	Portal as SelectPortal,
 	Value as SelectValue,
+	Searchable as SearchableSelect,
 };

@@ -47,6 +47,9 @@
                     <UserMenuContent {user} />
                 </DropdownMenuContent>
             </DropdownMenu>
+            {#if sidebar.state !== 'collapsed' || sidebar.isMobile}
+                <p class="px-2 pt-2 text-xs text-sidebar-foreground/60">v{page.props.appVersion}</p>
+            {/if}
         </SidebarMenuItem>
     </SidebarMenu>
 {/if}

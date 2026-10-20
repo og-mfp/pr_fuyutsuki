@@ -2,15 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Events\HighRiskAuthenticationDetected;
 use App\Models\Group;
 use App\Models\Permission;
 use App\Models\User;
+use App\Notifications\HighRiskAuthenticationNotification;
 use App\Services\AuditRelationships;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
 
@@ -89,5 +92,56 @@ class ActivityAuditTest extends TestCase
         $this->assertStringContainsString('Safe', $csv);
         $this->assertStringNotContainsString('hidden-secret', $csv);
         $this->actingAs($user)->post('/admin/activity-logs')->assertMethodNotAllowed();
+    }
+
+    public function test_security_activity_is_filterable_and_exposes_only_risk_summary(): void
+    {
+        $admin = User::factory()->create();
+        $target = User::factory()->create();
+        $access = Permission::firstOrCreate(['slug' => 'admin.access'], ['name' => 'Admin Access']);
+        $view = Permission::firstOrCreate(['slug' => 'audit.view'], ['name' => 'Audit View']);
+        $group = Group::create(['name' => 'Auditors', 'slug' => 'auditors']);
+        $group->permissions()->attach([$access->id, $view->id]);
+        $admin->groups()->attach($group);
+        $entry = activity('security')->event('login.risk.high')->performedOn($target)->causedByAnonymous()
+            ->withProperties(['level' => 'high', 'score' => 82, 'signals' => ['unknown_device'], 'token' => 'secret'])
+            ->log('login.risk.high');
+
+        $this->actingAs($admin)->get('/admin/activity-logs?category=security&risk_level=high&subject=user&subject_id='.$target->id)
+            ->assertOk()->assertInertia(fn ($page) => $page->has('activities.data', 1)
+            ->where('activities.data.0.risk_level', 'high')->where('activities.data.0.risk_score', 82)
+            ->where('activities.data.0.risk_signals.0', 'unknown_device'));
+        $this->actingAs($admin)->get('/admin/activity-logs/'.$entry->id)->assertOk()
+            ->assertJsonMissing(['token' => 'secret'])->assertJsonPath('risk_score', 82);
+    }
+
+    public function test_user_directory_shows_latest_security_event_for_investigation(): void
+    {
+        $admin = User::factory()->create();
+        $target = User::factory()->create();
+        $access = Permission::firstOrCreate(['slug' => 'admin.access'], ['name' => 'Admin Access']);
+        $users = Permission::firstOrCreate(['slug' => 'users.view'], ['name' => 'Users View']);
+        $group = Group::create(['name' => 'User Investigators', 'slug' => 'user-investigators']);
+        $group->permissions()->attach([$access->id, $users->id]);
+        $admin->groups()->attach($group);
+        activity('security')->event('login.risk.high')->performedOn($target)->causedByAnonymous()
+            ->withProperties(['level' => 'high', 'score' => 90])->log('login.risk.high');
+
+        $this->actingAs($admin)->get('/admin/users')->assertOk()->assertInertia(fn ($page) => $page
+            ->where('users', fn ($users) => collect($users)->contains(fn ($user) => $user['id'] === $target->id
+                && $user['latest_security_event'] === 'login.risk.high' && $user['latest_security_at'] !== null)));
+    }
+
+    public function test_high_risk_alert_is_queued_to_super_administrators_when_delivery_is_configured(): void
+    {
+        Notification::fake();
+        config(['mail.mailers.smtp.transport' => 'smtp', 'mail.default' => 'smtp']);
+        $admin = User::factory()->create();
+        $group = Group::firstOrCreate(['slug' => 'super-admin'], ['name' => 'Super Administrators']);
+        $admin->groups()->attach($group);
+
+        event(new HighRiskAuthenticationDetected(User::factory()->create(), 91, '192.0.2.10'));
+
+        Notification::assertSentTo($admin, HighRiskAuthenticationNotification::class);
     }
 }

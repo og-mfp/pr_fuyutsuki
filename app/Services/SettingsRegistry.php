@@ -15,16 +15,72 @@ class SettingsRegistry
         foreach ([
             'general' => [
                 'display_name' => ['string', config('app.name'), ['required', 'string', 'max:100']],
+                'description' => ['string', '', ['nullable', 'string', 'max:500']],
+                'logo' => ['string', '', ['nullable', 'string', 'max:2048']],
+                'favicon' => ['string', '', ['nullable', 'string', 'max:2048']],
+                'support_contact' => ['string', '', ['nullable', 'string', 'max:255']],
+                'default_landing_page' => ['string', 'welcome', ['required', Rule::in(['welcome', 'dashboard'])]],
+                'admin_theme' => ['string', 'system', ['required', Rule::in(['light', 'dark', 'system'])]],
             ],
             'authentication' => [
-                'registration_mode' => ['string', 'public', ['required', Rule::in(['public', 'disabled'])]],
+                'mfa_enabled' => ['boolean', true, ['required', 'boolean']],
+                'mfa_requirement' => ['string', 'optional', ['required', Rule::in(['optional', 'required'])]],
+                'password_policy' => ['string', app()->isProduction() ? 'strong' : 'standard', ['required', Rule::in(['standard', 'strong'])]],
+                'password_min_length' => ['integer', app()->isProduction() ? 12 : 8, ['required', 'integer', 'between:'.(app()->isProduction() ? 12 : 8).',128']],
+                'password_reset_expiration_minutes' => ['integer', 60, ['required', 'integer', 'between:1,1440']],
+                'login_max_attempts' => ['integer', 5, ['required', 'integer', 'between:1,100']],
+                'account_lockout_minutes' => ['integer', 1, ['required', 'integer', 'between:1,1440']],
+                'ip_login_threshold' => ['integer', 30, ['required', 'integer', 'between:20,300']],
+                'account_failure_threshold' => ['integer', 10, ['required', 'integer', 'between:5,100']],
+                'risk_window_minutes' => ['integer', 10, ['required', 'integer', 'between:5,60']],
+                'risk_mode' => ['string', 'monitor', ['required', Rule::in(['monitor', 'enforce'])]],
+                'risk_step_up' => ['boolean', false, ['required', 'boolean']],
+                'medium_risk_threshold' => ['integer', 30, ['required', 'integer', 'between:20,60']],
+                'high_risk_threshold' => ['integer', 70, ['required', 'integer', 'between:61,100']],
+                'trusted_devices_enabled' => ['boolean', true, ['required', 'boolean']],
+                'trusted_device_days' => ['integer', 30, ['required', 'integer', 'between:1,90']],
+                'browser_signals' => ['boolean', false, ['required', 'boolean']],
+                'reauthentication_minutes' => ['integer', 0, ['required', 'integer', 'between:0,120']],
+                'session_idle_timeout_minutes' => ['integer', 120, ['required', 'integer', 'between:1,10080']],
+                'concurrent_sessions' => ['boolean', false, ['required', 'boolean']],
+                'authentication_lockdown' => ['boolean', false, ['required', 'boolean']],
+                'lockdown_reason' => ['string', '', ['nullable', 'string', 'max:500']],
             ],
             'users' => [
+                'registration_mode' => ['string', 'public', ['required', Rule::in(['public', 'invitation_only', 'administrator_created'])]],
+                'registration_approval_required' => ['boolean', false, ['required', 'boolean']],
+                'email_confirmation_required' => ['boolean', false, ['required', 'boolean']],
+                'inactivity_warning_threshold_days' => ['integer', 90, ['required', 'integer', 'between:1,3650']],
                 'default_role' => ['string', 'std-user', ['required', 'string', Rule::exists('groups', 'slug')->where(fn ($query) => $query->whereNotIn('slug', ['super-admin', 'admin'])->whereNotIn('id', fn ($groups) => $groups->select('group_id')->from('group_permission')))]],
+            ],
+            'notifications' => [
+                'sender_name' => ['string', config('app.name'), ['required', 'string', 'max:100']],
+                'reply_to' => ['string', '', ['nullable', 'email', 'max:255']],
+                'default_enabled' => ['boolean', true, ['required', 'boolean']],
+                'security_enabled' => ['boolean', true, ['required', 'boolean']],
+                'template_subject' => ['string', 'Application notification', ['required', 'string', 'max:200']],
+                'template_body' => ['string', 'This is a notification from your application.', ['required', 'string', 'max:10000']],
+            ],
+            'health_maintenance' => [
+                'heading' => ['string', 'We will be back soon', ['required', 'string', 'max:160']],
+                'description' => ['string', 'The application is temporarily unavailable while maintenance is in progress.', ['required', 'string', 'max:1000']],
+                'support_contact' => ['string', '', ['nullable', 'string', 'max:255']],
+                'scheduled_window' => ['string', '', ['nullable', 'string', 'max:255']],
+                'retry_after' => ['integer', 300, ['required', 'integer', 'between:0,86400']],
+                'announcement_lead_hours' => ['integer', 24, ['required', 'integer', 'between:1,720']],
+            ],
+            'localization' => [
+                'language' => ['string', 'en', ['required', Rule::in(['en', 'id'])]],
+                'timezone' => ['string', 'UTC', ['required', 'timezone']],
+                'date_format' => ['string', 'Y-m-d', ['required', Rule::in(['Y-m-d', 'd/m/Y', 'm/d/Y'])]],
+                'time_format' => ['string', 'H:i', ['required', Rule::in(['H:i', 'h:i A'])]],
+                'number_format' => ['string', '1,234.56', ['required', Rule::in(['1,234.56', '1.234,56', '1 234,56'])]],
+                'currency' => ['string', 'USD', ['required', 'string', 'size:3', 'alpha', 'uppercase']],
+                'currency_display' => ['string', 'symbol', ['required', Rule::in(['symbol', 'code'])]],
             ],
         ] as $category => $settings) {
             foreach ($settings as $key => [$type, $default, $rules]) {
-                $this->register($category.'.'.$key, $category, $type, $default, $rules, in_array($category, ['authentication', 'users', 'security'], true));
+                $this->register($category.'.'.$key, $category, $type, $default, $rules, in_array($category, ['authentication', 'users', 'security', 'health_maintenance'], true));
             }
         }
     }

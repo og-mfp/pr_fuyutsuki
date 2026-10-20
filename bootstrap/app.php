@@ -1,8 +1,12 @@
 <?php
 
+use App\Http\Middleware\ExpireRiskChallenge;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RejectFrozenSession;
+use App\Http\Middleware\RequireConfiguredEmailVerification;
+use App\Http\Middleware\RestrictConcurrentSessions;
+use App\Http\Middleware\SetSessionLifetime;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -17,9 +21,12 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+        $middleware->alias(['verified' => RequireConfiguredEmailVerification::class]);
 
-        $middleware->web(append: [
+        $middleware->web(prepend: [SetSessionLifetime::class], append: [
+            ExpireRiskChallenge::class,
             RejectFrozenSession::class,
+            RestrictConcurrentSessions::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,

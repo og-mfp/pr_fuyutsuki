@@ -12,6 +12,7 @@
     import PasswordInput from '@/components/PasswordInput.svelte';
     import TextLink from '@/components/TextLink.svelte';
     import { Button } from '@/components/ui/button';
+    import * as Alert from '@/components/ui/alert';
     import { Checkbox } from '@/components/ui/checkbox';
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
@@ -24,9 +25,13 @@
     let {
         status = '',
         canResetPassword,
+        lockdownReason = null,
+        maintenanceAnnouncements = [],
     }: {
         status?: string;
         canResetPassword: boolean;
+        lockdownReason?: string | null;
+        maintenanceAnnouncements?: { id: number; title: string; public_message: string; scheduled_start_at: string; scheduled_end_at: string }[];
     } = $props();
 </script>
 
@@ -37,6 +42,20 @@
         {status}
     </div>
 {/if}
+
+{#if lockdownReason}
+    <Alert.Root variant="destructive" class="mb-4">
+        <Alert.Title>Authentication lockdown</Alert.Title>
+        <Alert.Description>{lockdownReason}</Alert.Description>
+    </Alert.Root>
+{/if}
+
+{#each maintenanceAnnouncements as notice (notice.id)}
+    <Alert.Root class="mb-4">
+        <Alert.Title>Scheduled System Maintenance</Alert.Title>
+        <Alert.Description>{notice.public_message} {new Date(notice.scheduled_start_at).toLocaleString()} to {new Date(notice.scheduled_end_at).toLocaleString()} ({Intl.DateTimeFormat().resolvedOptions().timeZone}). You can continue signing in until maintenance begins.</Alert.Description>
+    </Alert.Root>
+{/each}
 
 <PasskeyVerify />
 

@@ -7,6 +7,12 @@ use App\Models\Group;
 use App\Models\User;
 use App\Services\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rules\Password as PasswordRule;
 use Tests\TestCase;
 
 class ApplicationConfigurationTest extends TestCase
@@ -40,6 +46,23 @@ class ApplicationConfigurationTest extends TestCase
         $this->assertSame('Fuyutsuki', $settings->get('general.display_name'));
     }
 
+    public function test_localization_settings_are_available_and_validate_timezones(): void
+    {
+        $super = User::factory()->create();
+        $super->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
+        $this->actingAs($super)->get(route('admin.configuration.index'))
+            ->assertInertia(fn ($page) => $page->where('settings.localization.language', 'en')->has('timezones'));
+
+        $this->put(route('admin.configuration.update', 'localization'), [
+            'language' => 'id', 'timezone' => 'Asia/Jakarta', 'date_format' => 'd/m/Y',
+            'time_format' => 'H:i', 'number_format' => '1.234,56', 'currency' => 'IDR',
+            'currency_display' => 'code',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('Asia/Jakarta', app(SettingsService::class)->get('localization.timezone'));
+        $this->put(route('admin.configuration.update', 'localization'), ['timezone' => 'Not/A_Timezone'])
+            ->assertSessionHasErrors('timezone');
+    }
+
     public function test_registration_role_cannot_grant_privileges(): void
     {
         $super = User::factory()->create();
@@ -50,24 +73,153 @@ class ApplicationConfigurationTest extends TestCase
         $this->assertSame('std-user', app(SettingsService::class)->get('users.default_role'));
     }
 
+    public function test_blank_optional_setting_saves_empty_default(): void
+    {
+        $super = User::factory()->create();
+        $super->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
+        $settings = app(SettingsService::class);
+
+        $this->actingAs($super)->put(route('admin.configuration.update', 'general'), ['description' => ''])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('', $settings->get('general.description'));
+        $this->actingAs($super)->put(route('admin.configuration.update', 'general'), ['description' => 'Existing description'])->assertRedirect();
+        $this->put(route('admin.configuration.update', 'general'), ['description' => ''])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame('', AppSetting::where('key', 'general.description')->firstOrFail()->value);
+        $this->assertSame('', $settings->get('general.description'));
+    }
+
     public function test_sensitive_updates_require_password_every_time_and_initialization_is_idempotent(): void
     {
         $super = User::factory()->create();
         $super->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
-        $this->actingAs($super)->put(route('admin.configuration.update', 'authentication'), ['registration_mode' => 'disabled'])
+        $this->actingAs($super)->put(route('admin.configuration.update', 'users'), ['registration_mode' => 'administrator_created'])
             ->assertSessionHasErrors('current_password');
-        $this->put(route('admin.configuration.update', 'authentication'), ['registration_mode' => 'disabled', 'current_password' => 'wrong'])
+        $this->put(route('admin.configuration.update', 'users'), ['registration_mode' => 'administrator_created', 'current_password' => 'wrong'])
             ->assertSessionHasErrors('current_password');
-        $this->put(route('admin.configuration.update', 'authentication'), ['registration_mode' => 'disabled', 'current_password' => 'password'])
+        $this->put(route('admin.configuration.update', 'users'), ['registration_mode' => 'administrator_created', 'current_password' => 'password'])
             ->assertRedirect();
         $this->withSession(['auth.password_confirmed_at' => time()])
-            ->put(route('admin.configuration.update', 'authentication'), ['registration_mode' => 'public'])
+            ->put(route('admin.configuration.update', 'users'), ['registration_mode' => 'public'])
             ->assertSessionHasErrors('current_password');
         $settings = app(SettingsService::class);
         $settings->initialize();
         $count = AppSetting::count();
         $settings->initialize();
         $this->assertSame($count, AppSetting::count());
-        $this->assertSame('disabled', $settings->get('authentication.registration_mode'));
+        $this->assertSame('administrator_created', $settings->get('users.registration_mode'));
+    }
+
+    public function test_authentication_policies_are_validated_and_enforced(): void
+    {
+        $super = User::factory()->create();
+        $super->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
+        $normal = User::factory()->unverified()->create();
+        $this->actingAs($super)->put(route('admin.configuration.update', 'authentication'), [
+            'mfa_enabled' => '0', 'mfa_requirement' => 'required', 'current_password' => 'password',
+        ])->assertSessionHasErrors('mfa_requirement');
+
+        $this->put(route('admin.configuration.update', 'authentication'), [
+            'password_min_length' => 14, 'password_reset_expiration_minutes' => 15,
+            'login_max_attempts' => 2, 'account_lockout_minutes' => 10,
+            'current_password' => 'password',
+        ])->assertSessionHasNoErrors();
+        $settings = app(SettingsService::class);
+        $this->assertSame(14, $settings->get('authentication.password_min_length'));
+        $this->actingAs($super)->put(route('admin.configuration.update', 'users'), [
+            'email_confirmation_required' => '1', 'current_password' => 'password',
+        ])->assertSessionHasNoErrors();
+        $this->assertTrue($settings->get('users.email_confirmation_required'));
+        Password::broker();
+        $this->assertSame(15, config('auth.passwords.users.expire'));
+        $limits = RateLimiter::limiter('login')(Request::create('/login', 'POST', ['email' => 'a@example.com']));
+        $this->assertSame(2, $limits[0]->maxAttempts);
+        $this->assertSame(600, $limits[0]->decaySeconds);
+        $this->assertSame(30, $limits[1]->maxAttempts);
+        $this->assertTrue(Validator::make(['password' => 'shortpassword'], ['password' => PasswordRule::default()])->fails());
+        $this->actingAs($normal)->get(route('dashboard'))->assertRedirect(route('verification.notice'));
+
+        $this->actingAs($super)->put(route('admin.configuration.update', 'authentication'), [
+            'mfa_requirement' => 'required',
+            'current_password' => 'password',
+        ])->assertSessionHasNoErrors();
+        $this->actingAs($super)->put(route('admin.configuration.update', 'users'), [
+            'email_confirmation_required' => '0', 'current_password' => 'password',
+        ])->assertSessionHasNoErrors();
+        $this->actingAs($normal)->get(route('dashboard'))->assertRedirect(route('security.edit'));
+    }
+
+    public function test_emergency_actions_spare_super_administrators(): void
+    {
+        $super = User::factory()->create();
+        $super->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
+        $normal = User::factory()->create(['remember_token' => 'old-token']);
+        $normal->groups()->attach(Group::where('slug', 'admin')->firstOrFail());
+        $this->actingAs($normal)->post(route('admin.configuration.emergency'), [
+            'action' => 'lockdown', 'reason' => 'Security incident', 'current_password' => 'password',
+        ])->assertForbidden();
+        config(['session.driver' => 'database']);
+        DB::table('sessions')->insert([
+            ['id' => 'super-session', 'user_id' => $super->id, 'payload' => 'data', 'last_activity' => time()],
+            ['id' => 'normal-session', 'user_id' => $normal->id, 'payload' => 'data', 'last_activity' => time()],
+        ]);
+        $this->actingAs($super)->post(route('admin.configuration.emergency'), [
+            'action' => 'logout', 'current_password' => 'wrong',
+        ])->assertRedirect();
+        $this->assertDatabaseHas('sessions', ['id' => 'normal-session']);
+        $this->post(route('admin.configuration.emergency'), [
+            'action' => 'logout', 'current_password' => 'password',
+        ])->assertRedirect();
+        $this->assertDatabaseHas('sessions', ['id' => 'super-session']);
+        $this->assertDatabaseMissing('sessions', ['id' => 'normal-session']);
+        $this->assertNull($normal->fresh()->remember_token);
+
+        DB::table('sessions')->insert([
+            'id' => 'normal-session-again', 'user_id' => $normal->id, 'payload' => 'data', 'last_activity' => time(),
+        ]);
+        $normal->forceFill(['remember_token' => 'another-token'])->save();
+        $this->post(route('admin.configuration.emergency'), [
+            'action' => 'lockdown', 'current_password' => 'password',
+        ])->assertRedirect();
+        $this->assertFalse(app(SettingsService::class)->get('authentication.authentication_lockdown'));
+        $this->assertDatabaseHas('sessions', ['id' => 'normal-session-again']);
+        $this->post(route('admin.configuration.emergency'), [
+            'action' => 'lockdown', 'reason' => 'Security incident', 'current_password' => 'password',
+        ])->assertRedirect();
+        $this->assertTrue(app(SettingsService::class)->get('authentication.authentication_lockdown'));
+        $this->assertSame('Security incident', app(SettingsService::class)->get('authentication.lockdown_reason'));
+        $this->assertDatabaseHas('sessions', ['id' => 'super-session']);
+        $this->assertDatabaseMissing('sessions', ['id' => 'normal-session-again']);
+        $this->assertNull($normal->fresh()->remember_token);
+        $this->actingAs($normal)->get(route('dashboard'))->assertRedirect(route('login'));
+        $this->post(route('login.store'), ['email' => $normal->email, 'password' => 'password']);
+        $this->assertGuest();
+        $this->get(route('login'))->assertInertia(fn ($page) => $page->where('lockdownReason', 'Security incident'));
+        $this->actingAs($super)->get(route('dashboard'))->assertOk();
+        $this->post(route('admin.configuration.emergency'), [
+            'action' => 'unlock', 'current_password' => 'password',
+        ])->assertRedirect();
+        $this->assertFalse(app(SettingsService::class)->get('authentication.authentication_lockdown'));
+        $this->assertSame('', app(SettingsService::class)->get('authentication.lockdown_reason'));
+        $this->post(route('logout'));
+        $this->get(route('login'))->assertInertia(fn ($page) => $page->where('lockdownReason', null));
+    }
+
+    public function test_mfa_can_be_disabled_without_deleting_user_secrets_and_reauthentication_can_expire(): void
+    {
+        $super = User::factory()->create();
+        $super->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
+        $enrolled = User::factory()->withTwoFactor()->create();
+        $this->actingAs($super)->put(route('admin.configuration.update', 'authentication'), [
+            'mfa_enabled' => '0', 'reauthentication_minutes' => 15, 'current_password' => 'password',
+        ])->assertSessionHasNoErrors();
+        $this->withSession(['auth.password_confirmed_at' => time()])
+            ->put(route('admin.configuration.update', 'authentication'), ['login_max_attempts' => 3])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(3, app(SettingsService::class)->get('authentication.login_max_attempts'));
+        $this->post(route('logout'));
+        $this->post(route('login.store'), ['email' => $enrolled->email, 'password' => 'password'])
+            ->assertRedirect(route('dashboard', absolute: false));
+        $this->assertAuthenticatedAs($enrolled);
+        $this->assertNotNull($enrolled->fresh()->two_factor_secret);
     }
 }

@@ -1,0 +1,112 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\MaintenanceWindow;
+use App\Services\ApplicationHealthService;
+use App\Services\MaintenanceManagementService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class MaintenanceWindowController extends Controller
+{
+    public function index(): Response
+    {
+        Gate::authorize('manage-system-settings');
+        $windows = MaintenanceWindow::with(['creator:id,name', 'starter:id,name', 'completer:id,name'])->latest('scheduled_start_at')->paginate(15)->through(function (MaintenanceWindow $window) {
+            return [...$window->toArray(),
+                'start_local' => $window->scheduled_start_at->timezone(config('app.timezone'))->format('Y-m-d\\TH:i'),
+                'end_local' => $window->scheduled_end_at->timezone(config('app.timezone'))->format('Y-m-d\\TH:i'),
+                'scheduled_display' => $window->scheduled_start_at->timezone(config('app.timezone'))->format('Y-m-d H:i T').' – '.$window->scheduled_end_at->timezone(config('app.timezone'))->format('Y-m-d H:i T'),
+                'actual_display' => ($window->started_at?->timezone(config('app.timezone'))->format('Y-m-d H:i T') ?? '—').' – '.($window->ended_at?->timezone(config('app.timezone'))->format('Y-m-d H:i T') ?? '—'),
+            ];
+        });
+        $mode = app(ApplicationHealthService::class)->maintenanceStatus();
+        $state = app(MaintenanceManagementService::class)->inspect();
+        $reconciliation = $state['reconciliation'];
+        $nativeEvent = $state['native_event'];
+        $activeReason = $state['operation']->reason ?? $mode['reason'];
+        $next = MaintenanceWindow::where('status', 'scheduled')->where('scheduled_start_at', '>', now())->orderBy('scheduled_start_at')->first(['title', 'scheduled_start_at']);
+
+        return Inertia::render('admin/Maintenance', [
+            'windows' => $windows,
+            'upcoming' => MaintenanceWindow::where('status', 'scheduled')->where('scheduled_start_at', '>', now())->count(),
+            'active' => $mode['active'],
+            'activeReason' => $activeReason,
+            'maintenanceState' => $state['state'],
+            'maintenanceConsistent' => $state['consistent'],
+            'maintenanceAcknowledged' => $state['acknowledged'],
+            'lastNativeEvent' => $nativeEvent ? [
+                'command' => $nativeEvent->command,
+                'exit_code' => $nativeEvent->exit_code,
+                'actual_active' => $nativeEvent->actual_active,
+                'observed_at' => $nativeEvent->observed_at->timezone(config('app.timezone'))->format('Y-m-d H:i T'),
+            ] : null,
+            'lastReconciliation' => $reconciliation ? [
+                'explanation' => $reconciliation->explanation,
+                'observed_at' => $reconciliation->observed_at->timezone(config('app.timezone'))->format('Y-m-d H:i T'),
+                'operator' => $reconciliation->operator_identifier ?? $reconciliation->reconciler->name ?? 'CLI operator not identified',
+            ] : null,
+            'next' => $next ? ['title' => $next->title, 'scheduled_start_at' => $next->scheduled_start_at->timezone(config('app.timezone'))->format('Y-m-d H:i T')] : null,
+            'lastCompleted' => MaintenanceWindow::where('status', 'completed')->latest('ended_at')->value('ended_at')?->timezone(config('app.timezone'))->format('Y-m-d H:i T'),
+            'historyCount' => MaintenanceWindow::whereIn('status', ['completed', 'cancelled', 'failed'])->count(),
+        ]);
+    }
+
+    public function store(Request $request, MaintenanceManagementService $service): RedirectResponse
+    {
+        Gate::authorize('manage-system-settings');
+        $request->validate(['current_password' => ['required', 'current_password']]);
+        $service->create($this->validated($request), $request->user());
+
+        return back();
+    }
+
+    public function update(Request $request, MaintenanceWindow $window, MaintenanceManagementService $service): RedirectResponse
+    {
+        Gate::authorize('manage-system-settings');
+        $request->validate(['current_password' => ['required', 'current_password']]);
+        $service->update($window, $this->validated($request), $request->user());
+
+        return back();
+    }
+
+    public function destroy(Request $request, MaintenanceWindow $window, MaintenanceManagementService $service): RedirectResponse
+    {
+        Gate::authorize('manage-system-settings');
+        $request->validate(['current_password' => ['required', 'current_password']]);
+        $service->cancel($window, $request->user());
+
+        return back();
+    }
+
+    public function reconcile(Request $request, MaintenanceManagementService $service): RedirectResponse
+    {
+        Gate::authorize('manage-system-settings');
+        $data = $request->validate([
+            'explanation' => ['required', 'string', 'max:4000'],
+            'current_password' => ['required', 'current_password'],
+        ]);
+        $service->reconcile($data['explanation'], $request->user());
+
+        return back();
+    }
+
+    /** @return array<string, mixed> */
+    private function validated(Request $request): array
+    {
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:160'], 'type' => ['required', 'in:infrastructure,deployment,security,database,other'],
+            'reason' => ['required', 'string', 'max:2000'], 'public_message' => ['required', 'string', 'max:2000'],
+            'scheduled_start_at' => ['required', 'date'], 'scheduled_end_at' => ['required', 'date', 'after:scheduled_start_at'],
+            'deployment_ref' => ['nullable', 'string', 'max:160'], 'operator_notes' => ['nullable', 'string', 'max:4000'], 'published' => ['sometimes', 'boolean'],
+        ]);
+        $data['published'] = $request->boolean('published');
+
+        return $data;
+    }
+}

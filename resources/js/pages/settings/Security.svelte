@@ -15,6 +15,7 @@
     import {
         Form ,
         page,
+        router,
     } from '@inertiajs/svelte';
     import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
     import AppHead from '@/components/AppHead.svelte';
@@ -37,6 +38,8 @@
             ? page.props.passkeys
             : []) as ManagePasskeysProps['passkeys'],
     );
+    type TrustedDevice = { id: number; name: string; first_seen_at: string; last_seen_at: string };
+    const trustedDevices = $derived((Array.isArray(page.props.trustedDevices) ? page.props.trustedDevices : []) as TrustedDevice[]);
 
     let { passwordRules }: { passwordRules: string } = $props();
 </script>
@@ -118,3 +121,28 @@
 />
 
 <ManagePasskeys {canManagePasskeys} {passkeys} />
+
+<section class="space-y-4" aria-labelledby="trusted-devices-heading">
+    <Heading variant="small" title="Trusted devices" description="Recognized browsers are lower risk during sign-in. Revoking trust does not end an active session." />
+    <h2 id="trusted-devices-heading" class="sr-only">Trusted devices</h2>
+    {#if trustedDevices.length}
+        <ul class="divide-y rounded-lg border">
+            {#each trustedDevices as device (device.id)}
+                <li class="flex items-center justify-between gap-4 p-4">
+                    <div class="min-w-0">
+                        <p class="truncate font-medium">{device.name}</p>
+                        <p class="text-sm text-muted-foreground">First seen {device.first_seen_at} · Last seen {device.last_seen_at}</p>
+                    </div>
+                    <Button type="button" variant="outline" onclick={() => router.delete(`/settings/security/trusted-devices/${device.id}`, { preserveScroll: true })}>
+                        Revoke
+                    </Button>
+                </li>
+            {/each}
+        </ul>
+        <Button type="button" variant="destructive" onclick={() => router.delete('/settings/security/trusted-devices', { preserveScroll: true })}>
+            Revoke all trusted devices
+        </Button>
+    {:else}
+        <p class="text-sm text-muted-foreground">No trusted devices yet.</p>
+    {/if}
+</section>
