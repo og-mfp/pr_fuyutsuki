@@ -28,11 +28,11 @@ class ProfileController extends Controller
                 && app(SettingsService::class)->get('users.email_confirmation_required'),
             'status' => $request->session()->get('status'),
             'personalInformation' => [
-                'full_name' => $profile?->full_name ?? '',
+                'full_name' => $profile->full_name ?? '',
                 'date_of_birth' => $profile?->date_of_birth?->toDateString() ?? '',
-                'address' => $profile?->address ?? '',
-                'primary_phone' => $profile?->primary_phone ?? '',
-                'secondary_phone' => $profile?->secondary_phone ?? '',
+                'address' => $profile->address ?? '',
+                'primary_phone' => $profile->primary_phone ?? '',
+                'secondary_phone' => $profile->secondary_phone ?? '',
             ],
         ]);
     }

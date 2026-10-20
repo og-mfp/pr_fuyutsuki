@@ -6,6 +6,7 @@ use App\Models\MaintenanceNativeEvent;
 use App\Models\MaintenanceReconciliation;
 use App\Models\MaintenanceWindow;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -13,13 +14,27 @@ use Throwable;
 
 class MaintenanceManagementService
 {
+    /**
+     * @return array{
+     *     actual_active: bool,
+     *     native_operation_id: int|null,
+     *     native_reason: string|null,
+     *     operation: MaintenanceWindow|null,
+     *     registered_operation_ids: list<int>,
+     *     consistent: bool,
+     *     state: string,
+     *     acknowledged: bool,
+     *     reconciliation: MaintenanceReconciliation|null,
+     *     native_event: MaintenanceNativeEvent|null
+     * }
+     */
     public function inspect(): array
     {
         $mode = app()->maintenanceMode();
         $active = $mode->active();
         $data = $active ? $mode->data() : [];
         $operationId = filter_var($data['operation_id'] ?? null, FILTER_VALIDATE_INT) ?: null;
-        $registeredIds = MaintenanceWindow::where('status', 'in_progress')->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $registeredIds = array_values(MaintenanceWindow::where('status', 'in_progress')->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all());
         $nativeEvents = MaintenanceNativeEvent::latest('observed_at')->orderByDesc('id')->limit(2)->get();
         $nativeEvent = $nativeEvents->first();
         $previousNativeEvent = $nativeEvents->get(1);
@@ -135,6 +150,7 @@ class MaintenanceManagementService
         return $record;
     }
 
+    /** @param array<string, mixed> $data */
     public function create(array $data, ?User $actor): MaintenanceWindow
     {
         $start = now()->parse($data['scheduled_start_at'], config('app.timezone'))->utc();
@@ -152,6 +168,7 @@ class MaintenanceManagementService
         return $window;
     }
 
+    /** @param array<string, mixed> $data */
     public function update(MaintenanceWindow $window, array $data, User $actor): void
     {
         abort_unless($window->status === 'scheduled' && $window->scheduled_start_at->isFuture(), 409);
@@ -212,7 +229,7 @@ class MaintenanceManagementService
                     $window = null;
                 }
             }
-            $message = $window?->public_message ?? 'We are performing emergency maintenance. Please try again shortly.';
+            $message = $window->public_message ?? 'We are performing emergency maintenance. Please try again shortly.';
             $completion = $window?->scheduled_end_at->timezone(config('app.timezone'))->format('Y-m-d H:i T') ?? '';
             $heading = 'Scheduled System Maintenance';
             $support = '';
@@ -265,7 +282,7 @@ class MaintenanceManagementService
         $this->withLock(function () use ($summary, $operator) {
             $mode = app()->maintenanceMode();
             $active = $mode->active();
-            $id = $active ? ($mode->data()['operation_id'] ?? null) : null;
+            $id = $active ? (filter_var($mode->data()['operation_id'] ?? null, FILTER_VALIDATE_INT) ?: null) : null;
             try {
                 $window = $id ? MaintenanceWindow::find($id) : ($active ? null : MaintenanceWindow::where('status', 'in_progress')->first());
             } catch (Throwable $e) {
@@ -328,7 +345,7 @@ class MaintenanceManagementService
         }
     }
 
-    private function assertNoConflict($start, $end, ?int $except = null): void
+    private function assertNoConflict(CarbonInterface $start, CarbonInterface $end, ?int $except = null): void
     {
         if (MaintenanceWindow::whereIn('status', ['scheduled', 'in_progress'])->when($except, fn ($q) => $q->whereKeyNot($except))->where('scheduled_start_at', '<', $end)->where('scheduled_end_at', '>', $start)->exists()) {
             throw ValidationException::withMessages(['scheduled_start_at' => 'This window conflicts with another scheduled operation.']);

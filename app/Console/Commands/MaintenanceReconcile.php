@@ -14,7 +14,12 @@ class MaintenanceReconcile extends Command
     public function handle(MaintenanceManagementService $service): int
     {
         try {
-            $record = $service->reconcile((string) $this->option('explanation'), null, $this->option('operator'));
+            $explanation = $this->option('explanation');
+            $operator = $this->option('operator');
+            if (! is_string($explanation) || ($operator !== null && ! is_string($operator))) {
+                throw new \InvalidArgumentException('Explanation and operator identifier must be text.');
+            }
+            $record = $service->reconcile($explanation, null, $operator);
             $this->info("Reconciliation #{$record->id} recorded. Native maintenance state was not changed.");
 
             return self::SUCCESS;

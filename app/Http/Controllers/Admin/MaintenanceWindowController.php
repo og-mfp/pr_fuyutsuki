@@ -29,7 +29,7 @@ class MaintenanceWindowController extends Controller
         $state = app(MaintenanceManagementService::class)->inspect();
         $reconciliation = $state['reconciliation'];
         $nativeEvent = $state['native_event'];
-        $activeReason = $state['operation']?->reason ?? $mode['reason'];
+        $activeReason = $state['operation']->reason ?? $mode['reason'];
         $next = MaintenanceWindow::where('status', 'scheduled')->where('scheduled_start_at', '>', now())->orderBy('scheduled_start_at')->first(['title', 'scheduled_start_at']);
 
         return Inertia::render('admin/Maintenance', [
@@ -49,7 +49,7 @@ class MaintenanceWindowController extends Controller
             'lastReconciliation' => $reconciliation ? [
                 'explanation' => $reconciliation->explanation,
                 'observed_at' => $reconciliation->observed_at->timezone(config('app.timezone'))->format('Y-m-d H:i T'),
-                'operator' => $reconciliation->operator_identifier ?? $reconciliation->reconciler?->name ?? 'CLI operator not identified',
+                'operator' => $reconciliation->operator_identifier ?? $reconciliation->reconciler->name ?? 'CLI operator not identified',
             ] : null,
             'next' => $next ? ['title' => $next->title, 'scheduled_start_at' => $next->scheduled_start_at->timezone(config('app.timezone'))->format('Y-m-d H:i T')] : null,
             'lastCompleted' => MaintenanceWindow::where('status', 'completed')->latest('ended_at')->value('ended_at')?->timezone(config('app.timezone'))->format('Y-m-d H:i T'),
@@ -96,6 +96,7 @@ class MaintenanceWindowController extends Controller
         return back();
     }
 
+    /** @return array<string, mixed> */
     private function validated(Request $request): array
     {
         $data = $request->validate([

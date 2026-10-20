@@ -23,7 +23,8 @@ class GuardRiskChallenge
             if (! RateLimiter::tooManyAttempts($key, 3)) {
                 RateLimiter::hit($key, 300);
                 $log = activity('security')->event('login.risk.challenge-failed')->causedByAnonymous();
-                if ($user = User::find($challenge['user_id'] ?? null)) {
+                $userId = $challenge['user_id'] ?? null;
+                if (is_int($userId) && ($user = User::find($userId))) {
                     $log->performedOn($user);
                 }
                 $log->log('login.risk.challenge-failed');

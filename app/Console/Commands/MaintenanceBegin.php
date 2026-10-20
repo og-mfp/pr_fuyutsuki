@@ -16,9 +16,13 @@ class MaintenanceBegin extends Command
     {
         try {
             $emergency = (bool) $this->option('emergency');
-            $windowId = $this->option('window');
-            $window = $windowId ? MaintenanceWindow::find($windowId) : null;
-            if ($windowId && ! $window) {
+            $windowOption = $this->option('window');
+            $windowId = filter_var($windowOption, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if ($windowOption !== null && $windowId === false) {
+                throw new \InvalidArgumentException('Maintenance window ID must be a positive integer.');
+            }
+            $window = $windowId !== false ? MaintenanceWindow::find($windowId) : null;
+            if ($windowId !== false && ! $window) {
                 throw new \InvalidArgumentException("Maintenance window {$windowId} not found. Create a schedule in Admin → Configuration → Health & Maintenance and use its ID.");
             }
             if ((! $window && ! $emergency) || ($window && $emergency)) {
@@ -27,7 +31,12 @@ class MaintenanceBegin extends Command
             if ($window && ($window->scheduled_start_at->isFuture() || $window->scheduled_end_at->isPast()) && ! $this->option('override')) {
                 throw new \InvalidArgumentException('Outside scheduled window; pass --override to confirm.');
             }
-            $service->begin($window, (string) $this->option('reason') ?: (string) ($window?->reason ?? ''), $emergency, $this->option('operator'), (bool) $this->option('override'));
+            $reason = $this->option('reason');
+            $operator = $this->option('operator');
+            if ($operator !== null && ! is_string($operator)) {
+                throw new \InvalidArgumentException('Operator identifier must be text.');
+            }
+            $service->begin($window, (is_string($reason) ? $reason : '') ?: ($window->reason ?? ''), $emergency, $operator, (bool) $this->option('override'));
             $this->info('Maintenance mode activated.');
 
             return self::SUCCESS;
