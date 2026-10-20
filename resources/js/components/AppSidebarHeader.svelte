@@ -18,7 +18,7 @@
 {/if}
 {#each (page.props.maintenanceAnnouncements ?? []) as notice (notice.id)}
     <div role="status" class="w-full border-b bg-muted px-4 py-2 text-center text-sm">
-        <strong>Scheduled System Maintenance:</strong> {notice.public_message} {new Date(notice.scheduled_start_at).toLocaleString(undefined, { timeZone: page.props.timezone ?? 'UTC' })} ({page.props.timezone ?? 'UTC'}).
+        <strong>Scheduled System Maintenance:</strong> {notice.public_message} {new Date(notice.scheduled_start_at).toLocaleString()} ({Intl.DateTimeFormat().resolvedOptions().timeZone}).
     </div>
 {/each}
 <header

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Settings\PersonalInformationUpdateRequest;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
 use App\Services\SettingsService;
@@ -20,11 +21,33 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): Response
     {
+        $profile = $request->user()->profile;
+
         return Inertia::render('settings/Profile', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail
                 && app(SettingsService::class)->get('users.email_confirmation_required'),
             'status' => $request->session()->get('status'),
+            'personalInformation' => [
+                'full_name' => $profile?->full_name ?? '',
+                'date_of_birth' => $profile?->date_of_birth?->toDateString() ?? '',
+                'address' => $profile?->address ?? '',
+                'primary_phone' => $profile?->primary_phone ?? '',
+                'secondary_phone' => $profile?->secondary_phone ?? '',
+            ],
         ]);
+    }
+
+    public function updatePersonalInformation(PersonalInformationUpdateRequest $request): RedirectResponse
+    {
+        $request->user()->profile()->updateOrCreate([], $request->validated());
+
+        activity('users')->event('profile.personal-information-updated')
+            ->causedBy($request->user())->performedOn($request->user())
+            ->log('profile.personal-information-updated');
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Personal information updated.')]);
+
+        return to_route('profile.edit');
     }
 
     /**

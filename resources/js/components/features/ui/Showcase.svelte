@@ -4,6 +4,7 @@
     import AppHead from '@/components/AppHead.svelte';
     import AppearanceTabs from '@/components/AppearanceTabs.svelte';
     import * as Card from '@/components/ui/card';
+    import * as ScrollArea from '@/components/ui/scroll-area';
     import type { CatalogEntry } from '@/lib/ui-catalog';
 
     let {
@@ -49,11 +50,9 @@
     </Card.Root>
     <section aria-label="Usage example" class="flex min-w-0 flex-col gap-3">
         <h2 class="text-lg font-medium">Usage</h2>
-        <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable source must be keyboard reachable.) -->
-        <pre
-            role="region"
-            aria-label="Scrollable source example"
-            class="max-h-[32rem] max-w-full overflow-auto rounded-lg border bg-muted p-4 text-sm"
-            tabindex="0"><code>{usage}</code></pre>
+        <ScrollArea.Root orientation="both" class="h-[32rem] max-w-full rounded-lg border bg-muted p-4 text-sm">
+            <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable source must be keyboard reachable.) -->
+            <pre role="region" aria-label="Scrollable source example" tabindex="0"><code>{usage}</code></pre>
+        </ScrollArea.Root>
     </section>
 </div>

@@ -9,6 +9,7 @@
     import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
+    import * as ScrollArea from '@/components/ui/scroll-area';
     import { can } from '@/lib/can';
     import { store, update, destroy, permissions as groupPermissions } from '@/routes/admin/groups';
 
@@ -77,7 +78,8 @@
                             {#if can(abilities, 'permissions.assign') && (group.slug !== 'super-admin' && group.slug !== 'admin' || page.props.auth.user.groups.includes('super-admin'))}
                                 <Dialog>
                                     <DialogTrigger>{#snippet child({ props })}<Button {...props} variant="outline" size="sm">Permissions</Button>{/snippet}</DialogTrigger>
-                                    <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+                                    <DialogContent class="max-h-[90vh] overflow-hidden sm:max-w-2xl">
+                                        <ScrollArea.Root viewportClass="max-h-[calc(90vh-2rem)]">
                                         <DialogTitle>{group.name} permissions</DialogTitle>
                                         <Form {...groupPermissions.form(group.id)} class="space-y-3">
                                             {#snippet children({ errors, processing })}
@@ -96,6 +98,7 @@
                                                 <Button type="submit" disabled={processing}>Save permissions</Button>
                                             {/snippet}
                                         </Form>
+                                        </ScrollArea.Root>
                                     </DialogContent>
                                 </Dialog>
                             {/if}

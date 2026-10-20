@@ -9,6 +9,7 @@
     import { Label } from '@/components/ui/label';
     import * as Select from '@/components/ui/select';
     import * as Table from '@/components/ui/table';
+    import * as ScrollArea from '@/components/ui/scroll-area';
     import { index, exportMethod as exportLogs } from '@/routes/admin/activity-logs';
 
     type Activity = {
@@ -72,7 +73,7 @@
     </form>
     {#if loading}<p role="status">Loading activity…</p>{/if}
     {#if Object.keys(page.props.errors ?? {}).length}<p role="alert" class="text-destructive">Invalid filters. Check the date range and filter values.</p>{/if}
-    <div class="overflow-x-auto rounded-lg border">
+    <div class="rounded-lg border">
         <DataTable {table} emptyMessage="No activity found.">
             {#snippet header(header)}<FlexRender {header} />{/snippet}
             {#snippet cell(cell)}
@@ -82,12 +83,14 @@
             {/snippet}
         </DataTable>
     </div>
-    <Dialog bind:open={detailOpen}><DialogContent class="max-h-[85vh] overflow-y-auto">
+    <Dialog bind:open={detailOpen}><DialogContent class="max-h-[85vh] overflow-hidden">
+        <ScrollArea.Root viewportClass="max-h-[calc(85vh-2rem)]">
         {#if selected}
             <DialogTitle>Activity #{selected.id}</DialogTitle><DialogDescription>{selected.event} · {new Date(selected.timestamp).toLocaleString()}</DialogDescription>
             <dl class="grid grid-cols-2 gap-2 text-sm"><dt>Actor</dt><dd>{selected.actor?.name ?? 'System / unknown'}</dd><dt>Target</dt><dd>{selected.subject ? `${selected.subject} #${selected.subject_id}` : '—'}</dd><dt>Category</dt><dd>{selected.category}</dd><dt>IP</dt><dd>{selected.ip ?? '—'}</dd>{#if selected.risk_level}<dt>Risk</dt><dd>{selected.risk_level} · {selected.risk_score ?? 'score unavailable'}</dd><dt>Signals</dt><dd>{selected.risk_signals.join(', ') || '—'}</dd>{/if}</dl>
-            <div class="overflow-x-auto"><Table.Root><Table.Header><Table.Row><Table.Head>Field</Table.Head><Table.Head>Before</Table.Head><Table.Head>After</Table.Head></Table.Row></Table.Header><Table.Body>{#each [...new Set([...Object.keys(selected.old), ...Object.keys(selected.new)])] as key}<Table.Row><Table.Cell>{key}</Table.Cell><Table.Cell>{JSON.stringify(selected.old[key] ?? '—')}</Table.Cell><Table.Cell>{JSON.stringify(selected.new[key] ?? '—')}</Table.Cell></Table.Row>{/each}</Table.Body></Table.Root></div>
+            <Table.Root><Table.Header><Table.Row><Table.Head>Field</Table.Head><Table.Head>Before</Table.Head><Table.Head>After</Table.Head></Table.Row></Table.Header><Table.Body>{#each [...new Set([...Object.keys(selected.old), ...Object.keys(selected.new)])] as key}<Table.Row><Table.Cell>{key}</Table.Cell><Table.Cell>{JSON.stringify(selected.old[key] ?? '—')}</Table.Cell><Table.Cell>{JSON.stringify(selected.new[key] ?? '—')}</Table.Cell></Table.Row>{/each}</Table.Body></Table.Root>
         {/if}
+        </ScrollArea.Root>
     </DialogContent></Dialog>
     <div class="flex items-center justify-between gap-3 text-sm"><span>{activities.total} records</span><div class="flex gap-3">{#if activities.prev_page_url}<Link href={activities.prev_page_url} class="underline">Previous</Link>{/if}{#if activities.next_page_url}<Link href={activities.next_page_url} class="underline">Next</Link>{/if}</div></div>
 </div>

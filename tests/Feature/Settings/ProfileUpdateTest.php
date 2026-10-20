@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Settings;
 
+use App\Models\Group;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -19,6 +21,89 @@ class ProfileUpdateTest extends TestCase
             ->get(route('profile.edit'));
 
         $response->assertOk();
+    }
+
+    public function test_profile_page_loads_personal_information_for_users_without_profiles(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->get(route('profile.edit'))
+            ->assertInertia(fn ($page) => $page->where('personalInformation.full_name', '')
+                ->where('personalInformation.date_of_birth', ''));
+    }
+
+    public function test_user_can_create_update_and_clear_personal_information(): void
+    {
+        $user = User::factory()->create();
+        $data = [
+            'full_name' => 'Example Person',
+            'date_of_birth' => '1990-05-12',
+            'address' => 'Jakarta',
+            'primary_phone' => '+62 812-3456-7890',
+            'secondary_phone' => '021-123456',
+        ];
+
+        $this->actingAs($user)->patch(route('profile.personal-information.update'), $data)
+            ->assertSessionHasNoErrors()->assertRedirect(route('profile.edit'));
+        $this->assertDatabaseHas('user_profiles', [
+            'user_id' => $user->id,
+            'full_name' => $data['full_name'],
+            'address' => $data['address'],
+            'primary_phone' => $data['primary_phone'],
+            'secondary_phone' => $data['secondary_phone'],
+        ]);
+        $this->assertSame('1990-05-12', $user->profile()->firstOrFail()->date_of_birth->toDateString());
+
+        $this->patch(route('profile.personal-information.update'), ['full_name' => 'Updated', ...array_slice($data, 1)])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('Updated', $user->profile()->firstOrFail()->full_name);
+
+        $this->patch(route('profile.personal-information.update'), array_fill_keys(array_keys($data), null))
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('user_profiles', ['user_id' => $user->id, 'full_name' => null, 'primary_phone' => null]);
+    }
+
+    public function test_personal_information_rejects_future_dates_and_invalid_phone_numbers(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->patch(route('profile.personal-information.update'), [
+                'date_of_birth' => now()->addDay()->toDateString(),
+                'primary_phone' => 'not a phone',
+            ])
+            ->assertSessionHasErrors(['date_of_birth', 'primary_phone']);
+
+        $this->patch(route('profile.personal-information.update'), ['date_of_birth' => 'not-a-date'])
+            ->assertSessionHasErrors('date_of_birth');
+    }
+
+    public function test_personal_information_is_self_service_and_does_not_change_account_security(): void
+    {
+        $user = User::factory()->create(['two_factor_secret' => 'secret']);
+        $group = Group::create(['name' => 'Member', 'slug' => 'member']);
+        $user->groups()->attach($group);
+        $password = $user->password;
+
+        $this->actingAs($user)->patch(route('profile.personal-information.update'), [
+            'full_name' => 'Private Name', 'user_id' => $user->id + 1,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame($user->id, $user->profile()->firstOrFail()->user_id);
+        $this->assertSame('secret', $user->fresh()->two_factor_secret);
+        $this->assertNull($user->fresh()->frozen_at);
+        $this->assertSame($password, $user->fresh()->password);
+        $this->assertSame([$group->id], $user->fresh()->groups->pluck('id')->all());
+
+        auth()->logout();
+        $this->patch(route('profile.personal-information.update'), ['full_name' => 'No'])->assertRedirect(route('login'));
+    }
+
+    public function test_profile_user_id_is_unique(): void
+    {
+        $user = User::factory()->create();
+        $user->profile()->create(['full_name' => 'First']);
+
+        $this->expectException(QueryException::class);
+        $user->profile()->create(['full_name' => 'Second']);
     }
 
     public function test_profile_information_can_be_updated()

@@ -215,7 +215,7 @@
                                             <Field.Label for="support_contact">Support contact</Field.Label>
                                             <Input id="support_contact" disabled name="support_contact" value={values.support_contact ?? ''} aria-invalid={!!errors.support_contact} oninput={(event) => { values.support_contact = event.currentTarget.value; changed = true; }} />
                                             {#if errors.support_contact}<Field.Error>{errors.support_contact}</Field.Error>{/if}
-                                            <Field.Description>* For now this, input is disabled</Field.Description>
+                                            <Field.Description>* For now this input is disabled</Field.Description>
                                         </Field.Field>
                                     </Field.Group>
                                 </Card.Content>

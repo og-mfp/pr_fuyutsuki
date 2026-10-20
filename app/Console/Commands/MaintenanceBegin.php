@@ -16,7 +16,11 @@ class MaintenanceBegin extends Command
     {
         try {
             $emergency = (bool) $this->option('emergency');
-            $window = $this->option('window') ? MaintenanceWindow::findOrFail($this->option('window')) : null;
+            $windowId = $this->option('window');
+            $window = $windowId ? MaintenanceWindow::find($windowId) : null;
+            if ($windowId && ! $window) {
+                throw new \InvalidArgumentException("Maintenance window {$windowId} not found. Create a schedule in Admin → Configuration → Health & Maintenance and use its ID.");
+            }
             if ((! $window && ! $emergency) || ($window && $emergency)) {
                 throw new \InvalidArgumentException('Supply --window or --emergency.');
             }

@@ -23,6 +23,7 @@
     import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
+    import * as ScrollArea from '@/components/ui/scroll-area';
     import { can } from '@/lib/can';
     import { store, update, destroy, passwordReset, freeze, unfreeze } from '@/routes/admin/users';
     import { Title } from '@/components/ui/sheet';
@@ -69,7 +70,8 @@
         {#if can(permissions, 'users.create')}
             <Dialog bind:open={createOpen}>
                 <DialogTrigger>{#snippet child({ props })}<Button {...props}>Create user</Button>{/snippet}</DialogTrigger>
-                <DialogContent escapeKeydownBehavior="ignore" interactOutsideBehavior="ignore" class="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+                <DialogContent escapeKeydownBehavior="ignore" interactOutsideBehavior="ignore" class="max-h-[90vh] overflow-hidden sm:max-w-xl">
+                    <ScrollArea.Root viewportClass="max-h-[calc(90vh-2rem)]">
                     <DialogHeader><DialogTitle>Create user</DialogTitle><DialogDescription>Add a user and optionally assign their initial groups.</DialogDescription></DialogHeader>
                     <Form {...store.form()} resetOnSuccess onSuccess={() => (createOpen = false)} class="grid gap-3">
                         {#snippet children({ errors, processing })}
@@ -84,6 +86,7 @@
                             <DialogFooter><DialogClose>{#snippet child({ props })}<Button {...props} variant="outline">Cancel</Button>{/snippet}</DialogClose><Button type="submit" disabled={processing}>Create</Button></DialogFooter>
                         {/snippet}
                     </Form>
+                    </ScrollArea.Root>
                 </DialogContent>
             </Dialog>
         {/if}
@@ -136,7 +139,8 @@
     </DataTable>
 
     <Dialog bind:open={editOpen}>
-        <DialogContent escapeKeydownBehavior="ignore" interactOutsideBehavior="ignore" class="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+        <DialogContent escapeKeydownBehavior="ignore" interactOutsideBehavior="ignore" class="max-h-[90vh] overflow-hidden sm:max-w-xl">
+            <ScrollArea.Root viewportClass="max-h-[calc(90vh-2rem)]">
             {#if selectedUser}
                 {@const user = selectedUser}
                 <DialogHeader><DialogTitle>Edit {user.name}</DialogTitle><DialogDescription>Update the user account and group assignments.</DialogDescription></DialogHeader>
@@ -153,6 +157,7 @@
                     {/snippet}
                 </Form>
             {/if}
+            </ScrollArea.Root>
         </DialogContent>
     </Dialog>
 

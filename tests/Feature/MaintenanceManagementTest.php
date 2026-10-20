@@ -45,6 +45,13 @@ class MaintenanceManagementTest extends TestCase
         $this->artisan('maintenance:end', ['--summary' => 'Retry'])->assertExitCode(1);
     }
 
+    public function test_begin_reports_missing_window_with_actionable_guidance(): void
+    {
+        $this->artisan('maintenance:begin', ['--window' => 1])
+            ->expectsOutputToContain('Maintenance window 1 not found')
+            ->assertExitCode(1);
+    }
+
     public function test_planned_window_rejects_conflicts_and_tracks_cli_transitions(): void
     {
         $now = Carbon::now();

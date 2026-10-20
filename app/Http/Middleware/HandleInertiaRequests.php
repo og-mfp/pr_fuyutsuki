@@ -52,7 +52,6 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => app(SettingsService::class)->get('general.display_name'),
-            'timezone' => config('app.timezone'),
             'appVersion' => config('app.version'),
             'maintenanceActive' => app(ApplicationHealthService::class)->maintenanceStatus()['active'],
             'maintenanceAnnouncements' => $announcements,
