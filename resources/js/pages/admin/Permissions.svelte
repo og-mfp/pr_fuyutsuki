@@ -1,8 +1,18 @@
-<script lang="ts">
+<script module lang="ts">
+    export const layout = {
+        breadcrumbs: [
+            { title: 'Dashboard', href: '/dashboard' },
+            { title: 'Administration', href: '/admin' },
+            { title: 'Permissions', href: '/admin/permissions' },
+        ],
+    };
+</script><script lang="ts">
     import { Link, page } from '@inertiajs/svelte';
-    import { columnFilteringFeature, columnVisibilityFeature, createFilteredRowModel, createPaginatedRowModel, createSortedRowModel, createTable, FlexRender, rowPaginationFeature, rowSortingFeature, tableFeatures, type ColumnDef } from '@tanstack/svelte-table';
+    import { createTable, FlexRender, type ColumnDef } from '@tanstack/svelte-table';
+    import { clientTableFeatures } from '@/lib/table-features';
     import AppHead from '@/components/AppHead.svelte';
     import DataTable from '@/components/shared/DataTable.svelte';
+    import DataTablePagination from '@/components/shared/DataTablePagination.svelte';
     import { can } from '@/lib/can';
     import { index as groupsRoute } from '@/routes/admin/groups';
 
@@ -13,7 +23,7 @@
         ...stale.map((slug) => ({ domain: slug.split('.')[0], slug, permission: permissions.find((entry) => entry.slug === slug), stale: true })),
     ]);
     type CatalogRow = (typeof rows)[number];
-    const features = tableFeatures({ columnFilteringFeature, filteredRowModel: createFilteredRowModel(), columnVisibilityFeature, rowSortingFeature, sortedRowModel: createSortedRowModel(), rowPaginationFeature, paginatedRowModel: createPaginatedRowModel() });
+    const features = clientTableFeatures();
     const columns: ColumnDef<typeof features, CatalogRow>[] = [
         { accessorKey: 'domain', header: 'Domain' },
         { accessorKey: 'slug', header: 'Capability', filterFn: (row, _id, value: string) => `${row.original.domain} ${row.original.slug} ${row.original.permission?.name ?? ''} ${row.original.permission?.description ?? ''}`.toLowerCase().includes(value.toLowerCase()) },
@@ -38,5 +48,6 @@
             {#snippet header(header)}<FlexRender {header} />{/snippet}
             {#snippet cell(cell)}{#if cell.column.id === 'slug'}<code>{cell.getValue()}</code>{:else}{cell.getValue()}{/if}{/snippet}
         </DataTable>
+    <DataTablePagination {table} pageIndex={table.atoms.pagination.get().pageIndex} />
     </div>
 </div>

@@ -1,32 +1,30 @@
 <script module lang="ts">
-    import { dashboard } from '@/routes';
-
     export const layout = {
         breadcrumbs: [
-            {
-                title: 'Aaa'
-            }
-        ]
-    }
-</script>
-
-<script lang="ts">
+            { title: 'Dashboard', href: '/dashboard' },
+            { title: 'Administration', href: '/admin' },
+            { title: 'Users', href: '/admin/users' },
+        ],
+    };
+</script><script lang="ts">
     import { Form, Link, page } from '@inertiajs/svelte';
-    import { columnFilteringFeature, columnVisibilityFeature, createFilteredRowModel, createPaginatedRowModel, createSortedRowModel, createTable, FlexRender, rowPaginationFeature, rowSortingFeature, tableFeatures, type ColumnDef } from '@tanstack/svelte-table';
+    import { createTable, FlexRender, type ColumnDef } from '@tanstack/svelte-table';
+    import { clientTableFeatures } from '@/lib/table-features';
     import AppHead from '@/components/AppHead.svelte';
-    import InputError from '@/components/InputError.svelte';
+    import * as Field from '@/components/ui/field';
+    import FormField from '@/components/shared/FormField.svelte';
     import PasswordInput from '@/components/PasswordInput.svelte';
     import { Button } from '@/components/ui/button';
     import { Checkbox } from '@/components/ui/checkbox';
     import DataTable from '@/components/shared/DataTable.svelte';
+    import DataTablePagination from '@/components/shared/DataTablePagination.svelte';
     import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
     import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
     import { Input } from '@/components/ui/input';
-    import { Label } from '@/components/ui/label';
     import * as ScrollArea from '@/components/ui/scroll-area';
     import { can } from '@/lib/can';
     import { store, update, destroy, passwordReset, freeze, unfreeze } from '@/routes/admin/users';
-    import { Title } from '@/components/ui/sheet';
+
     
 
     type Group = { id: number; name: string; slug?: string; assignable?: boolean };
@@ -43,7 +41,8 @@
     let resetOpen = $state(false);
     let freezeOpen = $state(false);
     let deleteOpen = $state(false);
-    const features = tableFeatures({ columnFilteringFeature, filteredRowModel: createFilteredRowModel(), columnVisibilityFeature, rowSortingFeature, sortedRowModel: createSortedRowModel(), rowPaginationFeature, paginatedRowModel: createPaginatedRowModel() });
+    let unfreezeOpen = $state(false);
+    const features = clientTableFeatures();
     const columns: ColumnDef<typeof features, User>[] = [
         { accessorKey: 'name', header: 'Name', filterFn: (row, _id, value: string) => `${row.original.name} ${row.original.email}`.toLowerCase().includes(value.toLowerCase()) },
         { accessorKey: 'email', header: 'Email' },
@@ -54,11 +53,12 @@
         { id: 'actions', header: 'Actions', enableSorting: false, enableHiding: false },
     ];
     const table = createTable({ features, columns, get data() { return users; }, getRowId: (user) => String(user.id), initialState: { pagination: { pageIndex: 0, pageSize: 10 } } });
-    function openDialog(user: User, dialog: 'edit' | 'reset' | 'freeze' | 'delete') {
+    function openDialog(user: User, dialog: 'edit' | 'reset' | 'freeze' | 'unfreeze' | 'delete') {
         selectedUser = user;
         if (dialog === 'edit') editOpen = true;
         if (dialog === 'reset') resetOpen = true;
         if (dialog === 'freeze') freezeOpen = true;
+        if (dialog === 'unfreeze') unfreezeOpen = true;
         if (dialog === 'delete') deleteOpen = true;
     }
 </script>
@@ -75,14 +75,14 @@
                     <DialogHeader><DialogTitle>Create user</DialogTitle><DialogDescription>Add a user and optionally assign their initial groups.</DialogDescription></DialogHeader>
                     <Form {...store.form()} resetOnSuccess onSuccess={() => (createOpen = false)} class="grid gap-3">
                         {#snippet children({ errors, processing })}
-                            <Label for="new-name">Name</Label><Input id="new-name" name="name" required /><InputError message={errors.name} />
-                            <Label for="new-email">Email</Label><Input id="new-email" name="email" type="email" required /><InputError message={errors.email} />
-                            <Label for="new-password">Password</Label><PasswordInput id="new-password" name="password" passwordrules={passwordRules} required /><InputError message={errors.password} />
-                            <Label for="new-confirmation">Confirm password</Label><PasswordInput id="new-confirmation" name="password_confirmation" passwordrules={passwordRules} required />
+                            <FormField id="new-name" label="Name" error={errors.name}>{#snippet control(field)}<Input {...field} name="name" required />{/snippet}</FormField>
+                            <FormField id="new-email" label="Email" error={errors.email}>{#snippet control(field)}<Input {...field} name="email" type="email" required />{/snippet}</FormField>
+                            <FormField id="new-password" label="Password" error={errors.password}>{#snippet control(field)}<PasswordInput {...field} name="password" passwordrules={passwordRules} required />{/snippet}</FormField>
+                            <FormField id="new-confirmation" label="Confirm password">{#snippet control(field)}<PasswordInput {...field} name="password_confirmation" passwordrules={passwordRules} required />{/snippet}</FormField>
                             {#if can(permissions, 'permissions.assign')}
                                 <fieldset><legend class="font-medium">Groups</legend><div class="flex flex-wrap gap-3">{#each groups.filter((group) => group.assignable) as group}<label class="flex items-center gap-2"><Checkbox name="groups[]" value={String(group.id)} /> {group.name}</label>{/each}</div></fieldset>
                             {/if}
-                            <InputError message={errors.groups} />
+                            {#if errors.groups}<Field.Error>{errors.groups}</Field.Error>{/if}
                             <DialogFooter><DialogClose>{#snippet child({ props })}<Button {...props} variant="outline">Cancel</Button>{/snippet}</DialogClose><Button type="submit" disabled={processing}>Create</Button></DialogFooter>
                         {/snippet}
                     </Form>
@@ -109,11 +109,7 @@
                                 <DropdownMenuItem onclick={() => openDialog(user, 'edit')}>Edit</DropdownMenuItem>
                                 <DropdownMenuItem onclick={() => openDialog(user, 'reset')}>Reset</DropdownMenuItem>
                                 {#if user.frozen_at}
-                                    <Form {...unfreeze.form(user.id)}>
-                                        {#snippet children({ processing })}
-                                        <DropdownMenuItem disabled={processing}>Unfreeze</DropdownMenuItem>
-                                        {/snippet}
-                                    </Form>
+                                    <DropdownMenuItem onclick={() => openDialog(user, 'unfreeze')}>Unfreeze</DropdownMenuItem>
                                 {:else if user.id !== page.props.auth.user.id}
                                     <DropdownMenuItem onclick={() => openDialog(user, 'freeze')}>Freeze</DropdownMenuItem>
                                 {/if}
@@ -137,6 +133,7 @@
 
         {/snippet}
     </DataTable>
+    <DataTablePagination {table} pageIndex={table.atoms.pagination.get().pageIndex} />
 
     <Dialog bind:open={editOpen}>
         <DialogContent escapeKeydownBehavior="ignore" interactOutsideBehavior="ignore" class="max-h-[90vh] overflow-hidden sm:max-w-xl">
@@ -146,12 +143,12 @@
                 <DialogHeader><DialogTitle>Edit {user.name}</DialogTitle><DialogDescription>Update the user account and group assignments.</DialogDescription></DialogHeader>
                 <Form {...update.form(user.id)} onSuccess={() => (editOpen = false)} class="grid gap-3">
                     {#snippet children({ errors, processing })}
-                        <Label for="edit-name">Name</Label><Input id="edit-name" name="name" value={user.name} required /><InputError message={errors.name} />
-                        <Label for="edit-email">Email</Label><Input id="edit-email" name="email" type="email" value={user.email} required /><InputError message={errors.email} />
+                        <FormField id="edit-name" label="Name" error={errors.name}>{#snippet control(field)}<Input {...field} name="name" value={user.name} required />{/snippet}</FormField>
+                        <FormField id="edit-email" label="Email" error={errors.email}>{#snippet control(field)}<Input {...field} name="email" type="email" value={user.email} required />{/snippet}</FormField>
                         {#if can(permissions, 'permissions.assign')}
                             <input type="hidden" name="groups_present" value="1" />
                             <fieldset><legend class="font-medium">Groups</legend><div class="flex flex-wrap gap-3">{#each groups as group}<label class="flex items-center gap-2"><Checkbox name="groups[]" value={String(group.id)} disabled={!group.assignable} checked={user.groups.some((assigned) => assigned.id === group.id)} /> {group.name}{!group.assignable ? ' (restricted)' : ''}</label>{#if !group.assignable && user.groups.some((assigned) => assigned.id === group.id)}<input type="hidden" name="groups[]" value={group.id} />{/if}{/each}</div></fieldset>
-                            <InputError message={errors.groups} />
+                            {#if errors.groups}<Field.Error>{errors.groups}</Field.Error>{/if}
                         {/if}
                         <DialogFooter><DialogClose>{#snippet child({ props })}<Button {...props} variant="outline">Cancel</Button>{/snippet}</DialogClose><Button type="submit" disabled={processing}>Save</Button></DialogFooter>
                     {/snippet}
@@ -167,7 +164,7 @@
                 <DialogHeader><DialogTitle>Send password reset link?</DialogTitle><DialogDescription>A reset link will be sent to {selectedUser.email}. The current password stays valid until the user changes it.</DialogDescription></DialogHeader>
                 <Form {...passwordReset.form(selectedUser.id)} onSuccess={() => (resetOpen = false)}>
                     {#snippet children({ errors, processing })}
-                        <InputError message={errors.password_reset} />
+                        {#if errors.password_reset}<Field.Error>{errors.password_reset}</Field.Error>{/if}
                         <DialogFooter><DialogClose>{#snippet child({ props })}<Button {...props} variant="outline">Cancel</Button>{/snippet}</DialogClose><Button type="submit" disabled={processing}>Send reset link</Button></DialogFooter>
                     {/snippet}
                 </Form>
@@ -181,8 +178,21 @@
                 <DialogHeader><DialogTitle>Freeze {selectedUser.name}?</DialogTitle><DialogDescription>The account will be signed out and blocked from signing in until unfrozen.</DialogDescription></DialogHeader>
                 <Form {...freeze.form(selectedUser.id)} onSuccess={() => (freezeOpen = false)}>
                     {#snippet children({ errors, processing })}
-                        <InputError message={errors.groups} />
+                        {#if errors.groups}<Field.Error>{errors.groups}</Field.Error>{/if}
                         <DialogFooter><DialogClose>{#snippet child({ props })}<Button {...props} variant="outline">Cancel</Button>{/snippet}</DialogClose><Button type="submit" disabled={processing}>Freeze account</Button></DialogFooter>
+                    {/snippet}
+                </Form>
+            {/if}
+        </DialogContent>
+    </Dialog>
+
+    <Dialog bind:open={unfreezeOpen}>
+        <DialogContent>
+            {#if selectedUser}
+                <DialogHeader><DialogTitle>Unfreeze {selectedUser.name}?</DialogTitle><DialogDescription>This account will be able to sign in again.</DialogDescription></DialogHeader>
+                <Form {...unfreeze.form(selectedUser.id)} onSuccess={() => (unfreezeOpen = false)}>
+                    {#snippet children({ processing })}
+                        <DialogFooter><DialogClose>{#snippet child({ props })}<Button {...props} variant="outline">Cancel</Button>{/snippet}</DialogClose><Button type="submit" disabled={processing}>Unfreeze account</Button></DialogFooter>
                     {/snippet}
                 </Form>
             {/if}
@@ -195,7 +205,7 @@
                 <DialogHeader><DialogTitle>Delete {selectedUser.name}?</DialogTitle><DialogDescription>This permanently deletes the user account.</DialogDescription></DialogHeader>
                 <Form {...destroy.form(selectedUser.id)} onSuccess={() => (deleteOpen = false)}>
                     {#snippet children({ errors, processing })}
-                        <InputError message={errors.groups} />
+                        {#if errors.groups}<Field.Error>{errors.groups}</Field.Error>{/if}
                         <DialogFooter><DialogClose>{#snippet child({ props })}<Button {...props} variant="outline">Cancel</Button>{/snippet}</DialogClose><Button type="submit" variant="destructive" disabled={processing}>Delete user</Button></DialogFooter>
                     {/snippet}
                 </Form>

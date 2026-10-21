@@ -1,14 +1,24 @@
-<script lang="ts">
+<script module lang="ts">
+    export const layout = {
+        breadcrumbs: [
+            { title: 'Dashboard', href: '/dashboard' },
+            { title: 'Administration', href: '/admin' },
+            { title: 'Groups', href: '/admin/groups' },
+        ],
+    };
+</script><script lang="ts">
     import { Form, page } from '@inertiajs/svelte';
-    import { columnFilteringFeature, columnVisibilityFeature, createFilteredRowModel, createPaginatedRowModel, createSortedRowModel, createTable, FlexRender, rowPaginationFeature, rowSortingFeature, tableFeatures, type ColumnDef } from '@tanstack/svelte-table';
+    import { createTable, FlexRender, type ColumnDef } from '@tanstack/svelte-table';
+    import { clientTableFeatures } from '@/lib/table-features';
     import AppHead from '@/components/AppHead.svelte';
-    import InputError from '@/components/InputError.svelte';
+    import * as Field from '@/components/ui/field';
+    import FormField from '@/components/shared/FormField.svelte';
     import { Button } from '@/components/ui/button';
     import { Checkbox } from '@/components/ui/checkbox';
     import DataTable from '@/components/shared/DataTable.svelte';
+    import DataTablePagination from '@/components/shared/DataTablePagination.svelte';
     import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
     import { Input } from '@/components/ui/input';
-    import { Label } from '@/components/ui/label';
     import * as ScrollArea from '@/components/ui/scroll-area';
     import { can } from '@/lib/can';
     import { store, update, destroy, permissions as groupPermissions } from '@/routes/admin/groups';
@@ -19,7 +29,7 @@
     const abilities = $derived(page.props.auth.user.permissions);
     let createOpen = $state(false);
     const permissionDomains = $derived(Object.entries(Object.groupBy(permissions, (permission) => permission.slug.split('.')[0])));
-    const features = tableFeatures({ columnFilteringFeature, filteredRowModel: createFilteredRowModel(), columnVisibilityFeature, rowSortingFeature, sortedRowModel: createSortedRowModel(), rowPaginationFeature, paginatedRowModel: createPaginatedRowModel() });
+    const features = clientTableFeatures();
     const columns: ColumnDef<typeof features, Group>[] = [
         { accessorKey: 'name', header: 'Name', filterFn: (row, _id, value: string) => `${row.original.name} ${row.original.slug} ${row.original.description ?? ''}`.toLowerCase().includes(value.toLowerCase()) },
         { accessorKey: 'slug', header: 'Slug' },
@@ -42,9 +52,9 @@
                     <DialogTitle>Create group</DialogTitle>
                     <Form {...store.form()} resetOnSuccess onSuccess={() => (createOpen = false)} class="grid gap-3">
                         {#snippet children({ errors, processing })}
-                            <Label for="new-name">Name</Label><Input id="new-name" name="name" required /><InputError message={errors.name} />
-                            <Label for="new-slug">Slug</Label><Input id="new-slug" name="slug" pattern="[a-z0-9]+(-[a-z0-9]+)*" required /><InputError message={errors.slug} />
-                            <Label for="new-description">Description</Label><Input id="new-description" name="description" /><InputError message={errors.description} />
+                            <FormField id="new-name" label="Name" error={errors.name}>{#snippet control(field)}<Input {...field} name="name" required />{/snippet}</FormField>
+                            <FormField id="new-slug" label="Slug" error={errors.slug}>{#snippet control(field)}<Input {...field} name="slug" pattern="[a-z0-9]+(-[a-z0-9]+)*" required />{/snippet}</FormField>
+                            <FormField id="new-description" label="Description" error={errors.description}>{#snippet control(field)}<Input {...field} name="description" />{/snippet}</FormField>
                             <Button type="submit" disabled={processing}>Create</Button>
                         {/snippet}
                     </Form>
@@ -66,9 +76,9 @@
                                         <DialogTitle>Edit {group.name}</DialogTitle>
                                         <Form {...update.form(group.id)} class="grid gap-3">
                                             {#snippet children({ errors, processing })}
-                                                <Label for="name-{group.id}">Name</Label><Input id="name-{group.id}" name="name" value={group.name} required /><InputError message={errors.name} />
-                                                <Label for="slug-{group.id}">Slug</Label><Input id="slug-{group.id}" name="slug" value={group.slug} readonly={group.slug === 'super-admin'} required /><InputError message={errors.slug} />
-                                                <Label for="description-{group.id}">Description</Label><Input id="description-{group.id}" name="description" value={group.description ?? ''} /><InputError message={errors.description} />
+                                                <FormField id="name-{group.id}" label="Name" error={errors.name}>{#snippet control(field)}<Input {...field} name="name" value={group.name} required />{/snippet}</FormField>
+                                                <FormField id="slug-{group.id}" label="Slug" error={errors.slug}>{#snippet control(field)}<Input {...field} name="slug" value={group.slug} readonly={group.slug === 'super-admin'} required />{/snippet}</FormField>
+                                                <FormField id="description-{group.id}" label="Description" error={errors.description}>{#snippet control(field)}<Input {...field} name="description" value={group.description ?? ''} />{/snippet}</FormField>
                                                 <Button type="submit" disabled={processing}>Save</Button>
                                             {/snippet}
                                         </Form>
@@ -93,8 +103,8 @@
                                                         {/each}
                                                     </div></fieldset>
                                                 {/each}
-                                                <InputError message={errors.permissions} />
-                                                <InputError message={errors.groups} />
+                                                {#if errors.permissions}<Field.Error>{errors.permissions}</Field.Error>{/if}
+                                                {#if errors.groups}<Field.Error>{errors.groups}</Field.Error>{/if}
                                                 <Button type="submit" disabled={processing}>Save permissions</Button>
                                             {/snippet}
                                         </Form>
@@ -108,7 +118,7 @@
                                     <DialogContent>
                                         <DialogTitle>Delete {group.name}?</DialogTitle>
                                         <DialogDescription>Users assigned to this group will lose its permissions.</DialogDescription>
-                                        <Form {...destroy.form(group.id)}>{#snippet children({ errors, processing })}<InputError message={errors.groups} /><Button type="submit" variant="destructive" disabled={processing}>Delete group</Button>{/snippet}</Form>
+                                        <Form {...destroy.form(group.id)}>{#snippet children({ errors, processing })}{#if errors.groups}<Field.Error>{errors.groups}</Field.Error>{/if}<Button type="submit" variant="destructive" disabled={processing}>Delete group</Button>{/snippet}</Form>
                                     </DialogContent>
                                 </Dialog>
                             {/if}
@@ -117,5 +127,6 @@
                         {:else}{cell.getValue() ?? '—'}{/if}
             {/snippet}
         </DataTable>
+    <DataTablePagination {table} pageIndex={table.atoms.pagination.get().pageIndex} />
     </div>
 </div>

@@ -1,28 +1,10 @@
 <script lang="ts">
-    import {
-        columnFilteringFeature,
-        columnVisibilityFeature,
-        createFilteredRowModel,
-        createPaginatedRowModel,
-        createSortedRowModel,
-        createTable,
-        FlexRender,
-        rowPaginationFeature,
-        rowSortingFeature,
-        tableFeatures,
-        type ColumnDef,
-    } from '@tanstack/svelte-table';
+    import { createTable, FlexRender, type ColumnDef } from '@tanstack/svelte-table';
+    import { clientTableFeatures } from '@/lib/table-features';
     import DataTable from '@/components/shared/DataTable.svelte';
+    import DataTablePagination from '@/components/shared/DataTablePagination.svelte';
     type Row = { name: string; status: string };
-    const features = tableFeatures({
-        columnFilteringFeature,
-        filteredRowModel: createFilteredRowModel(),
-        columnVisibilityFeature,
-        rowSortingFeature,
-        sortedRowModel: createSortedRowModel(),
-        rowPaginationFeature,
-        paginatedRowModel: createPaginatedRowModel(),
-    });
+    const features = clientTableFeatures();
     const columns: ColumnDef<typeof features, Row>[] = [
         {
             accessorKey: 'name',
@@ -50,30 +32,12 @@
     import type { CatalogEntry } from '@/lib/ui-catalog';
     let { component }: { component: CatalogEntry } = $props();
     const usage = `<script lang="ts">
-    import {
-        columnFilteringFeature,
-        columnVisibilityFeature,
-        createFilteredRowModel,
-        createPaginatedRowModel,
-        createSortedRowModel,
-        createTable,
-        FlexRender,
-        rowPaginationFeature,
-        rowSortingFeature,
-        tableFeatures,
-        type ColumnDef,
-    } from '@tanstack/svelte-table';
+    import { createTable, FlexRender, type ColumnDef } from '@tanstack/svelte-table';
+    import { clientTableFeatures } from '@/lib/table-features';
     import DataTable from '@/components/shared/DataTable.svelte';
+    import DataTablePagination from '@/components/shared/DataTablePagination.svelte';
     type Row = { name: string; status: string };
-    const features = tableFeatures({
-        columnFilteringFeature,
-        filteredRowModel: createFilteredRowModel(),
-        columnVisibilityFeature,
-        rowSortingFeature,
-        sortedRowModel: createSortedRowModel(),
-        rowPaginationFeature,
-        paginatedRowModel: createPaginatedRowModel(),
-    });
+    const features = clientTableFeatures();
     const columns: ColumnDef<typeof features, Row>[] = [
         {
             accessorKey: 'name',
@@ -108,7 +72,8 @@
     {#snippet header(header)}<FlexRender {header} />{/snippet}{#snippet cell(
         cell,
     )}{cell.getValue()}{/snippet}
-</DataTable>`;
+</DataTable>
+<DataTablePagination {table} pageIndex={table.atoms.pagination.get().pageIndex} />`;
 </script>
 
 <Showcase
@@ -127,4 +92,5 @@
                 {header}
             />{/snippet}{#snippet cell(cell)}{cell.getValue()}{/snippet}
     </DataTable>
+    <DataTablePagination {table} pageIndex={table.atoms.pagination.get().pageIndex} />
 </Showcase>

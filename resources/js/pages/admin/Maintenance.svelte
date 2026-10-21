@@ -1,13 +1,21 @@
-<script lang="ts">
+<script module lang="ts">
+    export const layout = {
+        breadcrumbs: [
+            { title: 'Dashboard', href: '/dashboard' },
+            { title: 'Administration', href: '/admin' },
+            { title: 'Health & Maintenance', href: '/admin/maintenance' },
+        ],
+    };
+</script><script lang="ts">
     import { Form, Link } from '@inertiajs/svelte';
-    import { columnFilteringFeature, columnVisibilityFeature, createFilteredRowModel, createSortedRowModel, createTable, FlexRender, rowSortingFeature, tableFeatures, type ColumnDef } from '@tanstack/svelte-table';
+    import { createTable, FlexRender, type ColumnDef } from '@tanstack/svelte-table';
+    import { serverPageTableFeatures } from '@/lib/table-features';
     import AppHead from '@/components/AppHead.svelte';
-    import InputError from '@/components/InputError.svelte';
+    import FormField from '@/components/shared/FormField.svelte';
     import DataTable from '@/components/shared/DataTable.svelte';
     import { Button, buttonVariants } from '@/components/ui/button';
     import * as Card from '@/components/ui/card';
     import * as Dialog from '@/components/ui/dialog';
-    import * as Field from '@/components/ui/field';
     import { Input } from '@/components/ui/input';
     import { Textarea } from '@/components/ui/textarea';
 
@@ -19,7 +27,7 @@
     let cancelOpen = $state(false);
     let selected = $state<Window | null>(null);
 
-    const features = tableFeatures({ columnFilteringFeature, filteredRowModel: createFilteredRowModel(), columnVisibilityFeature, rowSortingFeature, sortedRowModel: createSortedRowModel() });
+    const features = serverPageTableFeatures();
     const columns: ColumnDef<typeof features, Window>[] = [
         { id: 'title', accessorFn: (row) => `${row.title} ${row.type} ${row.reason} ${row.status}`, header: 'Title / type', filterFn: (row, _id, value: string) => `${row.original.title} ${row.original.type} ${row.original.reason} ${row.original.status}`.toLowerCase().includes(value.toLowerCase()) },
         { accessorKey: 'reason', header: 'Reason' },
@@ -40,7 +48,7 @@
 
 <AppHead title="Health & Maintenance" />
 <main class="space-y-6 p-4 md:p-6">
-    <div class="flex items-center justify-between"><div><h1 class="text-2xl font-semibold">Health & Maintenance</h1><p class="text-sm text-muted-foreground">Maintenance activation remains CLI-controlled.</p></div><Link href="/admin/configuration"><Button variant="outline">Configuration</Button></Link></div>
+    <div class="flex items-center justify-between"><div><h1 class="text-2xl font-semibold">Health & Maintenance</h1><p class="text-sm text-muted-foreground">Maintenance activation remains CLI-controlled.</p></div><Link href="/admin/configuration" class={buttonVariants({ variant: 'outline' })}>Configuration</Link></div>
     <Card.Root><Card.Header><Card.Title>Overview</Card.Title></Card.Header><Card.Content><p>Actual Laravel state: <strong>{active === null ? 'Status unavailable' : active ? 'Maintenance active' : 'Operational'}</strong></p>{#if active}<p>Current reason: {activeReason ?? 'Unknown / untracked maintenance'}</p>{/if}<p>Next scheduled maintenance: {next ? `${next.title} (${next.scheduled_start_at})` : 'None'}</p><p>Last completed: {lastCompleted ?? 'None'}</p><p>Upcoming operations: {upcoming} · History records: {historyCount}</p></Card.Content></Card.Root>
     <Card.Root><Card.Header><Card.Title>Native state reconciliation</Card.Title><Card.Description>Reconciliation records observed state and explanation. It never changes Laravel maintenance mode or invents operation timestamps.</Card.Description></Card.Header><Card.Content class="space-y-3">
         <p>Consistency: <strong>{maintenanceConsistent ? 'Consistent' : maintenanceAcknowledged ? `Inconsistent, reconciled (${maintenanceState})` : `Inconsistent (${maintenanceState})`}</strong></p>
@@ -49,8 +57,8 @@
         {#if !maintenanceConsistent && !maintenanceAcknowledged}
             <Form action="/admin/maintenance/reconcile" method="post" class="grid max-w-xl gap-3">
                 {#snippet children({ errors })}
-                    <Field.Field><Field.Label for="reconcile_explanation">Document why this observed state is accepted</Field.Label><Textarea id="reconcile_explanation" name="explanation" required maxlength={4000} /><InputError message={errors.explanation} /></Field.Field>
-                    <Field.Field><Field.Label for="reconcile_password">Confirm current password</Field.Label><Input id="reconcile_password" name="current_password" type="password" autocomplete="current-password" required /><InputError message={errors.current_password} /></Field.Field>
+                    <FormField id="reconcile_explanation" label="Document why this observed state is accepted" error={errors.explanation}>{#snippet control(field)}<Textarea {...field} name="explanation" required maxlength={4000} />{/snippet}</FormField>
+                    <FormField id="reconcile_password" label="Confirm current password" error={errors.current_password}>{#snippet control(field)}<Input {...field} name="current_password" type="password" autocomplete="current-password" required />{/snippet}</FormField>
                     <Button type="submit">Record reconciliation</Button>
                 {/snippet}
             </Form>
@@ -67,20 +75,20 @@
                 <Form id="maintenance-create-form" action="/admin/maintenance" method="post" resetOnSuccess onSuccess={() => { createOpen = false; createConfirmOpen = false; }}>
                     {#snippet children({ errors, processing })}
                         <div class="grid gap-4 md:grid-cols-2">
-                        <Field.Field><Field.Label for="title">Title</Field.Label><Input id="title" name="title" required maxlength={160} /><InputError message={errors.title} /></Field.Field>
-                        <Field.Field><Field.Label for="type">Type</Field.Label><select class="h-10 rounded-md border bg-background px-3" id="type" name="type"><option value="infrastructure">Infrastructure</option><option value="deployment">Deployment</option><option value="security">Security</option><option value="database">Database</option><option value="other">Other</option></select><InputError message={errors.type} /></Field.Field>
-                        <Field.Field><Field.Label for="reason">Internal reason</Field.Label><Textarea id="reason" name="reason" required maxlength={2000} /><InputError message={errors.reason} /></Field.Field>
-                        <Field.Field><Field.Label for="public_message">Public announcement</Field.Label><Textarea id="public_message" name="public_message" required maxlength={2000} /><InputError message={errors.public_message} /></Field.Field>
-                        <Field.Field><Field.Label for="scheduled_start_at">Scheduled start</Field.Label><Input id="scheduled_start_at" type="datetime-local" name="scheduled_start_at" required /><InputError message={errors.scheduled_start_at} /></Field.Field>
-                        <Field.Field><Field.Label for="scheduled_end_at">Estimated completion</Field.Label><Input id="scheduled_end_at" type="datetime-local" name="scheduled_end_at" required /><InputError message={errors.scheduled_end_at} /></Field.Field>
-                        <Field.Field><Field.Label for="deployment_ref">Deployment reference</Field.Label><Input id="deployment_ref" name="deployment_ref" maxlength={160} /><InputError message={errors.deployment_ref} /></Field.Field>
-                        <Field.Field><Field.Label for="operator_notes">Operator notes</Field.Label><Textarea id="operator_notes" name="operator_notes" maxlength={4000} /><InputError message={errors.operator_notes} /></Field.Field>
+                        <FormField id="title" label="Title" error={errors.title}>{#snippet control(field)}<Input {...field} name="title" required maxlength={160} />{/snippet}</FormField>
+                        <FormField id="type" label="Type" error={errors.type}>{#snippet control(field)}<select {...field} class="h-10 rounded-md border bg-background px-3" name="type"><option value="infrastructure">Infrastructure</option><option value="deployment">Deployment</option><option value="security">Security</option><option value="database">Database</option><option value="other">Other</option></select>{/snippet}</FormField>
+                        <FormField id="reason" label="Internal reason" error={errors.reason}>{#snippet control(field)}<Textarea {...field} name="reason" required maxlength={2000} />{/snippet}</FormField>
+                        <FormField id="public_message" label="Public announcement" error={errors.public_message}>{#snippet control(field)}<Textarea {...field} name="public_message" required maxlength={2000} />{/snippet}</FormField>
+                        <FormField id="scheduled_start_at" label="Scheduled start" error={errors.scheduled_start_at}>{#snippet control(field)}<Input {...field} type="datetime-local" name="scheduled_start_at" required />{/snippet}</FormField>
+                        <FormField id="scheduled_end_at" label="Estimated completion" error={errors.scheduled_end_at}>{#snippet control(field)}<Input {...field} type="datetime-local" name="scheduled_end_at" required />{/snippet}</FormField>
+                        <FormField id="deployment_ref" label="Deployment reference" error={errors.deployment_ref}>{#snippet control(field)}<Input {...field} name="deployment_ref" maxlength={160} />{/snippet}</FormField>
+                        <FormField id="operator_notes" label="Operator notes" error={errors.operator_notes}>{#snippet control(field)}<Textarea {...field} name="operator_notes" maxlength={4000} />{/snippet}</FormField>
                         <label class="flex items-center gap-2 self-center"><input type="checkbox" name="published" value="1" checked /> Publish announcement</label>
                         </div>
                         <Dialog.Root bind:open={createConfirmOpen}>
                             <Dialog.Content>
                                 <Dialog.Header><Dialog.Title>Confirm schedule</Dialog.Title><Dialog.Description>Enter your current password to create this maintenance schedule.</Dialog.Description></Dialog.Header>
-                                <Field.Field><Field.Label for="create_password">Confirm current password</Field.Label><Input id="create_password" form="maintenance-create-form" name="current_password" type="password" autocomplete="current-password" required /><InputError message={errors.current_password} /></Field.Field>
+                                <FormField id="create_password" label="Confirm current password" error={errors.current_password}>{#snippet control(field)}<Input {...field} form="maintenance-create-form" name="current_password" type="password" autocomplete="current-password" required />{/snippet}</FormField>
                                 <Dialog.Footer><Button type="button" variant="outline" onclick={() => (createConfirmOpen = false)}>Back</Button><Button type="submit" form="maintenance-create-form" disabled={processing}>Confirm schedule</Button></Dialog.Footer>
                             </Dialog.Content>
                         </Dialog.Root>
@@ -105,7 +113,7 @@
                 {:else}{cell.getValue()}{/if}
             {/snippet}
         </DataTable>
-        <nav aria-label="Maintenance history pages" class="flex gap-2">{#each windows.links as link}<Link href={link.url ?? '#'} class="rounded border px-2 py-1" aria-current={link.active ? 'page' : undefined}>{link.label.replace(/&laquo;|&raquo;/g, '') || '…'}</Link>{/each}</nav>
+        <nav aria-label="Maintenance history pages" class="flex gap-2">{#each windows.links as link}{#if link.url}<Link href={link.url} class="rounded border px-2 py-1" aria-current={link.active ? 'page' : undefined}>{link.label.replace(/&laquo;|&raquo;/g, '') || '…'}</Link>{:else}<span class="rounded border px-2 py-1 text-muted-foreground" aria-disabled="true">{link.label.replace(/&laquo;|&raquo;/g, '') || '…'}</span>{/if}{/each}</nav>
     </Card.Content></Card.Root>
 
     <Dialog.Root bind:open={editOpen}>
@@ -117,16 +125,16 @@
                 <Form id="maintenance-edit-form" action={`/admin/maintenance/${selectedWindow.id}`} method="put" onSuccess={() => (editOpen = false)}>
                     {#snippet children({ errors })}
                         <div class="grid gap-3">
-                        <Field.Field><Field.Label for="edit-title">Title</Field.Label><Input id="edit-title" name="title" value={selectedWindow.title} required /><InputError message={errors.title} /></Field.Field>
-                        <Field.Field><Field.Label for="edit-type">Type</Field.Label><select class="h-10 rounded-md border bg-background px-3" id="edit-type" name="type" value={selectedWindow.type}><option value="infrastructure">Infrastructure</option><option value="deployment">Deployment</option><option value="security">Security</option><option value="database">Database</option><option value="other">Other</option></select><InputError message={errors.type} /></Field.Field>
-                        <Field.Field><Field.Label for="edit-reason">Internal reason</Field.Label><Textarea id="edit-reason" name="reason" value={selectedWindow.reason} required /><InputError message={errors.reason} /></Field.Field>
-                        <Field.Field><Field.Label for="edit-message">Public announcement</Field.Label><Textarea id="edit-message" name="public_message" value={selectedWindow.public_message} required /><InputError message={errors.public_message} /></Field.Field>
-                        <Field.Field><Field.Label for="edit-start">Scheduled start</Field.Label><Input id="edit-start" type="datetime-local" name="scheduled_start_at" value={selectedWindow.start_local} required /><InputError message={errors.scheduled_start_at} /></Field.Field>
-                        <Field.Field><Field.Label for="edit-end">Estimated completion</Field.Label><Input id="edit-end" type="datetime-local" name="scheduled_end_at" value={selectedWindow.end_local} required /><InputError message={errors.scheduled_end_at} /></Field.Field>
-                        <Field.Field><Field.Label for="edit-reference">Deployment reference</Field.Label><Input id="edit-reference" name="deployment_ref" value={selectedWindow.deployment_ref ?? ''} /><InputError message={errors.deployment_ref} /></Field.Field>
-                        <Field.Field><Field.Label for="edit-notes">Operator notes</Field.Label><Textarea id="edit-notes" name="operator_notes" value={selectedWindow.operator_notes ?? ''} /><InputError message={errors.operator_notes} /></Field.Field>
+                        <FormField id="edit-title" label="Title" error={errors.title}>{#snippet control(field)}<Input {...field} name="title" value={selectedWindow.title} required />{/snippet}</FormField>
+                        <FormField id="edit-type" label="Type" error={errors.type}>{#snippet control(field)}<select {...field} class="h-10 rounded-md border bg-background px-3" name="type" value={selectedWindow.type}><option value="infrastructure">Infrastructure</option><option value="deployment">Deployment</option><option value="security">Security</option><option value="database">Database</option><option value="other">Other</option></select>{/snippet}</FormField>
+                        <FormField id="edit-reason" label="Internal reason" error={errors.reason}>{#snippet control(field)}<Textarea {...field} name="reason" value={selectedWindow.reason} required />{/snippet}</FormField>
+                        <FormField id="edit-message" label="Public announcement" error={errors.public_message}>{#snippet control(field)}<Textarea {...field} name="public_message" value={selectedWindow.public_message} required />{/snippet}</FormField>
+                        <FormField id="edit-start" label="Scheduled start" error={errors.scheduled_start_at}>{#snippet control(field)}<Input {...field} type="datetime-local" name="scheduled_start_at" value={selectedWindow.start_local} required />{/snippet}</FormField>
+                        <FormField id="edit-end" label="Estimated completion" error={errors.scheduled_end_at}>{#snippet control(field)}<Input {...field} type="datetime-local" name="scheduled_end_at" value={selectedWindow.end_local} required />{/snippet}</FormField>
+                        <FormField id="edit-reference" label="Deployment reference" error={errors.deployment_ref}>{#snippet control(field)}<Input {...field} name="deployment_ref" value={selectedWindow.deployment_ref ?? ''} />{/snippet}</FormField>
+                        <FormField id="edit-notes" label="Operator notes" error={errors.operator_notes}>{#snippet control(field)}<Textarea {...field} name="operator_notes" value={selectedWindow.operator_notes ?? ''} />{/snippet}</FormField>
                         <label class="flex items-center gap-2"><input type="checkbox" name="published" value="1" checked={selectedWindow.published} /> Publish announcement</label>
-                        <Field.Field><Field.Label for="edit-password">Confirm current password</Field.Label><Input id="edit-password" name="current_password" type="password" autocomplete="current-password" required /><InputError message={errors.current_password} /></Field.Field>
+                        <FormField id="edit-password" label="Confirm current password" error={errors.current_password}>{#snippet control(field)}<Input {...field} name="current_password" type="password" autocomplete="current-password" required />{/snippet}</FormField>
                         </div>
                     {/snippet}
                 </Form>
@@ -142,7 +150,7 @@
                 <Dialog.Header><Dialog.Title>Cancel {selected.title}?</Dialog.Title><Dialog.Description>This scheduled window and its public announcement will be cancelled.</Dialog.Description></Dialog.Header>
                 <Form action={`/admin/maintenance/${selected.id}`} method="delete" onSuccess={() => (cancelOpen = false)} class="grid gap-3">
                     {#snippet children({ errors, processing })}
-                        <Field.Field><Field.Label for="cancel-password">Confirm current password</Field.Label><Input id="cancel-password" name="current_password" type="password" autocomplete="current-password" required /><InputError message={errors.current_password} /></Field.Field>
+                        <FormField id="cancel-password" label="Confirm current password" error={errors.current_password}>{#snippet control(field)}<Input {...field} name="current_password" type="password" autocomplete="current-password" required />{/snippet}</FormField>
                         <Dialog.Footer><Dialog.Close>{#snippet child({ props })}<Button {...props} variant="outline">Keep schedule</Button>{/snippet}</Dialog.Close><Button type="submit" variant="destructive" disabled={processing}>Cancel schedule</Button></Dialog.Footer>
                     {/snippet}
                 </Form>

@@ -1,5 +1,13 @@
-<script lang="ts">
-    import { onDestroy } from 'svelte';
+<script module lang="ts">
+    export const layout = {
+        breadcrumbs: [
+            { title: 'Dashboard', href: '/dashboard' },
+            { title: 'Administration', href: '/admin' },
+            { title: 'Application configuration', href: '/admin/configuration' },
+        ],
+    };
+</script><script lang="ts">
+    import { onDestroy, onMount } from 'svelte';
     import XIcon from '@lucide/svelte/icons/x';
     import UploadIcon from '@lucide/svelte/icons/upload';
     import { SaveIcon } from '@lucide/svelte';
@@ -12,13 +20,16 @@
     import * as Empty from '@/components/ui/empty';
     import * as Field from '@/components/ui/field';
     import * as ButtonGroup from '@/components/ui/button-group';
+    import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
     import { Input } from '@/components/ui/input';
-    import { Label } from '@/components/ui/label';
     import * as Select from '@/components/ui/select';
     import { Progress } from '@/components/ui/progress';
     import { Spinner } from '@/components/ui/spinner';
     import { Textarea } from '@/components/ui/textarea';
     import PasswordInput from '@/components/PasswordInput.svelte';
+    import FormField from '@/components/shared/FormField.svelte';
+    import { configurationLabels as labels, configurationChoices as choices } from '@/lib/admin-configuration';
+    import { createConfigurationImages } from '@/lib/configuration-images.svelte';
 
     type Value = string | number | boolean;
     let { settings, timezones, minimumPasswordLength, health }: { settings: Record<string, Record<string, Value>>; timezones: string[]; minimumPasswordLength: number; health: { application: string; database: string; cache: string; queue: string; maintenance: { active: boolean | null; driver: string; store: string; reason: string | null; activated_at: string | null; actor: string | null } } } = $props();
@@ -28,49 +39,47 @@
     let passwordDialogOpen = $state(false);
     let passwordConfirmedUntil = $state(0);
     let emergencyAction = $state<'logout' | 'lockdown' | 'unlock' | null>(null);
-    let previews = $state<Record<string, { name: string; url: string }>>({});
-    let uploadValues = $state<Record<string, string>>({});
     let testEmail = $state('');
+    let categoryNav = $state<HTMLElement | null>(null);
+    let measuredButtons = $state<HTMLDivElement | null>(null);
+    let moreButton = $state<HTMLButtonElement | null>(null);
+    let visibleCategories = $state(0);
+    const categories = $derived(Object.keys(settings));
     const sensitive = $derived(category === 'authentication' || category === 'users' || category === 'health_maintenance');
-    const labels: Record<string, string> = {
-        general: 'General',
-        authentication: 'Authentication & Security', users: 'User management', localization: 'Localization', notifications: 'Notifications', health_maintenance: 'Health & Maintenance',
-    };
-    const choices: Record<string, string[]> = {
-        'general.default_landing_page': ['welcome', 'dashboard'],
-        'general.admin_theme': ['system', 'light', 'dark'],
-        'localization.language': ['en', 'id'],
-        'localization.date_format': ['Y-m-d', 'd/m/Y', 'm/d/Y'],
-        'localization.time_format': ['H:i', 'h:i A'],
-        'localization.number_format': ['1,234.56', '1.234,56', '1 234,56'],
-        'localization.currency_display': ['symbol', 'code'],
-    };
+    const images = createConfigurationImages((key) => { values[key] = ''; changed = true; }, () => { changed = true; });
     const timezoneOptions = $derived(
         [...new Set(['UTC', ...timezones])].map((timezone) => ({ value: timezone, label: timezone })),
     );
-    function selectImage(key: string, event: Event) {
-        const file = (event.currentTarget as HTMLInputElement).files?.[0];
-        if (!file) return;
-        if (previews[key]) URL.revokeObjectURL(previews[key].url);
-        previews[key] = { name: file.name, url: URL.createObjectURL(file) };
-        changed = true;
-    }
-    function removeImage(key: string) {
-        if (previews[key]) URL.revokeObjectURL(previews[key].url);
-        delete previews[key];
-        uploadValues[key] = '';
-        values[key] = '';
-        changed = true;
-    }
-    function clearUploads() {
-        Object.values(previews).forEach(({ url }) => URL.revokeObjectURL(url));
-        previews = {};
-        uploadValues = {};
-    }
-    onDestroy(() => Object.values(previews).forEach(({ url }) => URL.revokeObjectURL(url)));
+    onDestroy(images.clear);
+    onMount(() => {
+        const nav = categoryNav;
+        const buttons = measuredButtons;
+        const more = moreButton;
+        if (!nav || !buttons || !more) return;
+        function fitCategories() {
+            const available = nav.clientWidth;
+            if (buttons.getBoundingClientRect().width <= available) {
+                visibleCategories = categories.length;
+                return;
+            }
+            let used = more.getBoundingClientRect().width;
+            let count = 0;
+            for (const button of buttons.children) {
+                if (used + button.getBoundingClientRect().width > available) break;
+                used += button.getBoundingClientRect().width;
+                count++;
+            }
+            visibleCategories = count;
+        }
+        const observer = new ResizeObserver(fitCategories);
+        observer.observe(nav);
+        observer.observe(buttons);
+        fitCategories();
+        return () => observer.disconnect();
+    });
     function selectCategory(next: string) {
         if (changed && !confirm('Discard unsaved changes?')) return;
-        clearUploads();
+        images.clear();
         category = next;
         values = { ...settings[next] };
         changed = false;
@@ -83,17 +92,37 @@
 <AppHead title="Application configuration" />
     <div class="flex flex-col gap-6 p-4 md:p-6">
         <h1 class="text-2xl font-semibold">Application configuration</h1>
-        <nav aria-label="Configuration categories">
+        <nav bind:this={categoryNav} aria-label="Configuration categories" class="relative min-w-0">
+            <ButtonGroup.Root ref={measuredButtons} class="invisible absolute w-max" aria-hidden="true" inert>
+                {#each categories as item}
+                    <Button type="button" variant="outline" tabindex={-1}>{labels[item] ?? item}</Button>
+                {/each}
+            </ButtonGroup.Root>
+            <Button bind:ref={moreButton} type="button" variant="outline" class="invisible absolute" aria-hidden="true" tabindex={-1}>More</Button>
             <ButtonGroup.Root>
-            {#each Object.keys(settings) as item}
-                <Button type="button" variant={category === item ? 'default' : 'outline'} onclick={() => selectCategory(item)}>{labels[item] ?? item}</Button>
-            {/each}
+                {#each categories.slice(0, visibleCategories) as item}
+                    <Button type="button" variant={category === item ? 'default' : 'outline'} onclick={() => selectCategory(item)}>{labels[item] ?? item}</Button>
+                {/each}
+                {#if visibleCategories < categories.length}
+                    <DropdownMenu>
+                        <DropdownMenuTrigger>
+                            {#snippet child({ props })}
+                                <Button {...props} type="button" variant="outline">More</Button>
+                            {/snippet}
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            {#each categories.slice(visibleCategories) as item}
+                                <DropdownMenuItem onclick={() => selectCategory(item)}>{labels[item] ?? item}</DropdownMenuItem>
+                            {/each}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                {/if}
             </ButtonGroup.Root>
         </nav>
-        <Form id="configuration-form" action={`/admin/configuration/${category}`} method="put" novalidate options={{ preserveScroll: true }} onSuccess={() => { if (passwordDialogOpen) passwordConfirmedUntil = Date.now() + Number(values.reauthentication_minutes ?? settings.authentication.reauthentication_minutes) * 60000; changed = false; passwordDialogOpen = false; clearUploads(); }}>
+        <Form id="configuration-form" action={`/admin/configuration/${category}`} method="put" novalidate options={{ preserveScroll: true }} onSuccess={() => { if (passwordDialogOpen) passwordConfirmedUntil = Date.now() + Number(values.reauthentication_minutes ?? settings.authentication.reauthentication_minutes) * 60000; changed = false; passwordDialogOpen = false; images.clear(); }}>
             {#snippet children({ errors, processing, progress })}
                 {#snippet imageSetting(key: 'logo' | 'favicon', label: string, ratio: number, accept: string)}
-                    {@const preview = previews[key]}
+                    {@const preview = images.previews[key]}
                     {@const image = preview?.url ?? String(values[key] ?? '')}
                     <Field.Field data-invalid={!!errors[key]}>
                         <Field.Label for={key}>{label}</Field.Label>
@@ -114,7 +143,7 @@
                                         <img src={image} alt={`Preview of ${label}`} class="max-h-[75vh] w-full object-contain" />
                                     </DialogContent>
                                 </Dialog>
-                                <Button type="button" variant="destructive" size="icon-sm" class="absolute right-2 top-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100" aria-label={`Remove ${label.toLowerCase()}`} onclick={() => removeImage(key)}>
+                                <Button type="button" variant="destructive" size="icon-sm" class="absolute right-2 top-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100" aria-label={`Remove ${label.toLowerCase()}`} onclick={() => images.remove(key)}>
                                     <XIcon aria-hidden="true" />
                                 </Button>
                                 <figcaption class="break-all text-sm text-muted-foreground">
@@ -131,7 +160,7 @@
                                 </Empty.Root>
                             </AspectRatio>
                         {/if}
-                        <Input id={key} name={key} type="file" accept={accept} class="sr-only" bind:value={uploadValues[key]} aria-invalid={!!errors[key]} onchange={(event) => selectImage(key, event)} />
+                        <Input id={key} name={key} type="file" accept={accept} class="sr-only" bind:value={images.uploadValues[key]} aria-invalid={!!errors[key]} aria-describedby={errors[key] ? `${key}-error` : undefined} onchange={(event) => images.select(key, event.currentTarget.files?.[0])} />
                         <Button type="button" variant="outline" disabled={processing && !!preview} aria-describedby={errors[key] ? `${key}-error` : undefined} onclick={() => document.getElementById(key)?.click()}>
                             {#if processing && preview}<Spinner aria-label={`Uploading ${label.toLowerCase()}`} />{:else}<UploadIcon aria-hidden="true" />{/if}
                             {preview ? preview.name : `Upload ${label.toLowerCase()}`}
@@ -139,28 +168,25 @@
                         {#if !preview && !values[key] && settings.general[key]}
                             <input type="hidden" name={`remove_${key}`} value="1" />
                         {/if}
-                        {#if errors[key]}<Field.Error>{errors[key]}</Field.Error>{/if}
+                        {#if errors[key]}<Field.Error id={`${key}-error`}>{errors[key]}</Field.Error>{/if}
                     </Field.Field>
                 {/snippet}
                 {#snippet securitySelect(key: string, label: string, options: [string, string][])}
-                    <Field.Field data-invalid={!!errors[key]}>
-                        <Field.Label for={key}>{label}</Field.Label>
+                    <FormField id={key} {label} error={errors[key]}>
+                        {#snippet control(field)}
                         <Select.Root type="single" name={key} items={options.map(([value, label]) => ({ value, label }))} value={typeof values[key] === 'boolean' ? (values[key] ? '1' : '0') : String(values[key] ?? '')} onValueChange={(value) => { values[key] = value; changed = true; }}>
-                            <Select.Trigger id={key} class="w-full" aria-invalid={!!errors[key]}><Select.Value placeholder="Select an option" /></Select.Trigger>
+                            <Select.Trigger {...field} class="w-full"><Select.Value placeholder="Select an option" /></Select.Trigger>
                             <Select.Content><Select.Group>
                                 {#each options as [value, text]}<Select.Item {value} label={text}>{text}</Select.Item>{/each}
                             </Select.Group></Select.Content>
                         </Select.Root>
-                        {#if errors[key]}<Field.Error>{errors[key]}</Field.Error>{/if}
-                    </Field.Field>
+                        {/snippet}
+                    </FormField>
                 {/snippet}
                 {#snippet securityNumber(key: string, label: string, min: number, max: number, description: string)}
-                    <Field.Field data-invalid={!!errors[key]}>
-                        <Field.Label for={key}>{label}</Field.Label>
-                        <Input id={key} name={key} type="number" min={min} max={max} value={values[key] ?? ''} aria-invalid={!!errors[key]} oninput={(event) => { values[key] = event.currentTarget.value; changed = true; }} />
-                        <Field.Description>{description}</Field.Description>
-                        {#if errors[key]}<Field.Error>{errors[key]}</Field.Error>{/if}
-                    </Field.Field>
+                    <FormField id={key} {label} {description} error={errors[key]}>
+                        {#snippet control(field)}<Input {...field} name={key} type="number" min={min} max={max} value={values[key] ?? ''} oninput={(event) => { values[key] = event.currentTarget.value; changed = true; }} />{/snippet}
+                    </FormField>
                 {/snippet}
                 <div class="flex flex-col gap-6">
                     {#if category === 'general'}
@@ -172,16 +198,8 @@
                                 </Card.Header>
                                 <Card.Content>
                                     <Field.Group>
-                                        <Field.Field data-invalid={!!errors.display_name}>
-                                            <Field.Label for="display_name">Application name</Field.Label>
-                                            <Input id="display_name" name="display_name" value={values.display_name ?? ''} aria-invalid={!!errors.display_name} oninput={(event) => { values.display_name = event.currentTarget.value; changed = true; }} />
-                                            {#if errors.display_name}<Field.Error>{errors.display_name}</Field.Error>{/if}
-                                        </Field.Field>
-                                        <Field.Field data-invalid={!!errors.description}>
-                                            <Field.Label for="description">Meta description</Field.Label>
-                                            <Textarea id="description" name="description" rows={3} value={String(values.description ?? '')} aria-invalid={!!errors.description} oninput={(event) => { values.description = event.currentTarget.value; changed = true; }} />
-                                            {#if errors.description}<Field.Error>{errors.description}</Field.Error>{/if}
-                                        </Field.Field>
+                                        <FormField id="display_name" label="Application name" error={errors.display_name}>{#snippet control(field)}<Input {...field} name="display_name" value={values.display_name ?? ''} oninput={(event) => { values.display_name = event.currentTarget.value; changed = true; }} />{/snippet}</FormField>
+                                        <FormField id="description" label="Meta description" error={errors.description}>{#snippet control(field)}<Textarea {...field} name="description" rows={3} value={String(values.description ?? '')} oninput={(event) => { values.description = event.currentTarget.value; changed = true; }} />{/snippet}</FormField>
                                     </Field.Group>
                                 </Card.Content>
                             </Card.Root>
@@ -194,7 +212,7 @@
                                     <Field.Group>
                                         {@render imageSetting('logo', 'Logo', 2, 'image/png,image/jpeg,image/webp')}
                                         {@render imageSetting('favicon', 'Favicon', 2, 'image/png,image/x-icon')}
-                                        {#if processing && (previews.logo || previews.favicon)}
+                                        {#if processing && (images.previews.logo || images.previews.favicon)}
                                             <div class="flex flex-col gap-2" role="status" aria-live="polite">
                                                 <p class="text-sm">{progress?.percentage === 100 ? 'Upload complete; saving…' : `Uploading images: ${progress?.percentage ?? 0}%`}</p>
                                                 <Progress value={progress?.percentage ?? 0} aria-label="Branding image upload progress" />
@@ -211,12 +229,9 @@
                                 </Card.Header>
                                 <Card.Content>
                                     <Field.Group>
-                                        <Field.Field data-invalid={!!errors.support_contact}>
-                                            <Field.Label for="support_contact">Support contact</Field.Label>
-                                            <Input id="support_contact" disabled name="support_contact" value={values.support_contact ?? ''} aria-invalid={!!errors.support_contact} oninput={(event) => { values.support_contact = event.currentTarget.value; changed = true; }} />
-                                            {#if errors.support_contact}<Field.Error>{errors.support_contact}</Field.Error>{/if}
-                                            <Field.Description>* For now this input is disabled</Field.Description>
-                                        </Field.Field>
+                                        <FormField id="support_contact" label="Support contact" description="For now this input is disabled" error={errors.support_contact}>
+                                            {#snippet control(field)}<Input {...field} disabled name="support_contact" value={values.support_contact ?? ''} oninput={(event) => { values.support_contact = event.currentTarget.value; changed = true; }} />{/snippet}
+                                        </FormField>
                                     </Field.Group>
                                 </Card.Content>
                             </Card.Root>
@@ -227,20 +242,20 @@
                                 </Card.Header>
                                 <Card.Content>
                                     <Field.Group>
-                                        <Field.Field data-invalid={!!errors.default_landing_page}>
-                                            <Field.Label for="default_landing_page">Default landing page</Field.Label>
-                                            <Select.Root type="single" name="default_landing_page" items={choices['general.default_landing_page'].map((value) => ({ value, label: value }))} value={String(values.default_landing_page ?? '')} onValueChange={(value) => { values.default_landing_page = value; changed = true; }}><Select.Trigger id="default_landing_page" class="w-full" aria-invalid={!!errors.default_landing_page}><Select.Value placeholder="Select an option" /></Select.Trigger><Select.Content><Select.Group>
+                                        <FormField id="default_landing_page" label="Default landing page" error={errors.default_landing_page}>{#snippet control(field)}
+
+                                            <Select.Root type="single" name="default_landing_page" items={choices['general.default_landing_page'].map((value) => ({ value, label: value }))} value={String(values.default_landing_page ?? '')} onValueChange={(value) => { values.default_landing_page = value; changed = true; }}><Select.Trigger {...field} class="w-full"><Select.Value placeholder="Select an option" /></Select.Trigger><Select.Content><Select.Group>
                                                 {#each choices['general.default_landing_page'] as option}<Select.Item value={option} label={option}>{option}</Select.Item>{/each}
                                             </Select.Group></Select.Content></Select.Root>
-                                            {#if errors.default_landing_page}<Field.Error>{errors.default_landing_page}</Field.Error>{/if}
-                                        </Field.Field>
-                                        <Field.Field data-invalid={!!errors.admin_theme}>
-                                            <Field.Label for="admin_theme">Administrative theme</Field.Label>
-                                            <Select.Root type="single" name="admin_theme" items={choices['general.admin_theme'].map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) }))} value={String(values.admin_theme ?? '')} onValueChange={(value) => { values.admin_theme = value; changed = true; }}><Select.Trigger id="admin_theme" class="w-full" aria-invalid={!!errors.admin_theme}><Select.Value placeholder="Select an option" /></Select.Trigger><Select.Content><Select.Group>
+
+                                        {/snippet}</FormField>
+                                        <FormField id="admin_theme" label="Administrative theme" error={errors.admin_theme}>{#snippet control(field)}
+
+                                            <Select.Root type="single" name="admin_theme" items={choices['general.admin_theme'].map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) }))} value={String(values.admin_theme ?? '')} onValueChange={(value) => { values.admin_theme = value; changed = true; }}><Select.Trigger {...field} class="w-full"><Select.Value placeholder="Select an option" /></Select.Trigger><Select.Content><Select.Group>
                                                 {#each choices['general.admin_theme'] as option}<Select.Item value={option} label={option[0].toUpperCase() + option.slice(1)}>{option[0].toUpperCase() + option.slice(1)}</Select.Item>{/each}
                                             </Select.Group></Select.Content></Select.Root>
-                                            {#if errors.admin_theme}<Field.Error>{errors.admin_theme}</Field.Error>{/if}
-                                        </Field.Field>
+
+                                        {/snippet}</FormField>
                                     </Field.Group>
                                 </Card.Content>
                             </Card.Root>
@@ -312,54 +327,49 @@
                                 {@render securitySelect('registration_approval_required', 'Registration approval', [['1', 'Administrator approval required'], ['0', 'No approval required']])}
                                 {@render securitySelect('email_confirmation_required', 'Email verification', [['1', 'Required'], ['0', 'Not required']])}
                                 {@render securityNumber('inactivity_warning_threshold_days', 'Inactive account warning threshold', 1, 3650, 'Days of inactivity before an account warning.')}
-                                <Field.Field data-invalid={!!errors.default_role}>
-                                    <Field.Label for="default_role">Default role</Field.Label>
-                                    <Input id="default_role" name="default_role" value={values.default_role ?? ''} aria-invalid={!!errors.default_role} oninput={(event) => { values.default_role = event.currentTarget.value; changed = true; }} />
-                                    {#if errors.default_role}<Field.Error>{errors.default_role}</Field.Error>{/if}
-                                </Field.Field>
+                                <FormField id="default_role" label="Default role" error={errors.default_role}>{#snippet control(field)}<Input {...field} name="default_role" value={values.default_role ?? ''} oninput={(event) => { values.default_role = event.currentTarget.value; changed = true; }} />{/snippet}</FormField>
                             </Field.Group></Card.Content>
                         </Card.Root>
                     {:else if category === 'localization'}
                         <div class="columns-1 gap-6 md:columns-2">
                             <Card.Root class="mb-6 w-full break-inside-avoid">
                                 <Card.Header><Card.Title>Language management</Card.Title><Card.Description>Choose the language used by the system.</Card.Description></Card.Header>
-                                <Card.Content><Field.Field data-invalid={!!errors.language}>
-                                    <Field.Label for="language">System language</Field.Label>
-                                    <Select.Root type="single" name="language" items={[{ value: 'en', label: 'English' }, { value: 'id', label: 'Bahasa Indonesia' }]} value={String(values.language ?? '')} onValueChange={(value) => { values.language = value; changed = true; }}><Select.Trigger id="language" class="w-full" aria-invalid={!!errors.language}><Select.Value placeholder="Select an option" /></Select.Trigger><Select.Content><Select.Group>
+                                <Card.Content><FormField id="language" label="System language" error={errors.language}>{#snippet control(field)}
+
+                                    <Select.Root type="single" name="language" items={[{ value: 'en', label: 'English' }, { value: 'id', label: 'Bahasa Indonesia' }]} value={String(values.language ?? '')} onValueChange={(value) => { values.language = value; changed = true; }}><Select.Trigger {...field} class="w-full"><Select.Value placeholder="Select an option" /></Select.Trigger><Select.Content><Select.Group>
                                         <Select.Item value="en" label="English">English</Select.Item><Select.Item value="id" label="Bahasa Indonesia">Bahasa Indonesia</Select.Item>
                                     </Select.Group></Select.Content></Select.Root>
-                                    {#if errors.language}<Field.Error>{errors.language}</Field.Error>{/if}
-                                    </Field.Field>
+
+                                    {/snippet}</FormField>
                                 </Card.Content>
                             </Card.Root>
                             <Card.Root>
                                 <Card.Header><Card.Title>Date and time</Card.Title><Card.Description>Set the system timezone and display formats.</Card.Description></Card.Header>
                                 <Card.Content><Field.Group>
-                                    <Field.Field data-invalid={!!errors.timezone}>
-                                        <Field.Label for="timezone">Timezone</Field.Label>
+                                    <FormField id="timezone" label="Timezone" error={errors.timezone}>
+                                        {#snippet control(field)}
                                         <Select.Searchable
-                                            id="timezone"
+                                            {...field}
                                             options={timezoneOptions}
                                             value={String(values.timezone ?? '')}
                                             onValueChange={(value) => { values.timezone = value; changed = true; }}
                                             name="timezone"
                                             placeholder="Select a timezone"
                                             searchPlaceholder="Search timezones"
-                                            aria-invalid={!!errors.timezone}
                                         />
-                                        {#if errors.timezone}<Field.Error>{errors.timezone}</Field.Error>{/if}
-                                    </Field.Field>
+                                        {/snippet}
+                                    </FormField>
                                     <div class="grid grid-cols-2 gap-2">
                                         {#each [['date_format', 'Date format'], ['time_format', 'Time format']] as [key, label]}
-                                        <Field.Field data-invalid={!!errors[key]}>
-                                            <Field.Label for={key}>{label}</Field.Label>
+                                        <FormField id={key} {label} error={errors[key]}>{#snippet control(field)}
+
                                             <Select.Root type="single" name={key} items={choices[`localization.${key}`].map((value) => ({ value, label: value }))} value={String(values[key] ?? '')} onValueChange={(value) => { values[key] = value; changed = true; }}>
-                                                <Select.Trigger id={key} class="w-full" aria-invalid={!!errors[key]}><Select.Value placeholder="Select an option" /></Select.Trigger><Select.Content><Select.Group>
+                                                <Select.Trigger {...field} class="w-full"><Select.Value placeholder="Select an option" /></Select.Trigger><Select.Content><Select.Group>
                                                     {#each choices[`localization.${key}`] as option}<Select.Item value={option} label={option}>{option}</Select.Item>{/each}
                                                 </Select.Group></Select.Content>
                                             </Select.Root>
-                                            {#if errors[key]}<Field.Error>{errors[key]}</Field.Error>{/if}
-                                        </Field.Field>
+
+                                        {/snippet}</FormField>
                                         {/each}
                                     </div>
                                 </Field.Group></Card.Content>
@@ -368,21 +378,17 @@
                                 <Card.Header><Card.Title>Numbers and currency</Card.Title><Card.Description>Choose number separators and currency display.</Card.Description></Card.Header>
                                 <Card.Content><Field.Group>
                                     {#each [['number_format', 'Number format'], ['currency_display', 'Currency display']] as [key, label]}
-                                        <Field.Field data-invalid={!!errors[key]}>
-                                            <Field.Label for={key}>{label}</Field.Label>
+                                        <FormField id={key} {label} error={errors[key]}>{#snippet control(field)}
+
                                             <Select.Root type="single" name={key} items={choices[`localization.${key}`].map((value) => ({ value, label: key === 'currency_display' && value === 'symbol' ? 'Symbol' : key === 'currency_display' ? 'Code' : value }))} value={String(values[key] ?? '')} onValueChange={(value) => { values[key] = value; changed = true; }}>
-                                                <Select.Trigger id={key} class="w-full" aria-invalid={!!errors[key]}><Select.Value placeholder="Select an option" /></Select.Trigger><Select.Content><Select.Group>
+                                                <Select.Trigger {...field} class="w-full"><Select.Value placeholder="Select an option" /></Select.Trigger><Select.Content><Select.Group>
                                                     {#each choices[`localization.${key}`] as option}<Select.Item value={option} label={key === 'currency_display' && option === 'symbol' ? 'Symbol' : key === 'currency_display' ? 'Code' : option}>{key === 'currency_display' && option === 'symbol' ? 'Symbol' : key === 'currency_display' ? 'Code' : option}</Select.Item>{/each}
                                                 </Select.Group></Select.Content>
                                             </Select.Root>
-                                            {#if errors[key]}<Field.Error>{errors[key]}</Field.Error>{/if}
-                                        </Field.Field>
+
+                                        {/snippet}</FormField>
                                     {/each}
-                                    <Field.Field data-invalid={!!errors.currency}>
-                                        <Field.Label for="currency">Currency code</Field.Label>
-                                        <Input id="currency" name="currency" value={String(values.currency ?? '')} maxlength={3} aria-invalid={!!errors.currency} oninput={(event) => { values.currency = event.currentTarget.value.toUpperCase(); changed = true; }} />
-                                        {#if errors.currency}<Field.Error>{errors.currency}</Field.Error>{/if}
-                                    </Field.Field>
+                                    <FormField id="currency" label="Currency code" error={errors.currency}>{#snippet control(field)}<Input {...field} name="currency" value={String(values.currency ?? '')} maxlength={3} oninput={(event) => { values.currency = event.currentTarget.value.toUpperCase(); changed = true; }} />{/snippet}</FormField>
                                 </Field.Group></Card.Content>
                             </Card.Root>
                         </div>
@@ -391,8 +397,8 @@
                             <Card.Root>
                                 <Card.Header><Card.Title>Email identity</Card.Title><Card.Description>SMTP host and credentials stay in deployment configuration.</Card.Description></Card.Header>
                                 <Card.Content><Field.Group>
-                                    <Field.Field data-invalid={!!errors.sender_name}><Field.Label for="sender_name">Sender display name</Field.Label><Input id="sender_name" name="sender_name" value={String(values.sender_name ?? '')} aria-invalid={!!errors.sender_name} oninput={(event) => { values.sender_name = event.currentTarget.value; changed = true; }} />{#if errors.sender_name}<Field.Error>{errors.sender_name}</Field.Error>{/if}</Field.Field>
-                                    <Field.Field data-invalid={!!errors.reply_to}><Field.Label for="reply_to">Reply-to address</Field.Label><Input id="reply_to" name="reply_to" type="email" value={String(values.reply_to ?? '')} aria-invalid={!!errors.reply_to} oninput={(event) => { values.reply_to = event.currentTarget.value; changed = true; }} />{#if errors.reply_to}<Field.Error>{errors.reply_to}</Field.Error>{/if}</Field.Field>
+                                    <FormField id="sender_name" label="Sender display name" error={errors.sender_name}>{#snippet control(field)}<Input {...field} name="sender_name" value={String(values.sender_name ?? '')} oninput={(event) => { values.sender_name = event.currentTarget.value; changed = true; }} />{/snippet}</FormField>
+                                    <FormField id="reply_to" label="Reply-to address" error={errors.reply_to}>{#snippet control(field)}<Input {...field} name="reply_to" type="email" value={String(values.reply_to ?? '')} oninput={(event) => { values.reply_to = event.currentTarget.value; changed = true; }} />{/snippet}</FormField>
                                 </Field.Group></Card.Content>
                             </Card.Root>
                             <Card.Root>
@@ -405,8 +411,8 @@
                             <Card.Root class="md:col-span-2">
                                 <Card.Header><Card.Title>Notification template</Card.Title><Card.Description>Default subject and plain text used for the test notification.</Card.Description></Card.Header>
                                 <Card.Content><Field.Group>
-                                    <Field.Field data-invalid={!!errors.template_subject}><Field.Label for="template_subject">Subject</Field.Label><Input id="template_subject" name="template_subject" value={String(values.template_subject ?? '')} aria-invalid={!!errors.template_subject} oninput={(event) => { values.template_subject = event.currentTarget.value; changed = true; }} />{#if errors.template_subject}<Field.Error>{errors.template_subject}</Field.Error>{/if}</Field.Field>
-                                    <Field.Field data-invalid={!!errors.template_body}><Field.Label for="template_body">Message</Field.Label><Textarea id="template_body" name="template_body" rows={5} value={String(values.template_body ?? '')} aria-invalid={!!errors.template_body} oninput={(event) => { values.template_body = event.currentTarget.value; changed = true; }} />{#if errors.template_body}<Field.Error>{errors.template_body}</Field.Error>{/if}</Field.Field>
+                                    <FormField id="template_subject" label="Subject" error={errors.template_subject}>{#snippet control(field)}<Input {...field} name="template_subject" value={String(values.template_subject ?? '')} oninput={(event) => { values.template_subject = event.currentTarget.value; changed = true; }} />{/snippet}</FormField>
+                                    <FormField id="template_body" label="Message" error={errors.template_body}>{#snippet control(field)}<Textarea {...field} name="template_body" rows={5} value={String(values.template_body ?? '')} oninput={(event) => { values.template_body = event.currentTarget.value; changed = true; }} />{/snippet}</FormField>
                                 </Field.Group></Card.Content>
                             </Card.Root>
                         </div>
@@ -429,10 +435,10 @@
                             <Card.Root>
                                 <Card.Header><Card.Title>Public maintenance page</Card.Title><Card.Description>These values are embedded when you activate with <code>--render=errors::maintenance</code>.</Card.Description></Card.Header>
                                 <Card.Content><Field.Group>
-                                    <Field.Field data-invalid={!!errors.heading}><Field.Label for="heading">Heading</Field.Label><Input id="heading" name="heading" value={String(values.heading ?? '')} aria-invalid={!!errors.heading} oninput={(event) => { values.heading = event.currentTarget.value; changed = true; }} />{#if errors.heading}<Field.Error>{errors.heading}</Field.Error>{/if}</Field.Field>
-                                    <Field.Field data-invalid={!!errors.description}><Field.Label for="description">Description</Field.Label><Textarea id="description" name="description" rows={4} value={String(values.description ?? '')} aria-invalid={!!errors.description} oninput={(event) => { values.description = event.currentTarget.value; changed = true; }} />{#if errors.description}<Field.Error>{errors.description}</Field.Error>{/if}</Field.Field>
-                                    <Field.Field data-invalid={!!errors.support_contact}><Field.Label for="support_contact">Optional support contact</Field.Label><Input id="support_contact" name="support_contact" value={String(values.support_contact ?? '')} aria-invalid={!!errors.support_contact} oninput={(event) => { values.support_contact = event.currentTarget.value; changed = true; }} />{#if errors.support_contact}<Field.Error>{errors.support_contact}</Field.Error>{/if}</Field.Field>
-                                    <Field.Field data-invalid={!!errors.scheduled_window}><Field.Label for="scheduled_window">Optional scheduled window</Field.Label><Input id="scheduled_window" name="scheduled_window" value={String(values.scheduled_window ?? '')} aria-invalid={!!errors.scheduled_window} oninput={(event) => { values.scheduled_window = event.currentTarget.value; changed = true; }} />{#if errors.scheduled_window}<Field.Error>{errors.scheduled_window}</Field.Error>{/if}</Field.Field>
+                                    <FormField id="heading" label="Heading" error={errors.heading}>{#snippet control(field)}<Input {...field} name="heading" value={String(values.heading ?? '')} oninput={(event) => { values.heading = event.currentTarget.value; changed = true; }} />{/snippet}</FormField>
+                                    <FormField id="description" label="Description" error={errors.description}>{#snippet control(field)}<Textarea {...field} name="description" rows={4} value={String(values.description ?? '')} oninput={(event) => { values.description = event.currentTarget.value; changed = true; }} />{/snippet}</FormField>
+                                    <FormField id="support_contact" label="Optional support contact" error={errors.support_contact}>{#snippet control(field)}<Input {...field} name="support_contact" value={String(values.support_contact ?? '')} oninput={(event) => { values.support_contact = event.currentTarget.value; changed = true; }} />{/snippet}</FormField>
+                                    <FormField id="scheduled_window" label="Optional scheduled window" error={errors.scheduled_window}>{#snippet control(field)}<Input {...field} name="scheduled_window" value={String(values.scheduled_window ?? '')} oninput={(event) => { values.scheduled_window = event.currentTarget.value; changed = true; }} />{/snippet}</FormField>
                                     {@render securityNumber('retry_after', 'Retry interval (seconds)', 0, 86400, 'Use this value with Artisan --retry; zero omits Retry-After.')}
                                     {@render securityNumber('announcement_lead_hours', 'Announcement lead time (hours)', 1, 720, 'Show published notices before their scheduled start.')}
                                     <a class="text-sm underline" href="/admin/maintenance">Manage maintenance schedules and history</a>
@@ -452,11 +458,9 @@
                             <div class="space-y-4">
                                 <DialogTitle>Confirm change</DialogTitle>
                                 <DialogDescription>Enter your current password to save these settings.</DialogDescription>
-                                <Field.Field data-invalid={!!errors.current_password}>
-                                    <Field.Label for="current_password">Current password</Field.Label>
-                                    <PasswordInput id="current_password" name="current_password" form="configuration-form" autocomplete="current-password" required aria-invalid={!!errors.current_password} />
-                                    {#if errors.current_password}<Field.Error>{errors.current_password}</Field.Error>{/if}
-                                </Field.Field>
+                                <FormField id="current_password" label="Current password" error={errors.current_password}>
+                                    {#snippet control(field)}<PasswordInput {...field} name="current_password" form="configuration-form" autocomplete="current-password" required />{/snippet}
+                                </FormField>
                                 <div class="flex justify-end gap-2">
                                     <Button type="button" variant="outline" onclick={() => (passwordDialogOpen = false)}>Cancel</Button>
                                     <Button type="submit" form="configuration-form" disabled={processing}>{processing ? 'Saving…' : 'Confirm and save'}</Button>
@@ -474,11 +478,9 @@
                 <Card.Content>
                     <Form action="/admin/configuration/test-notification" method="post" novalidate>
                         {#snippet children({ errors, processing })}
-                            <Field.Field data-invalid={!!errors.email}>
-                                <Field.Label for="test_email">Recipient email</Field.Label>
-                                <Input id="test_email" name="email" type="email" required bind:value={testEmail} aria-invalid={!!errors.email} />
-                                {#if errors.email}<Field.Error>{errors.email}</Field.Error>{/if}
-                            </Field.Field>
+                            <FormField id="test_email" label="Recipient email" error={errors.email}>
+                                {#snippet control(field)}<Input {...field} name="email" type="email" required bind:value={testEmail} />{/snippet}
+                            </FormField>
                             <Button type="submit" disabled={processing || !testEmail}>{processing ? 'Sending…' : 'Send test email'}</Button>
                         {/snippet}
                     </Form>
@@ -495,18 +497,14 @@
                             <input type="hidden" name="action" value={emergencyAction ?? ''} />
                             <div class="space-y-4">
                                 {#if emergencyAction === 'lockdown'}
-                                    <Field.Field data-invalid={!!errors.reason}>
-                                        <Field.Label for="lockdown_reason">Lockdown reason</Field.Label>
-                                        <Textarea id="lockdown_reason" name="reason" maxlength={500} required aria-invalid={!!errors.reason} />
-                                        {#if errors.reason}<Field.Error>{errors.reason}</Field.Error>{/if}
-                                    </Field.Field>
+                                    <FormField id="lockdown_reason" label="Lockdown reason" error={errors.reason}>
+                                        {#snippet control(field)}<Textarea {...field} name="reason" maxlength={500} required />{/snippet}
+                                    </FormField>
                                 {/if}
-                                <Field.Field data-invalid={!!errors.current_password}>
-                                    <Field.Label for="emergency_password">Current password</Field.Label>
-                                    <PasswordInput id="emergency_password" name="current_password" autocomplete="current-password" required aria-invalid={!!errors.current_password} />
-                                    {#if errors.current_password}<Field.Error>{errors.current_password}</Field.Error>{/if}
-                                    {#if errors.action}<Field.Error>{errors.action}</Field.Error>{/if}
-                                </Field.Field>
+                                <FormField id="emergency_password" label="Current password" error={errors.current_password}>
+                                    {#snippet control(field)}<PasswordInput {...field} name="current_password" autocomplete="current-password" required />{/snippet}
+                                </FormField>
+                                {#if errors.action}<Field.Error>{errors.action}</Field.Error>{/if}
                                 <div class="flex justify-end gap-2">
                                     <Button type="button" variant="outline" onclick={() => (emergencyAction = null)}>Cancel</Button>
                                     <Button type="submit" variant="destructive" disabled={processing}>{processing ? 'Working…' : 'Confirm action'}</Button>

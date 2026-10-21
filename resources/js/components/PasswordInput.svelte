@@ -4,8 +4,9 @@
     import { Button } from '@/components/ui/button';
     import { Input } from '@/components/ui/input';
     import { cn } from '@/lib/utils';
+    import type { ComponentProps } from 'svelte';
 
-    let { class: className = '', ...rest } = $props();
+    let { class: className = '', ...rest }: ComponentProps<typeof Input> & { passwordrules?: string } = $props();
 
     let showPassword = $state(false);
 </script>
@@ -23,7 +24,9 @@
         onclick={() => (showPassword = !showPassword)}
         class="text-muted-foreground hover:text-foreground absolute inset-y-0 right-0 h-full rounded-l-none"
         aria-label={showPassword ? 'Hide password' : 'Show password'}
-        tabindex={-1}
+        aria-controls={rest.id}
+        aria-pressed={showPassword}
+        disabled={rest.disabled}
     >
         {#if showPassword}
             <EyeOff class="size-4" />
