@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { compile } from 'svelte/compiler';
 import catalog from '../../resources/js/lib/ui-catalog.json' with { type: 'json' };
 
 async function login(page: Page) {
@@ -12,6 +14,20 @@ async function login(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => login(page));
+
+test('every copied usage example compiles as Svelte', () => {
+    for (const entry of catalog) {
+        const source = readFileSync(
+            `resources/js/pages/${entry.page}.svelte`,
+            'utf8',
+        );
+        const example = source.match(/const usage = `([\s\S]*?)`;/)?.[1];
+        expect(example, entry.slug).toBeDefined();
+        compile(example!.replaceAll('<\\x2fscript>', '</script>'), {
+            filename: `${entry.page}.example.svelte`,
+        });
+    }
+});
 
 test('every catalog entry renders without browser errors', async ({ page }) => {
     test.setTimeout(120_000);
@@ -57,6 +73,32 @@ test('catalog search, dark mode and mobile navigation', async ({ page }) => {
             () => document.documentElement.scrollWidth <= window.innerWidth,
         ),
     ).toBe(true);
+});
+
+test('icon search reaches icons beyond the initial set', async ({ page }) => {
+    await page.goto('/admin/ui/icon-library');
+    await expect(page.locator('section[aria-label="Icons"] > div')).toHaveCount(
+        72,
+    );
+    await page.getByRole('searchbox', { name: 'Search icons' }).fill('zoom-in');
+    await expect(page.locator('section[aria-label="Icons"] code')).toHaveText(
+        'zoom-in',
+    );
+});
+
+test('showcase example copies reusable component usage', async ({
+    page,
+    context,
+}) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('/admin/ui/button');
+    await page.getByRole('button', { name: 'Copy example' }).click();
+    await expect(
+        page.locator('section[aria-label="Usage example"] [role="status"]'),
+    ).toHaveText('Copied example');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+        "import { Button } from '@/components/ui/button';",
+    );
 });
 
 test('dialog traps focus, saves values and restores focus', async ({
@@ -111,9 +153,9 @@ test('menus and select support keyboard navigation; checkbox submits', async ({
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');
     await page.getByRole('button', { name: 'Submit selection' }).click();
-    await expect(
-        page.getByText('Submitted: weekly', { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole('status')).toContainText(
+        'Submitted: weekly / ',
+    );
     await page.goto('/admin/ui/checkbox');
     await page
         .getByRole('checkbox', { name: 'Unchecked', exact: true })

@@ -42,7 +42,7 @@
             placeholder="Search by name, category or description"
         />
         <Field.Description role="status">
-            {matches.length} of {components.length} categories
+            {matches.length} of {components.length} components
         </Field.Description>
     </Field.Field>
     {#each categories as category}
