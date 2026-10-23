@@ -1,5 +1,40 @@
 [
     {
+        "slug": "shared-accordion",
+        "name": "Shared Accordion",
+        "description": "Data-driven accordion facade with single and multiple selection.",
+        "category": "Shared",
+        "page": "ui/components/SharedAccordion"
+    },
+    {
+        "slug": "shared-confirm-dialog",
+        "name": "Shared Confirm Dialog",
+        "description": "Confirmation with controlled visibility and asynchronous actions.",
+        "category": "Shared",
+        "page": "ui/components/SharedConfirmDialog"
+    },
+    {
+        "slug": "shared-form-field",
+        "name": "Shared Form Field",
+        "description": "Labeled text input with description and validation error.",
+        "category": "Shared",
+        "page": "ui/components/SharedFormField"
+    },
+    {
+        "slug": "shared-status-badge",
+        "name": "Shared Status Badge",
+        "description": "Semantic status labels with consistent variants.",
+        "category": "Shared",
+        "page": "ui/components/SharedStatusBadge"
+    },
+    {
+        "slug": "shared-page-header",
+        "name": "Shared Page Header",
+        "description": "Page title, description, and optional actions.",
+        "category": "Shared",
+        "page": "ui/components/SharedPageHeader"
+    },
+    {
         "slug": "accordion",
         "name": "Accordion",
         "description": "A vertically stacked set of interactive headings that each reveal a section of content.",

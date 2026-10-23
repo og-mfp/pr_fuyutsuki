@@ -3,6 +3,8 @@
     import { columnFilteringFeature, columnVisibilityFeature, createFilteredRowModel, createPaginatedRowModel, createSortedRowModel, createTable, FlexRender, rowPaginationFeature, rowSortingFeature, tableFeatures, type ColumnDef } from '@tanstack/svelte-table';
     import AppHead from '@/components/AppHead.svelte';
     import DataTable from '@/components/shared/DataTable.svelte';
+    import PageHeader from '@/components/shared/PageHeader.svelte';
+    import StatusBadge from '@/components/shared/StatusBadge.svelte';
     import { can } from '@/lib/can';
     import { index as groupsRoute } from '@/routes/admin/groups';
 
@@ -26,17 +28,16 @@
 
 <AppHead title="Permissions" />
 <div class="space-y-6 p-4">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <h1 class="text-2xl font-semibold">Permission catalog</h1>
+    <PageHeader title="Permission catalog" description="Permissions define what group members can do. Assign capabilities through group management; restricted capabilities can only be changed by an administrator who holds them.">
+        {#snippet actions()}
         {#if can(page.props.auth.user.permissions, 'groups.view') && can(page.props.auth.user.permissions, 'permissions.assign')}
             <Link href={groupsRoute()} class="text-sm underline">Assign permissions to groups</Link>
         {/if}
-    </div>
-    <p class="text-sm text-muted-foreground">Permissions define what group members can do. Assign capabilities through group management; restricted capabilities can only be changed by an administrator who holds them.</p>
-    <div class="rounded-lg border">
-        <DataTable {table} emptyMessage="No permissions found." filterColumn="slug" filterLabel="Search permissions" filterPlaceholder="Domain or capability" cellClass={(id) => id === 'domain' ? 'capitalize' : ''}>
-            {#snippet header(header)}<FlexRender {header} />{/snippet}
-            {#snippet cell(cell)}{#if cell.column.id === 'slug'}<code>{cell.getValue()}</code>{:else}{cell.getValue()}{/if}{/snippet}
-        </DataTable>
-    </div>
+        {/snippet}
+    </PageHeader>
+    <DataTable {table} emptyMessage="No permissions found." filterColumn="slug" filterLabel="Search permissions" filterPlaceholder="Domain or capability" cellClass={(id) => id === 'domain' ? 'capitalize' : ''}>
+        {#snippet header(header)}<FlexRender {header} />{/snippet}
+        {#snippet cell(cell)}{#if cell.column.id === 'slug'}<code>{cell.getValue()}</code>{:else if cell.column.id === 'status'}<StatusBadge status={cell.row.original.stale ? 'inactive' : cell.row.original.permission ? 'active' : 'pending'} label={String(cell.getValue())} />{:else}{cell.getValue()}{/if}{/snippet}
+    </DataTable>
+    
 </div>

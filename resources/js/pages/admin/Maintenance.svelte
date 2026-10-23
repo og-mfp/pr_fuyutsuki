@@ -4,6 +4,7 @@
     import AppHead from '@/components/AppHead.svelte';
     import InputError from '@/components/InputError.svelte';
     import DataTable from '@/components/shared/DataTable.svelte';
+    import PageHeader from '@/components/shared/PageHeader.svelte';
     import { Button, buttonVariants } from '@/components/ui/button';
     import * as Card from '@/components/ui/card';
     import * as Dialog from '@/components/ui/dialog';
@@ -40,7 +41,7 @@
 
 <AppHead title="Health & Maintenance" />
 <main class="space-y-6 p-4 md:p-6">
-    <div class="flex items-center justify-between"><div><h1 class="text-2xl font-semibold">Health & Maintenance</h1><p class="text-sm text-muted-foreground">Maintenance activation remains CLI-controlled.</p></div><Link href="/admin/configuration"><Button variant="outline">Configuration</Button></Link></div>
+    <PageHeader title="Health & Maintenance" description="Maintenance activation remains CLI-controlled.">{#snippet actions()}<Link href="/admin/configuration"><Button variant="outline">Configuration</Button></Link>{/snippet}</PageHeader>
     <Card.Root><Card.Header><Card.Title>Overview</Card.Title></Card.Header><Card.Content><p>Actual Laravel state: <strong>{active === null ? 'Status unavailable' : active ? 'Maintenance active' : 'Operational'}</strong></p>{#if active}<p>Current reason: {activeReason ?? 'Unknown / untracked maintenance'}</p>{/if}<p>Next scheduled maintenance: {next ? `${next.title} (${next.scheduled_start_at})` : 'None'}</p><p>Last completed: {lastCompleted ?? 'None'}</p><p>Upcoming operations: {upcoming} · History records: {historyCount}</p></Card.Content></Card.Root>
     <Card.Root><Card.Header><Card.Title>Native state reconciliation</Card.Title><Card.Description>Reconciliation records observed state and explanation. It never changes Laravel maintenance mode or invents operation timestamps.</Card.Description></Card.Header><Card.Content class="space-y-3">
         <p>Consistency: <strong>{maintenanceConsistent ? 'Consistent' : maintenanceAcknowledged ? `Inconsistent, reconciled (${maintenanceState})` : `Inconsistent (${maintenanceState})`}</strong></p>

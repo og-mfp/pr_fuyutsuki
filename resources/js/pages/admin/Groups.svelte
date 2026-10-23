@@ -6,9 +6,9 @@
     import { Button } from '@/components/ui/button';
     import { Checkbox } from '@/components/ui/checkbox';
     import DataTable from '@/components/shared/DataTable.svelte';
+    import PageHeader from '@/components/shared/PageHeader.svelte';
+    import FormField from '@/components/shared/FormField.svelte';
     import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-    import { Input } from '@/components/ui/input';
-    import { Label } from '@/components/ui/label';
     import * as ScrollArea from '@/components/ui/scroll-area';
     import { can } from '@/lib/can';
     import { store, update, destroy, permissions as groupPermissions } from '@/routes/admin/groups';
@@ -33,8 +33,8 @@
 
 <AppHead title="Groups" />
 <div class="space-y-6 p-4">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <h1 class="text-2xl font-semibold">Groups</h1>
+    <PageHeader title="Groups">
+        {#snippet actions()}
         {#if can(abilities, 'groups.create')}
             <Dialog bind:open={createOpen}>
                 <DialogTrigger>{#snippet child({ props })}<Button {...props}>Create group</Button>{/snippet}</DialogTrigger>
@@ -42,80 +42,79 @@
                     <DialogTitle>Create group</DialogTitle>
                     <Form {...store.form()} resetOnSuccess onSuccess={() => (createOpen = false)} class="grid gap-3">
                         {#snippet children({ errors, processing })}
-                            <Label for="new-name">Name</Label><Input id="new-name" name="name" required /><InputError message={errors.name} />
-                            <Label for="new-slug">Slug</Label><Input id="new-slug" name="slug" pattern="[a-z0-9]+(-[a-z0-9]+)*" required /><InputError message={errors.slug} />
-                            <Label for="new-description">Description</Label><Input id="new-description" name="description" /><InputError message={errors.description} />
+                            <FormField id="new-name" name="name" label="Name" required error={errors.name} />
+                            <FormField id="new-slug" name="slug" label="Slug" pattern="[a-z0-9]+(-[a-z0-9]+)*" required error={errors.slug} />
+                            <FormField id="new-description" name="description" label="Description" error={errors.description} />
                             <Button type="submit" disabled={processing}>Create</Button>
                         {/snippet}
                     </Form>
                 </DialogContent>
             </Dialog>
         {/if}
-    </div>
+        {/snippet}
+    </PageHeader>
 
-    <div class="rounded-lg border">
-        <DataTable {table} emptyMessage="No groups found." filterColumn="name" filterLabel="Search groups" filterPlaceholder="Name, slug, or description" headClass={(id) => id === 'actions' ? 'text-right' : ''} cellClass={(id) => id === 'name' ? 'font-medium' : id === 'description' ? 'max-w-64 truncate' : ['users', 'permissions'].includes(id) ? 'max-w-48 truncate' : ''} cellTitle={(cell) => ['description', 'users', 'permissions'].includes(cell.column.id) ? String(cell.getValue() ?? '') : undefined}>
-            {#snippet header(header)}<FlexRender {header} />{/snippet}
-            {#snippet cell(cell)}
-                {@const group = cell.row.original}
-                        {#if cell.column.id === 'actions'}<div class="flex justify-end gap-2">
-                            {#if can(abilities, 'groups.update') && (group.slug !== 'super-admin' && group.slug !== 'admin' || page.props.auth.user.groups.includes('super-admin'))}
-                                <Dialog>
-                                    <DialogTrigger>{#snippet child({ props })}<Button {...props} variant="outline" size="sm">Edit</Button>{/snippet}</DialogTrigger>
-                                    <DialogContent>
-                                        <DialogTitle>Edit {group.name}</DialogTitle>
-                                        <Form {...update.form(group.id)} class="grid gap-3">
-                                            {#snippet children({ errors, processing })}
-                                                <Label for="name-{group.id}">Name</Label><Input id="name-{group.id}" name="name" value={group.name} required /><InputError message={errors.name} />
-                                                <Label for="slug-{group.id}">Slug</Label><Input id="slug-{group.id}" name="slug" value={group.slug} readonly={group.slug === 'super-admin'} required /><InputError message={errors.slug} />
-                                                <Label for="description-{group.id}">Description</Label><Input id="description-{group.id}" name="description" value={group.description ?? ''} /><InputError message={errors.description} />
-                                                <Button type="submit" disabled={processing}>Save</Button>
-                                            {/snippet}
-                                        </Form>
-                                    </DialogContent>
-                                </Dialog>
-                            {/if}
-                            {#if can(abilities, 'permissions.assign') && (group.slug !== 'super-admin' && group.slug !== 'admin' || page.props.auth.user.groups.includes('super-admin'))}
-                                <Dialog>
-                                    <DialogTrigger>{#snippet child({ props })}<Button {...props} variant="outline" size="sm">Permissions</Button>{/snippet}</DialogTrigger>
-                                    <DialogContent class="max-h-[90vh] overflow-hidden sm:max-w-2xl">
-                                        <ScrollArea.Root viewportClass="max-h-[calc(90vh-2rem)]">
-                                        <DialogTitle>{group.name} permissions</DialogTitle>
-                                        <Form {...groupPermissions.form(group.id)} class="space-y-3">
-                                            {#snippet children({ errors, processing })}
-                                                {#each permissionDomains as [domain, entries]}
-                                                    <fieldset class="rounded border p-3"><legend class="font-medium capitalize">{domain}</legend><div class="grid gap-2 sm:grid-cols-2">
-                                                        {#each entries ?? [] as permission}
-                                                            <label class="flex items-center gap-2"><Checkbox name="permissions[]" value={String(permission.id)} disabled={!can(abilities, permission.slug)} checked={group.permissions.some((assigned) => assigned.id === permission.id)} /> {permission.name}{!can(abilities, permission.slug) ? ' (restricted)' : ''}</label>
-                                                            {#if !can(abilities, permission.slug) && group.permissions.some((assigned) => assigned.id === permission.id)}
-                                                                <input type="hidden" name="permissions[]" value={permission.id} />
-                                                            {/if}
-                                                        {/each}
-                                                    </div></fieldset>
-                                                {/each}
-                                                <InputError message={errors.permissions} />
-                                                <InputError message={errors.groups} />
-                                                <Button type="submit" disabled={processing}>Save permissions</Button>
-                                            {/snippet}
-                                        </Form>
-                                        </ScrollArea.Root>
-                                    </DialogContent>
-                                </Dialog>
-                            {/if}
-                            {#if can(abilities, 'groups.delete') && !['super-admin', 'admin', 'std-user'].includes(group.slug)}
-                                <Dialog>
-                                    <DialogTrigger>{#snippet child({ props })}<Button {...props} variant="destructive" size="sm">Delete</Button>{/snippet}</DialogTrigger>
-                                    <DialogContent>
-                                        <DialogTitle>Delete {group.name}?</DialogTitle>
-                                        <DialogDescription>Users assigned to this group will lose its permissions.</DialogDescription>
-                                        <Form {...destroy.form(group.id)}>{#snippet children({ errors, processing })}<InputError message={errors.groups} /><Button type="submit" variant="destructive" disabled={processing}>Delete group</Button>{/snippet}</Form>
-                                    </DialogContent>
-                                </Dialog>
-                            {/if}
-                        </div>
-                        {:else if cell.column.id === 'slug'}<code>{group.slug}</code>
-                        {:else}{cell.getValue() ?? '—'}{/if}
-            {/snippet}
-        </DataTable>
-    </div>
+    <DataTable {table} emptyMessage="No groups found." filterColumn="name" filterLabel="Search groups" filterPlaceholder="Name, slug, or description" headClass={(id) => id === 'actions' ? 'text-right' : ''} cellClass={(id) => id === 'name' ? 'font-medium' : id === 'description' ? 'max-w-64 truncate' : ['users', 'permissions'].includes(id) ? 'max-w-48 truncate' : ''} cellTitle={(cell) => ['description', 'users', 'permissions'].includes(cell.column.id) ? String(cell.getValue() ?? '') : undefined}>
+        {#snippet header(header)}<FlexRender {header} />{/snippet}
+        {#snippet cell(cell)}
+            {@const group = cell.row.original}
+                    {#if cell.column.id === 'actions'}<div class="flex justify-end gap-2">
+                        {#if can(abilities, 'groups.update') && (group.slug !== 'super-admin' && group.slug !== 'admin' || page.props.auth.user.groups.includes('super-admin'))}
+                            <Dialog>
+                                <DialogTrigger>{#snippet child({ props })}<Button {...props} variant="outline" size="sm">Edit</Button>{/snippet}</DialogTrigger>
+                                <DialogContent>
+                                    <DialogTitle>Edit {group.name}</DialogTitle>
+                                    <Form {...update.form(group.id)} class="grid gap-3">
+                                        {#snippet children({ errors, processing })}
+                                            <FormField id="name-{group.id}" name="name" label="Name" value={group.name} required error={errors.name} />
+                                            <FormField id="slug-{group.id}" name="slug" label="Slug" value={group.slug} readonly={group.slug === 'super-admin'} required error={errors.slug} />
+                                            <FormField id="description-{group.id}" name="description" label="Description" value={group.description ?? ''} error={errors.description} />
+                                            <Button type="submit" disabled={processing}>Save</Button>
+                                        {/snippet}
+                                    </Form>
+                                </DialogContent>
+                            </Dialog>
+                        {/if}
+                        {#if can(abilities, 'permissions.assign') && (group.slug !== 'super-admin' && group.slug !== 'admin' || page.props.auth.user.groups.includes('super-admin'))}
+                            <Dialog>
+                                <DialogTrigger>{#snippet child({ props })}<Button {...props} variant="outline" size="sm">Permissions</Button>{/snippet}</DialogTrigger>
+                                <DialogContent class="max-h-[90vh] overflow-hidden sm:max-w-2xl">
+                                    <ScrollArea.Root viewportClass="max-h-[calc(90vh-2rem)]">
+                                    <DialogTitle>{group.name} permissions</DialogTitle>
+                                    <Form {...groupPermissions.form(group.id)} class="space-y-3">
+                                        {#snippet children({ errors, processing })}
+                                            {#each permissionDomains as [domain, entries]}
+                                                <fieldset class="rounded border p-3"><legend class="font-medium capitalize">{domain}</legend><div class="grid gap-2 sm:grid-cols-2">
+                                                    {#each entries ?? [] as permission}
+                                                        <label class="flex items-center gap-2"><Checkbox name="permissions[]" value={String(permission.id)} disabled={!can(abilities, permission.slug)} checked={group.permissions.some((assigned) => assigned.id === permission.id)} /> {permission.name}{!can(abilities, permission.slug) ? ' (restricted)' : ''}</label>
+                                                        {#if !can(abilities, permission.slug) && group.permissions.some((assigned) => assigned.id === permission.id)}
+                                                            <input type="hidden" name="permissions[]" value={permission.id} />
+                                                        {/if}
+                                                    {/each}
+                                                </div></fieldset>
+                                            {/each}
+                                            <InputError message={errors.permissions} />
+                                            <InputError message={errors.groups} />
+                                            <Button type="submit" disabled={processing}>Save permissions</Button>
+                                        {/snippet}
+                                    </Form>
+                                    </ScrollArea.Root>
+                                </DialogContent>
+                            </Dialog>
+                        {/if}
+                        {#if can(abilities, 'groups.delete') && !['super-admin', 'admin', 'std-user'].includes(group.slug)}
+                            <Dialog>
+                                <DialogTrigger>{#snippet child({ props })}<Button {...props} variant="destructive" size="sm">Delete</Button>{/snippet}</DialogTrigger>
+                                <DialogContent>
+                                    <DialogTitle>Delete {group.name}?</DialogTitle>
+                                    <DialogDescription>Users assigned to this group will lose its permissions.</DialogDescription>
+                                    <Form {...destroy.form(group.id)}>{#snippet children({ errors, processing })}<InputError message={errors.groups} /><Button type="submit" variant="destructive" disabled={processing}>Delete group</Button>{/snippet}</Form>
+                                </DialogContent>
+                            </Dialog>
+                        {/if}
+                    </div>
+                    {:else if cell.column.id === 'slug'}<code>{group.slug}</code>
+                    {:else}{cell.getValue() ?? '—'}{/if}
+        {/snippet}
+    </DataTable>
 </div>

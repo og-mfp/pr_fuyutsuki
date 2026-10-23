@@ -32,12 +32,12 @@
         <p class="text-sm text-muted-foreground">{component.category}</p>
         <h1 class="text-2xl font-semibold">{component.name}</h1>
         <p class="text-muted-foreground">{component.description}</p>
-        <a
+        {#if !component.slug.startsWith('shared-')}<a
             href={`https://shadcn-svelte.com/docs/components/${component.slug}`}
             class="text-sm underline underline-offset-4"
         >
             Official {component.name} documentation
-        </a>
+        </a>{/if}
     </header>
     <Card.Root>
         <Card.Header>
