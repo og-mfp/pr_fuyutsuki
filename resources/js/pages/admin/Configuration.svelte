@@ -5,6 +5,7 @@
     import { SaveIcon } from '@lucide/svelte';
     import { Form } from '@inertiajs/svelte';
     import AppHead from '@/components/AppHead.svelte';
+    import PageHeader from '@/components/shared/PageHeader.svelte';
     import { AspectRatio } from '@/components/ui/aspect-ratio';
     import { Button } from '@/components/ui/button';
     import * as Card from '@/components/ui/card';
@@ -82,7 +83,7 @@
 
 <AppHead title="Application configuration" />
     <div class="flex flex-col gap-6 p-4 md:p-6">
-        <h1 class="text-2xl font-semibold">Application configuration</h1>
+        <PageHeader title="Application configuration" />
         <nav aria-label="Configuration categories">
             <ButtonGroup.Root>
             {#each Object.keys(settings) as item}

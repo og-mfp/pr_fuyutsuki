@@ -16,9 +16,6 @@ class MaintenanceReconcile extends Command
         try {
             $explanation = $this->option('explanation');
             $operator = $this->option('operator');
-            if (! is_string($explanation) || ($operator !== null && ! is_string($operator))) {
-                throw new \InvalidArgumentException('Explanation and operator identifier must be text.');
-            }
             $record = $service->reconcile($explanation, null, $operator);
             $this->info("Reconciliation #{$record->id} recorded. Native maintenance state was not changed.");
 

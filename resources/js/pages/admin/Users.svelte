@@ -19,14 +19,15 @@
     import { Button } from '@/components/ui/button';
     import { Checkbox } from '@/components/ui/checkbox';
     import DataTable from '@/components/shared/DataTable.svelte';
+    import FormField from '@/components/shared/FormField.svelte';
+    import PageHeader from '@/components/shared/PageHeader.svelte';
+    import StatusBadge from '@/components/shared/StatusBadge.svelte';
     import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
     import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
-    import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
     import * as ScrollArea from '@/components/ui/scroll-area';
     import { can } from '@/lib/can';
     import { store, update, destroy, passwordReset, freeze, unfreeze } from '@/routes/admin/users';
-    import { Title } from '@/components/ui/sheet';
     
 
     type Group = { id: number; name: string; slug?: string; assignable?: boolean };
@@ -65,8 +66,8 @@
 
 <AppHead title="Users" />
 <div class="space-y-6 p-4">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <h1 class="text-2xl font-semibold">Users</h1>
+    <PageHeader title="Users">
+        {#snippet actions()}
         {#if can(permissions, 'users.create')}
             <Dialog bind:open={createOpen}>
                 <DialogTrigger>{#snippet child({ props })}<Button {...props}>Create user</Button>{/snippet}</DialogTrigger>
@@ -75,8 +76,8 @@
                     <DialogHeader><DialogTitle>Create user</DialogTitle><DialogDescription>Add a user and optionally assign their initial groups.</DialogDescription></DialogHeader>
                     <Form {...store.form()} resetOnSuccess onSuccess={() => (createOpen = false)} class="grid gap-3">
                         {#snippet children({ errors, processing })}
-                            <Label for="new-name">Name</Label><Input id="new-name" name="name" required /><InputError message={errors.name} />
-                            <Label for="new-email">Email</Label><Input id="new-email" name="email" type="email" required /><InputError message={errors.email} />
+                            <FormField id="new-name" name="name" label="Name" required error={errors.name} />
+                            <FormField id="new-email" name="email" label="Email" type="email" required error={errors.email} />
                             <Label for="new-password">Password</Label><PasswordInput id="new-password" name="password" passwordrules={passwordRules} required /><InputError message={errors.password} />
                             <Label for="new-confirmation">Confirm password</Label><PasswordInput id="new-confirmation" name="password_confirmation" passwordrules={passwordRules} required />
                             {#if can(permissions, 'permissions.assign')}
@@ -90,7 +91,8 @@
                 </DialogContent>
             </Dialog>
         {/if}
-    </div>
+        {/snippet}
+    </PageHeader>
 
     <DataTable {table} emptyMessage="No users found." filterColumn="name" filterLabel="Search users" filterPlaceholder="Name or email" headClass={(id) => id === 'actions' ? 'text-right' : ''} cellClass={(id) => id === 'name' ? 'font-medium' : ''}>
         {#snippet header(header)}<FlexRender {header} />{/snippet}
@@ -131,7 +133,7 @@
                         <span class="text-sm">{user.latest_security_event ? `${user.latest_security_event}${user.latest_security_at ? ` · ${new Date(user.latest_security_at).toLocaleString()}` : ''}` : 'No recorded events'}</span>
                         {#if can(permissions, 'audit.view')}<Link class="text-sm underline" href={`/admin/activity-logs?category=security&subject=user&subject_id=${user.id}`}>Investigate</Link>{/if}
                     </div>
-                {:else if cell.column.id === 'status'}{cell.getValue()}
+                {:else if cell.column.id === 'status'}<div class="flex flex-wrap gap-1"><StatusBadge status={user.frozen_at ? 'frozen' : 'active'} /><StatusBadge status={user.email_verified_at ? 'active' : 'pending'} label={user.email_verified_at ? 'Verified' : 'Unverified'} /></div>
                 {:else if cell.column.id === 'created_at'}{new Date(user.created_at).toLocaleDateString()}
                 {:else}{cell.getValue()}{/if}
 
@@ -146,8 +148,8 @@
                 <DialogHeader><DialogTitle>Edit {user.name}</DialogTitle><DialogDescription>Update the user account and group assignments.</DialogDescription></DialogHeader>
                 <Form {...update.form(user.id)} onSuccess={() => (editOpen = false)} class="grid gap-3">
                     {#snippet children({ errors, processing })}
-                        <Label for="edit-name">Name</Label><Input id="edit-name" name="name" value={user.name} required /><InputError message={errors.name} />
-                        <Label for="edit-email">Email</Label><Input id="edit-email" name="email" type="email" value={user.email} required /><InputError message={errors.email} />
+                        <FormField id="edit-name" name="name" label="Name" value={user.name} required error={errors.name} />
+                        <FormField id="edit-email" name="email" label="Email" type="email" value={user.email} required error={errors.email} />
                         {#if can(permissions, 'permissions.assign')}
                             <input type="hidden" name="groups_present" value="1" />
                             <fieldset><legend class="font-medium">Groups</legend><div class="flex flex-wrap gap-3">{#each groups as group}<label class="flex items-center gap-2"><Checkbox name="groups[]" value={String(group.id)} disabled={!group.assignable} checked={user.groups.some((assigned) => assigned.id === group.id)} /> {group.name}{!group.assignable ? ' (restricted)' : ''}</label>{#if !group.assignable && user.groups.some((assigned) => assigned.id === group.id)}<input type="hidden" name="groups[]" value={group.id} />{/if}{/each}</div></fieldset>

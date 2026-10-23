@@ -33,9 +33,6 @@ class MaintenanceBegin extends Command
             }
             $reason = $this->option('reason');
             $operator = $this->option('operator');
-            if ($operator !== null && ! is_string($operator)) {
-                throw new \InvalidArgumentException('Operator identifier must be text.');
-            }
             $service->begin($window, (is_string($reason) ? $reason : '') ?: ($window->reason ?? ''), $emergency, $operator, (bool) $this->option('override'));
             $this->info('Maintenance mode activated.');
 

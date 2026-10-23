@@ -49,7 +49,8 @@
         <main
             class="flex w-full max-w-[335px] flex-col-reverse overflow-hidden rounded-lg lg:max-w-4xl lg:flex-row"
         >
-            <div
+        <h1 class="font-medium text-[#706f6c] dark:text-[#A1A09A]">pr_fuyutsuki_vdev</h1>
+            <!-- <div
                 class="flex-1 rounded-br-lg rounded-bl-lg bg-white p-6 pb-12 text-[13px] leading-5 shadow-[inset_0px_0px_0px_1px_rgba(26,26,0,0.16)] lg:rounded-tl-lg lg:rounded-br-none lg:p-20 dark:bg-[#161615] dark:text-[#EDEDEC] dark:shadow-[inset_0px_0px_0px_1px_#fffaed2d]"
             >
                 <h1 class="mb-1 font-medium">Let's get started</h1>
@@ -144,12 +145,12 @@
                         </a>
                     </li>
                 </ul>
-            </div>
-            <div
+            </div> -->
+            <!-- <div
                 class="bg-[#fff2f2] dark:bg-[#1D0002] relative lg:-ml-px -mb-px lg:mb-0 rounded-t-lg lg:rounded-t-none lg:rounded-r-lg aspect-[335/364] lg:aspect-auto w-full lg:w-[438px] shrink-0 overflow-hidden"
-            >
+            > -->
                 <!-- Laravel Logo -->
-                <svg
+                <!-- <svg
                     class="w-full text-[#F53003] dark:text-[#F61500] transition-all translate-y-0 opacity-100 max-w-none duration-750 starting:opacity-0 motion-safe:starting:translate-y-6"
                     viewBox="0 0 438 104"
                     fill="none"
@@ -183,10 +184,10 @@
                         d="M376.571 30.3656C356.603 30.3656 340.797 46.8497 340.797 67.1828C340.797 89.6597 356.094 104 378.661 104C391.29 104 399.354 99.1488 409.206 88.5848L398.189 80.0226C398.183 80.031 389.874 90.9895 377.468 90.9895C363.048 90.9895 356.977 79.3111 356.977 73.269H411.075C413.917 50.1328 398.775 30.3656 376.571 30.3656ZM357.02 61.0967C357.145 59.7487 359.023 43.3761 376.442 43.3761C393.861 43.3761 395.978 59.7464 396.099 61.0967H357.02Z"
                         fill="currentColor"
                     />
-                </svg>
+                </svg> -->
 
                 <!-- 13 -->
-                <svg
+                <!-- <svg
                     class="w-[438px] max-w-none relative -mt-[6.6rem] -ml-8 lg:ml-0 [--stroke-color:#1B1B18] dark:[--stroke-color:#FF750F]"
                     viewBox="0 0 440 392"
                     fill="none"
@@ -434,8 +435,8 @@
                 </svg>
                 <div
                     class="absolute inset-0 rounded-t-lg lg:rounded-t-none lg:rounded-r-lg shadow-[inset_0px_0px_0px_1px_rgba(26,26,0,0.16)] dark:shadow-[inset_0px_0px_0px_1px_#fffaed2d]"
-                ></div>
-            </div>
+                ></div> -->
+            <!-- </div> -->
         </main>
     </div>
     <div class="hidden h-14.5 lg:block"></div>

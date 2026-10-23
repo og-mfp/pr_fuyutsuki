@@ -1,6 +1,7 @@
 <script lang="ts">
     import { Link, page } from '@inertiajs/svelte';
     import AppHead from '@/components/AppHead.svelte';
+    import PageHeader from '@/components/shared/PageHeader.svelte';
     import { can } from '@/lib/can';
     import { index as users } from '@/routes/admin/users';
     import { index as groups } from '@/routes/admin/groups';
@@ -11,7 +12,7 @@
 
 <AppHead title="Administration" />
 <div class="space-y-4 p-4">
-    <h1 class="text-2xl font-semibold">Administration</h1>
+    <PageHeader title="Administration" />
     <nav class="flex gap-4" aria-label="Administration">
         <Link href="/admin/ui">UI components</Link>
         {#if can(abilities, 'users.view')}<Link href={users()}>Users</Link>{/if}

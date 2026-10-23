@@ -20,7 +20,7 @@
     import InputError from '@/components/InputError.svelte';
     import TextLink from '@/components/TextLink.svelte';
     import { Button } from '@/components/ui/button';
-    import { Input } from '@/components/ui/input';
+    import FormField from '@/components/shared/FormField.svelte';
     import { Label } from '@/components/ui/label';
     import { Textarea } from '@/components/ui/textarea';
     import { send } from '@/routes/verification';
@@ -46,34 +46,8 @@
         options={{ preserveScroll: true }}
     >
         {#snippet children({ errors, processing })}
-            <div class="grid gap-2">
-                <Label for="name">Name</Label>
-                <Input
-                    id="name"
-                    name="name"
-                    class="mt-1 block w-full"
-                    value={user.name}
-                    required
-                    autocomplete="name"
-                    placeholder="Full name"
-                />
-                <InputError class="mt-2" message={errors.name} />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="email">Email address</Label>
-                <Input
-                    id="email"
-                    type="email"
-                    name="email"
-                    class="mt-1 block w-full"
-                    value={user.email}
-                    required
-                    autocomplete="username"
-                    placeholder="Email address"
-                />
-                <InputError class="mt-2" message={errors.email} />
-            </div>
+            <FormField name="name" label="Name" value={user.name} required autocomplete="name" placeholder="Full name" error={errors.name} />
+            <FormField name="email" label="Email address" type="email" value={user.email} required autocomplete="username" placeholder="Email address" error={errors.email} />
 
             {#if Boolean(page.props.mustVerifyEmail) && !user.email_verified_at}
                 <div>
@@ -116,31 +90,15 @@
             options={{ preserveScroll: true }}
         >
             {#snippet children({ errors, processing, wasSuccessful })}
-                <div class="grid gap-2">
-                    <Label for="full_name">Full Name</Label>
-                    <Input id="full_name" name="full_name" value={personalInformation.full_name} autocomplete="name" />
-                    <InputError message={errors.full_name} />
-                </div>
-                <div class="grid gap-2">
-                    <Label for="date_of_birth">Date of Birth</Label>
-                    <Input id="date_of_birth" name="date_of_birth" type="date" value={personalInformation.date_of_birth} />
-                    <InputError message={errors.date_of_birth} />
-                </div>
+                <FormField name="full_name" label="Full Name" value={personalInformation.full_name} autocomplete="name" error={errors.full_name} />
+                <FormField name="date_of_birth" label="Date of Birth" type="date" value={personalInformation.date_of_birth} error={errors.date_of_birth} />
                 <div class="grid gap-2">
                     <Label for="address">Address</Label>
                     <Textarea id="address" name="address" value={personalInformation.address} autocomplete="street-address" />
                     <InputError message={errors.address} />
                 </div>
-                <div class="grid gap-2">
-                    <Label for="primary_phone">Primary Phone Number</Label>
-                    <Input id="primary_phone" name="primary_phone" type="tel" value={personalInformation.primary_phone} autocomplete="tel" />
-                    <InputError message={errors.primary_phone} />
-                </div>
-                <div class="grid gap-2">
-                    <Label for="secondary_phone">Secondary Phone Number</Label>
-                    <Input id="secondary_phone" name="secondary_phone" type="tel" value={personalInformation.secondary_phone} />
-                    <InputError message={errors.secondary_phone} />
-                </div>
+                <FormField name="primary_phone" label="Primary Phone Number" type="tel" value={personalInformation.primary_phone} autocomplete="tel" error={errors.primary_phone} />
+                <FormField name="secondary_phone" label="Secondary Phone Number" type="tel" value={personalInformation.secondary_phone} error={errors.secondary_phone} />
                 <div class="flex items-center gap-4">
                     <Button type="submit" disabled={processing}>{processing ? 'Saving…' : 'Save personal information'}</Button>
                     {#if wasSuccessful}<p role="status" class="text-sm text-green-600 dark:text-green-500">Personal information saved.</p>{/if}

@@ -16,9 +16,6 @@ class MaintenanceEnd extends Command
         try {
             $summary = $this->option('summary');
             $operator = $this->option('operator');
-            if (! is_string($summary) || ($operator !== null && ! is_string($operator))) {
-                throw new \InvalidArgumentException('Summary and operator identifier must be text.');
-            }
             $service->end($summary, $operator);
             $this->info('Maintenance ended.');
 
