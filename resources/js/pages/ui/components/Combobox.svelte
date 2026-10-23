@@ -18,7 +18,7 @@
         { value: 'typescript', label: 'TypeScript' },
     ];
     let value = $state('');
-<\\x2fscript>
+<\x2fscript>
 
 <Select.Searchable
     {options}
