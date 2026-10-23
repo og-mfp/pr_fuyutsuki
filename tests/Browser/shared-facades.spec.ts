@@ -83,8 +83,12 @@ test('form field links validation and submits native form data; migrated pages r
         page.locator('table [data-slot="badge"]').first(),
     ).toBeVisible();
     await page.goto('/admin/permissions');
-    await expect(page.getByRole('heading', { name: 'Permission catalog', level: 1 })).toBeVisible();
-    await expect(page.locator('table [data-slot="badge"]').first()).toBeVisible();
+    await expect(
+        page.getByRole('heading', { name: 'Permission catalog', level: 1 }),
+    ).toBeVisible();
+    await expect(
+        page.locator('table [data-slot="badge"]').first(),
+    ).toBeVisible();
     await page.goto('/admin/activity-logs');
     await expect(page.getByRole('textbox', { name: 'Event' })).toBeVisible();
 });
