@@ -26,7 +26,7 @@
             </Primitive.Item>
         {/each}
     </Primitive.Root>
-{:else}
+{:else if props.type === 'multiple'}
     <Primitive.Root type="multiple" value={props.value ?? props.defaultValue} onValueChange={props.onValueChange} class={cn(props.class)}>
         {#each props.items as item (item.value)}
             <Primitive.Item value={item.value} disabled={item.disabled}>
