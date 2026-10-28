@@ -14,15 +14,17 @@ use Inertia\Response;
 
 class MaintenanceWindowController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
         Gate::authorize('manage-system-settings');
-        $windows = MaintenanceWindow::with(['creator:id,name', 'starter:id,name', 'completer:id,name'])->latest('scheduled_start_at')->paginate(15)->through(function (MaintenanceWindow $window) {
+        $timezone = $request->user()->timezone;
+        $dateTimeFormat = $request->user()->date_format.' '.$request->user()->time_format.' T';
+        $windows = MaintenanceWindow::with(['creator:id,name', 'starter:id,name', 'completer:id,name'])->latest('scheduled_start_at')->paginate(15)->through(function (MaintenanceWindow $window) use ($timezone, $dateTimeFormat) {
             return [...$window->toArray(),
-                'start_local' => $window->scheduled_start_at->timezone(config('app.timezone'))->format('Y-m-d\\TH:i'),
-                'end_local' => $window->scheduled_end_at->timezone(config('app.timezone'))->format('Y-m-d\\TH:i'),
-                'scheduled_display' => $window->scheduled_start_at->timezone(config('app.timezone'))->format('Y-m-d H:i T').' – '.$window->scheduled_end_at->timezone(config('app.timezone'))->format('Y-m-d H:i T'),
-                'actual_display' => ($window->started_at?->timezone(config('app.timezone'))->format('Y-m-d H:i T') ?? '—').' – '.($window->ended_at?->timezone(config('app.timezone'))->format('Y-m-d H:i T') ?? '—'),
+                'start_local' => $window->scheduled_start_at->timezone($timezone)->format('Y-m-d\\TH:i'),
+                'end_local' => $window->scheduled_end_at->timezone($timezone)->format('Y-m-d\\TH:i'),
+                'scheduled_display' => $window->scheduled_start_at->timezone($timezone)->format($dateTimeFormat).' – '.$window->scheduled_end_at->timezone($timezone)->format($dateTimeFormat),
+                'actual_display' => ($window->started_at?->timezone($timezone)->format($dateTimeFormat) ?? '—').' – '.($window->ended_at?->timezone($timezone)->format($dateTimeFormat) ?? '—'),
             ];
         });
         $mode = app(ApplicationHealthService::class)->maintenanceStatus();
@@ -44,15 +46,15 @@ class MaintenanceWindowController extends Controller
                 'command' => $nativeEvent->command,
                 'exit_code' => $nativeEvent->exit_code,
                 'actual_active' => $nativeEvent->actual_active,
-                'observed_at' => $nativeEvent->observed_at->timezone(config('app.timezone'))->format('Y-m-d H:i T'),
+                'observed_at' => $nativeEvent->observed_at->timezone($timezone)->format($dateTimeFormat),
             ] : null,
             'lastReconciliation' => $reconciliation ? [
                 'explanation' => $reconciliation->explanation,
-                'observed_at' => $reconciliation->observed_at->timezone(config('app.timezone'))->format('Y-m-d H:i T'),
+                'observed_at' => $reconciliation->observed_at->timezone($timezone)->format($dateTimeFormat),
                 'operator' => $reconciliation->operator_identifier ?? $reconciliation->reconciler->name ?? 'CLI operator not identified',
             ] : null,
-            'next' => $next ? ['title' => $next->title, 'scheduled_start_at' => $next->scheduled_start_at->timezone(config('app.timezone'))->format('Y-m-d H:i T')] : null,
-            'lastCompleted' => MaintenanceWindow::where('status', 'completed')->latest('ended_at')->value('ended_at')?->timezone(config('app.timezone'))->format('Y-m-d H:i T'),
+            'next' => $next ? ['title' => $next->title, 'scheduled_start_at' => $next->scheduled_start_at->timezone($timezone)->format($dateTimeFormat)] : null,
+            'lastCompleted' => MaintenanceWindow::where('status', 'completed')->latest('ended_at')->value('ended_at')?->timezone($timezone)->format($dateTimeFormat),
             'historyCount' => MaintenanceWindow::whereIn('status', ['completed', 'cancelled', 'failed'])->count(),
         ]);
     }
@@ -61,7 +63,7 @@ class MaintenanceWindowController extends Controller
     {
         Gate::authorize('manage-system-settings');
         $request->validate(['current_password' => ['required', 'current_password']]);
-        $service->create($this->validated($request), $request->user());
+        $service->create($this->validated($request), $request->user(), $request->user()->timezone);
 
         return back();
     }
@@ -70,7 +72,7 @@ class MaintenanceWindowController extends Controller
     {
         Gate::authorize('manage-system-settings');
         $request->validate(['current_password' => ['required', 'current_password']]);
-        $service->update($window, $this->validated($request), $request->user());
+        $service->update($window, $this->validated($request), $request->user(), $request->user()->timezone);
 
         return back();
     }

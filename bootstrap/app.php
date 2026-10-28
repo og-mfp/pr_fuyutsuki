@@ -7,6 +7,7 @@ use App\Http\Middleware\RejectFrozenSession;
 use App\Http\Middleware\RequireConfiguredEmailVerification;
 use App\Http\Middleware\RestrictConcurrentSessions;
 use App\Http\Middleware\SetSessionLifetime;
+use App\Http\Middleware\SetUserLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -27,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
             ExpireRiskChallenge::class,
             RejectFrozenSession::class,
             RestrictConcurrentSessions::class,
+            SetUserLocale::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,

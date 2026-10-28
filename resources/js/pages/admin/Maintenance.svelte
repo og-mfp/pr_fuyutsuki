@@ -59,7 +59,7 @@
     </Card.Content></Card.Root>
 
     <section class="flex flex-wrap items-center justify-between gap-3">
-        <div><h2 class="text-xl font-semibold">Maintenance schedules</h2><p class="text-sm text-muted-foreground">Times use configured application timezone; application stores UTC.</p></div>
+        <div><h2 class="text-xl font-semibold">Maintenance schedules</h2><p class="text-sm text-muted-foreground">Times use your profile timezone; the application stores UTC.</p></div>
         <Dialog.Root bind:open={createOpen}>
             <Dialog.Trigger class={buttonVariants({ variant: 'outline' })}>Schedule maintenance</Dialog.Trigger>
             <Dialog.Content class="max-h-[90vh] overflow-hidden sm:max-w-2xl">

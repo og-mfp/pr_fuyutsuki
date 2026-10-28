@@ -151,10 +151,10 @@ class MaintenanceManagementService
     }
 
     /** @param array<string, mixed> $data */
-    public function create(array $data, ?User $actor): MaintenanceWindow
+    public function create(array $data, ?User $actor, string $timezone = 'UTC'): MaintenanceWindow
     {
-        $start = now()->parse($data['scheduled_start_at'], config('app.timezone'))->utc();
-        $end = now()->parse($data['scheduled_end_at'], config('app.timezone'))->utc();
+        $start = now()->parse($data['scheduled_start_at'], $timezone)->utc();
+        $end = now()->parse($data['scheduled_end_at'], $timezone)->utc();
         if ($start->isPast()) {
             throw ValidationException::withMessages(['scheduled_start_at' => 'Start time must be in the future.']);
         }
@@ -169,11 +169,11 @@ class MaintenanceManagementService
     }
 
     /** @param array<string, mixed> $data */
-    public function update(MaintenanceWindow $window, array $data, User $actor): void
+    public function update(MaintenanceWindow $window, array $data, User $actor, string $timezone = 'UTC'): void
     {
         abort_unless($window->status === 'scheduled' && $window->scheduled_start_at->isFuture(), 409);
-        $start = now()->parse($data['scheduled_start_at'], config('app.timezone'))->utc();
-        $end = now()->parse($data['scheduled_end_at'], config('app.timezone'))->utc();
+        $start = now()->parse($data['scheduled_start_at'], $timezone)->utc();
+        $end = now()->parse($data['scheduled_end_at'], $timezone)->utc();
         if ($end->lessThanOrEqualTo($start)) {
             throw ValidationException::withMessages(['scheduled_end_at' => 'End must be after start.']);
         }

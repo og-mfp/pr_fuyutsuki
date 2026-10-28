@@ -78,6 +78,19 @@ class MaintenanceManagementTest extends TestCase
         $this->assertDatabaseHas('maintenance_windows', ['id' => $first->id, 'status' => 'completed']);
     }
 
+    public function test_maintenance_schedule_uses_user_timezone_and_stores_utc(): void
+    {
+        $start = Carbon::now('Asia/Jakarta')->addHours(3)->startOfMinute();
+        $window = app(MaintenanceManagementService::class)->create([
+            'title' => 'Timezone check', 'type' => 'deployment', 'reason' => 'Test', 'public_message' => 'Test',
+            'scheduled_start_at' => $start->format('Y-m-d H:i'),
+            'scheduled_end_at' => $start->copy()->addHour()->format('Y-m-d H:i'), 'published' => false,
+        ], User::factory()->create(), 'Asia/Jakarta');
+
+        $this->assertSame('UTC', config('app.timezone'));
+        $this->assertTrue($window->scheduled_start_at->equalTo($start->utc()));
+    }
+
     public function test_published_upcoming_announcement_is_shared_without_internal_reason(): void
     {
         MaintenanceWindow::create([

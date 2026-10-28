@@ -63,6 +63,7 @@ class HandleInertiaRequests extends Middleware
                     'id' => $user->id,
                     'name' => $user->name,
                     'email' => $user->email,
+                    'localization' => $user->only(['language', 'timezone', 'date_format', 'time_format', 'number_format', 'currency', 'currency_display']),
                     'email_verified_at' => $user->email_verified_at,
                     'two_factor_enabled' => (bool) $user->two_factor_confirmed_at,
                     'groups' => $user->groups()->pluck('slug'),

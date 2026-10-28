@@ -69,15 +69,6 @@ class SettingsRegistry
                 'retry_after' => ['integer', 300, ['required', 'integer', 'between:0,86400']],
                 'announcement_lead_hours' => ['integer', 24, ['required', 'integer', 'between:1,720']],
             ],
-            'localization' => [
-                'language' => ['string', 'en', ['required', Rule::in(['en', 'id'])]],
-                'timezone' => ['string', 'UTC', ['required', 'timezone']],
-                'date_format' => ['string', 'Y-m-d', ['required', Rule::in(['Y-m-d', 'd/m/Y', 'm/d/Y'])]],
-                'time_format' => ['string', 'H:i', ['required', Rule::in(['H:i', 'h:i A'])]],
-                'number_format' => ['string', '1,234.56', ['required', Rule::in(['1,234.56', '1.234,56', '1 234,56'])]],
-                'currency' => ['string', 'USD', ['required', 'string', 'size:3', 'alpha', 'uppercase']],
-                'currency_display' => ['string', 'symbol', ['required', Rule::in(['symbol', 'code'])]],
-            ],
         ] as $category => $settings) {
             foreach ($settings as $key => [$type, $default, $rules]) {
                 $this->register($category.'.'.$key, $category, $type, $default, $rules, in_array($category, ['authentication', 'users', 'security', 'health_maintenance'], true));

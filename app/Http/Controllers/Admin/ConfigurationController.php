@@ -34,7 +34,6 @@ class ConfigurationController extends Controller
         return Inertia::render('admin/Configuration', [
             'settings' => $values,
             'minimumPasswordLength' => app()->isProduction() ? 12 : 8,
-            'timezones' => \DateTimeZone::listIdentifiers(),
             'health' => $health->snapshot(),
         ]);
     }

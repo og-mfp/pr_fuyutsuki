@@ -4,7 +4,6 @@ namespace Tests\Feature\Settings;
 
 use App\Models\Group;
 use App\Models\User;
-use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -45,22 +44,23 @@ class ProfileUpdateTest extends TestCase
 
         $this->actingAs($user)->patch(route('profile.personal-information.update'), $data)
             ->assertSessionHasNoErrors()->assertRedirect(route('profile.edit'));
-        $this->assertDatabaseHas('user_profiles', [
-            'user_id' => $user->id,
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'full_name' => $data['full_name'],
             'full_name' => $data['full_name'],
             'address' => $data['address'],
             'primary_phone' => $data['primary_phone'],
             'secondary_phone' => $data['secondary_phone'],
         ]);
-        $this->assertSame('1990-05-12', $user->profile()->firstOrFail()->date_of_birth->toDateString());
+        $this->assertSame('1990-05-12', $user->fresh()->date_of_birth->toDateString());
 
         $this->patch(route('profile.personal-information.update'), ['full_name' => 'Updated', ...array_slice($data, 1)])
             ->assertSessionHasNoErrors();
-        $this->assertSame('Updated', $user->profile()->firstOrFail()->full_name);
+        $this->assertSame('Updated', $user->fresh()->full_name);
 
         $this->patch(route('profile.personal-information.update'), array_fill_keys(array_keys($data), null))
             ->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('user_profiles', ['user_id' => $user->id, 'full_name' => null, 'primary_phone' => null]);
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'full_name' => null, 'primary_phone' => null]);
     }
 
     public function test_personal_information_rejects_future_dates_and_invalid_phone_numbers(): void
@@ -87,7 +87,7 @@ class ProfileUpdateTest extends TestCase
             'full_name' => 'Private Name', 'user_id' => $user->id + 1,
         ])->assertSessionHasNoErrors();
 
-        $this->assertSame($user->id, $user->profile()->firstOrFail()->user_id);
+        $this->assertSame('Private Name', $user->fresh()->full_name);
         $this->assertSame('secret', $user->fresh()->two_factor_secret);
         $this->assertNull($user->fresh()->frozen_at);
         $this->assertSame($password, $user->fresh()->password);
@@ -95,15 +95,6 @@ class ProfileUpdateTest extends TestCase
 
         auth()->logout();
         $this->patch(route('profile.personal-information.update'), ['full_name' => 'No'])->assertRedirect(route('login'));
-    }
-
-    public function test_profile_user_id_is_unique(): void
-    {
-        $user = User::factory()->create();
-        $user->profile()->create(['full_name' => 'First']);
-
-        $this->expectException(QueryException::class);
-        $user->profile()->create(['full_name' => 'Second']);
     }
 
     public function test_profile_information_can_be_updated()

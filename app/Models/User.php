@@ -10,7 +10,6 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -34,10 +33,15 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'password'])]
+#[Fillable(['name', 'email', 'password', 'full_name', 'date_of_birth', 'address', 'primary_phone', 'secondary_phone', 'language', 'timezone', 'date_format', 'time_format', 'number_format', 'currency', 'currency_display'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
+    protected $attributes = [
+        'language' => 'en', 'timezone' => 'UTC', 'date_format' => 'Y-m-d', 'time_format' => 'H:i',
+        'number_format' => '1,234.56', 'currency' => 'USD', 'currency_display' => 'symbol',
+    ];
+
     /** @use HasFactory<UserFactory> */
     use HasFactory, LogsActivity, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
@@ -58,12 +62,6 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function trustedDevices(): HasMany
     {
         return $this->hasMany(TrustedDevice::class);
-    }
-
-    /** @return HasOne<UserProfile, $this> */
-    public function profile(): HasOne
-    {
-        return $this->hasOne(UserProfile::class);
     }
 
     public function hasPermission(string $slug): bool
@@ -92,6 +90,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     {
         return [
             'email_verified_at' => 'datetime',
+            'date_of_birth' => 'date',
             'frozen_at' => 'datetime',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',

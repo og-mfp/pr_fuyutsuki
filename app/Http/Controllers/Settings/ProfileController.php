@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Inertia\Response;
+use Illuminate\Validation\Rule;
 
 class ProfileController extends Controller
 {
@@ -21,25 +22,48 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): Response
     {
-        $profile = $request->user()->profile;
+        $user = $request->user();
 
         return Inertia::render('settings/Profile', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail
                 && app(SettingsService::class)->get('users.email_confirmation_required'),
             'status' => $request->session()->get('status'),
             'personalInformation' => [
-                'full_name' => $profile->full_name ?? '',
-                'date_of_birth' => $profile?->date_of_birth?->toDateString() ?? '',
-                'address' => $profile->address ?? '',
-                'primary_phone' => $profile->primary_phone ?? '',
-                'secondary_phone' => $profile->secondary_phone ?? '',
+                'full_name' => $user->full_name ?? '',
+                'date_of_birth' => $user->date_of_birth?->toDateString() ?? '',
+                'address' => $user->address ?? '',
+                'primary_phone' => $user->primary_phone ?? '',
+                'secondary_phone' => $user->secondary_phone ?? '',
             ],
         ]);
     }
 
+    public function editLocalization(Request $request): Response
+    {
+        return Inertia::render('settings/Localization', [
+            'localization' => $request->user()->only(['language', 'timezone', 'date_format', 'time_format', 'number_format', 'currency', 'currency_display']),
+            'timezones' => \DateTimeZone::listIdentifiers(),
+        ]);
+    }
+
+    public function updateLocalization(Request $request): RedirectResponse
+    {
+        $request->user()->update($request->validate([
+            'language' => ['required', 'in:en,id'],
+            'timezone' => ['required', 'timezone'],
+            'date_format' => ['required', 'in:Y-m-d,d/m/Y,m/d/Y'],
+            'time_format' => ['required', 'in:H:i,h:i A'],
+            'number_format' => ['required', Rule::in(['1,234.56', '1.234,56', '1 234,56'])],
+            'currency' => ['required', 'string', 'size:3', 'alpha', 'uppercase'],
+            'currency_display' => ['required', 'in:symbol,code'],
+        ]));
+
+        return to_route('localization.edit');
+    }
+
     public function updatePersonalInformation(PersonalInformationUpdateRequest $request): RedirectResponse
     {
-        $request->user()->profile()->updateOrCreate([], $request->validated());
+        $request->user()->update($request->validated());
 
         activity('users')->event('profile.personal-information-updated')
             ->causedBy($request->user())->performedOn($request->user())

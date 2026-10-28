@@ -46,20 +46,21 @@ class ApplicationConfigurationTest extends TestCase
         $this->assertSame('Fuyutsuki', $settings->get('general.display_name'));
     }
 
-    public function test_localization_settings_are_available_and_validate_timezones(): void
+    public function test_localization_preferences_are_per_user_and_validate_timezones(): void
     {
-        $super = User::factory()->create();
-        $super->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
-        $this->actingAs($super)->get(route('admin.configuration.index'))
-            ->assertInertia(fn ($page) => $page->where('settings.localization.language', 'en')->has('timezones'));
+        $user = User::factory()->create();
+        $this->actingAs($user)->get(route('localization.edit'))
+            ->assertInertia(fn ($page) => $page->where('localization.language', 'en')->has('timezones'));
 
-        $this->put(route('admin.configuration.update', 'localization'), [
+        $this->patch(route('localization.update'), [
             'language' => 'id', 'timezone' => 'Asia/Jakarta', 'date_format' => 'd/m/Y',
             'time_format' => 'H:i', 'number_format' => '1.234,56', 'currency' => 'IDR',
             'currency_display' => 'code',
         ])->assertRedirect()->assertSessionHasNoErrors();
-        $this->assertSame('Asia/Jakarta', app(SettingsService::class)->get('localization.timezone'));
-        $this->put(route('admin.configuration.update', 'localization'), ['timezone' => 'Not/A_Timezone'])
+        $this->assertSame('Asia/Jakarta', $user->fresh()->timezone);
+        $other = User::factory()->create();
+        $this->assertSame('UTC', $other->timezone);
+        $this->patch(route('localization.update'), ['timezone' => 'Not/A_Timezone'])
             ->assertSessionHasErrors('timezone');
     }
 

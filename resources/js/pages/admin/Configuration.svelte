@@ -22,7 +22,7 @@
     import PasswordInput from '@/components/PasswordInput.svelte';
 
     type Value = string | number | boolean;
-    let { settings, timezones, minimumPasswordLength, health }: { settings: Record<string, Record<string, Value>>; timezones: string[]; minimumPasswordLength: number; health: { application: string; database: string; cache: string; queue: string; maintenance: { active: boolean | null; driver: string; store: string; reason: string | null; activated_at: string | null; actor: string | null } } } = $props();
+    let { settings, minimumPasswordLength, health }: { settings: Record<string, Record<string, Value>>; minimumPasswordLength: number; health: { application: string; database: string; cache: string; queue: string; maintenance: { active: boolean | null; driver: string; store: string; reason: string | null; activated_at: string | null; actor: string | null } } } = $props();
     let category = $state('general');
     let values = $state<Record<string, Value>>({});
     let changed = $state(false);
@@ -35,20 +35,12 @@
     const sensitive = $derived(category === 'authentication' || category === 'users' || category === 'health_maintenance');
     const labels: Record<string, string> = {
         general: 'General',
-        authentication: 'Authentication & Security', users: 'User management', localization: 'Localization', notifications: 'Notifications', health_maintenance: 'Health & Maintenance',
+        authentication: 'Authentication & Security', users: 'User management', notifications: 'Notifications', health_maintenance: 'Health & Maintenance',
     };
     const choices: Record<string, string[]> = {
         'general.default_landing_page': ['welcome', 'dashboard'],
         'general.admin_theme': ['system', 'light', 'dark'],
-        'localization.language': ['en', 'id'],
-        'localization.date_format': ['Y-m-d', 'd/m/Y', 'm/d/Y'],
-        'localization.time_format': ['H:i', 'h:i A'],
-        'localization.number_format': ['1,234.56', '1.234,56', '1 234,56'],
-        'localization.currency_display': ['symbol', 'code'],
     };
-    const timezoneOptions = $derived(
-        [...new Set(['UTC', ...timezones])].map((timezone) => ({ value: timezone, label: timezone })),
-    );
     function selectImage(key: string, event: Event) {
         const file = (event.currentTarget as HTMLInputElement).files?.[0];
         if (!file) return;
@@ -320,73 +312,6 @@
                                 </Field.Field>
                             </Field.Group></Card.Content>
                         </Card.Root>
-                    {:else if category === 'localization'}
-                        <div class="columns-1 gap-6 md:columns-2">
-                            <Card.Root class="mb-6 w-full break-inside-avoid">
-                                <Card.Header><Card.Title>Language management</Card.Title><Card.Description>Choose the language used by the system.</Card.Description></Card.Header>
-                                <Card.Content><Field.Field data-invalid={!!errors.language}>
-                                    <Field.Label for="language">System language</Field.Label>
-                                    <Select.Root type="single" name="language" items={[{ value: 'en', label: 'English' }, { value: 'id', label: 'Bahasa Indonesia' }]} value={String(values.language ?? '')} onValueChange={(value) => { values.language = value; changed = true; }}><Select.Trigger id="language" class="w-full" aria-invalid={!!errors.language}><Select.Value placeholder="Select an option" /></Select.Trigger><Select.Content><Select.Group>
-                                        <Select.Item value="en" label="English">English</Select.Item><Select.Item value="id" label="Bahasa Indonesia">Bahasa Indonesia</Select.Item>
-                                    </Select.Group></Select.Content></Select.Root>
-                                    {#if errors.language}<Field.Error>{errors.language}</Field.Error>{/if}
-                                    </Field.Field>
-                                </Card.Content>
-                            </Card.Root>
-                            <Card.Root>
-                                <Card.Header><Card.Title>Date and time</Card.Title><Card.Description>Set the system timezone and display formats.</Card.Description></Card.Header>
-                                <Card.Content><Field.Group>
-                                    <Field.Field data-invalid={!!errors.timezone}>
-                                        <Field.Label for="timezone">Timezone</Field.Label>
-                                        <Select.Searchable
-                                            id="timezone"
-                                            options={timezoneOptions}
-                                            value={String(values.timezone ?? '')}
-                                            onValueChange={(value) => { values.timezone = value; changed = true; }}
-                                            name="timezone"
-                                            placeholder="Select a timezone"
-                                            searchPlaceholder="Search timezones"
-                                            aria-invalid={!!errors.timezone}
-                                        />
-                                        {#if errors.timezone}<Field.Error>{errors.timezone}</Field.Error>{/if}
-                                    </Field.Field>
-                                    <div class="grid grid-cols-2 gap-2">
-                                        {#each [['date_format', 'Date format'], ['time_format', 'Time format']] as [key, label]}
-                                        <Field.Field data-invalid={!!errors[key]}>
-                                            <Field.Label for={key}>{label}</Field.Label>
-                                            <Select.Root type="single" name={key} items={choices[`localization.${key}`].map((value) => ({ value, label: value }))} value={String(values[key] ?? '')} onValueChange={(value) => { values[key] = value; changed = true; }}>
-                                                <Select.Trigger id={key} class="w-full" aria-invalid={!!errors[key]}><Select.Value placeholder="Select an option" /></Select.Trigger><Select.Content><Select.Group>
-                                                    {#each choices[`localization.${key}`] as option}<Select.Item value={option} label={option}>{option}</Select.Item>{/each}
-                                                </Select.Group></Select.Content>
-                                            </Select.Root>
-                                            {#if errors[key]}<Field.Error>{errors[key]}</Field.Error>{/if}
-                                        </Field.Field>
-                                        {/each}
-                                    </div>
-                                </Field.Group></Card.Content>
-                            </Card.Root>
-                            <Card.Root>
-                                <Card.Header><Card.Title>Numbers and currency</Card.Title><Card.Description>Choose number separators and currency display.</Card.Description></Card.Header>
-                                <Card.Content><Field.Group>
-                                    {#each [['number_format', 'Number format'], ['currency_display', 'Currency display']] as [key, label]}
-                                        <Field.Field data-invalid={!!errors[key]}>
-                                            <Field.Label for={key}>{label}</Field.Label>
-                                            <Select.Root type="single" name={key} items={choices[`localization.${key}`].map((value) => ({ value, label: key === 'currency_display' && value === 'symbol' ? 'Symbol' : key === 'currency_display' ? 'Code' : value }))} value={String(values[key] ?? '')} onValueChange={(value) => { values[key] = value; changed = true; }}>
-                                                <Select.Trigger id={key} class="w-full" aria-invalid={!!errors[key]}><Select.Value placeholder="Select an option" /></Select.Trigger><Select.Content><Select.Group>
-                                                    {#each choices[`localization.${key}`] as option}<Select.Item value={option} label={key === 'currency_display' && option === 'symbol' ? 'Symbol' : key === 'currency_display' ? 'Code' : option}>{key === 'currency_display' && option === 'symbol' ? 'Symbol' : key === 'currency_display' ? 'Code' : option}</Select.Item>{/each}
-                                                </Select.Group></Select.Content>
-                                            </Select.Root>
-                                            {#if errors[key]}<Field.Error>{errors[key]}</Field.Error>{/if}
-                                        </Field.Field>
-                                    {/each}
-                                    <Field.Field data-invalid={!!errors.currency}>
-                                        <Field.Label for="currency">Currency code</Field.Label>
-                                        <Input id="currency" name="currency" value={String(values.currency ?? '')} maxlength={3} aria-invalid={!!errors.currency} oninput={(event) => { values.currency = event.currentTarget.value.toUpperCase(); changed = true; }} />
-                                        {#if errors.currency}<Field.Error>{errors.currency}</Field.Error>{/if}
-                                    </Field.Field>
-                                </Field.Group></Card.Content>
-                            </Card.Root>
-                        </div>
                     {:else if category === 'notifications'}
                         <div class="grid gap-6 md:grid-cols-2">
                             <Card.Root>
