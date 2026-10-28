@@ -174,6 +174,9 @@ class MaintenanceManagementService
         abort_unless($window->status === 'scheduled' && $window->scheduled_start_at->isFuture(), 409);
         $start = now()->parse($data['scheduled_start_at'], $timezone)->utc();
         $end = now()->parse($data['scheduled_end_at'], $timezone)->utc();
+        if ($start->isPast()) {
+            throw ValidationException::withMessages(['scheduled_start_at' => 'Start time must be in the future.']);
+        }
         if ($end->lessThanOrEqualTo($start)) {
             throw ValidationException::withMessages(['scheduled_end_at' => 'End must be after start.']);
         }

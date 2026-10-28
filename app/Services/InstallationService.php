@@ -92,33 +92,20 @@ class InstallationService
                 return null;
             }
 
-            try {
-                return DB::transaction(function () use ($attributes): User {
-                    $user = User::query()->create($attributes);
-                    $user->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
-                    app(SettingsService::class)->initialize();
+            return DB::transaction(function () use ($attributes): User {
+                $user = User::query()->create($attributes);
+                $user->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
+                app(SettingsService::class)->initialize();
 
-                    DB::table('installation_metadata')->insert([
-                        'id' => 1,
-                        'installed_at' => now(),
-                    ]);
+                DB::table('installation_metadata')->insert([
+                    'id' => 1,
+                    'installed_at' => now(),
+                ]);
 
-                    $this->writeLockFile($user);
+                $this->writeLockFile($user);
 
-                    return $user;
-                });
-            } catch (Throwable $exception) {
-                try {
-                    $installed = $this->status() === InstallationStatus::Installed;
-                } catch (Throwable) {
-                    $installed = true;
-                }
-                if (! $installed) {
-                    @unlink($this->lockPath());
-                }
-
-                throw $exception;
-            }
+                return $user;
+            });
         }) ?: null;
     }
 

@@ -58,7 +58,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         })->name('ui.show');
         Route::inertia('/', 'admin/Index')->name('index');
         Route::get('configuration', [ConfigurationController::class, 'index'])->middleware('can:manage-system-settings')->name('configuration.index');
-        Route::put('configuration/{category}', [ConfigurationController::class, 'update'])->middleware('can:manage-system-settings')->name('configuration.update');
+        Route::put('configuration/{category}', [ConfigurationController::class, 'update'])->middleware(['can:manage-system-settings', 'throttle:6,1'])->name('configuration.update');
         Route::get('maintenance', [MaintenanceWindowController::class, 'index'])->middleware('can:manage-system-settings')->name('maintenance.index');
         Route::post('maintenance', [MaintenanceWindowController::class, 'store'])->middleware(['can:manage-system-settings', 'throttle:10,1'])->name('maintenance.store');
         Route::put('maintenance/{window}', [MaintenanceWindowController::class, 'update'])->middleware(['can:manage-system-settings', 'throttle:10,1'])->name('maintenance.update');

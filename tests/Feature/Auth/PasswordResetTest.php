@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Actions\Fortify\ResetUserPassword;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
 
@@ -91,5 +93,16 @@ class PasswordResetTest extends TestCase
         ]);
 
         $response->assertSessionHasErrors('email');
+    }
+
+    public function test_password_reset_revokes_database_sessions(): void
+    {
+        $user = User::factory()->create();
+        DB::table('sessions')->insert(['id' => 'previous-login', 'user_id' => $user->id, 'payload' => 'data', 'last_activity' => time()]);
+        config(['session.driver' => 'database']);
+
+        app(ResetUserPassword::class)->reset($user, ['password' => 'new-password', 'password_confirmation' => 'new-password']);
+
+        $this->assertDatabaseMissing('sessions', ['id' => 'previous-login']);
     }
 }

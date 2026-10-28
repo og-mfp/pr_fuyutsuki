@@ -23,6 +23,8 @@ class AuthenticationTest extends TestCase
     public function test_users_can_authenticate_using_the_login_screen()
     {
         $user = User::factory()->create();
+        $this->get(route('login'));
+        $sessionId = session()->getId();
 
         $response = $this->post(route('login.store'), [
             'email' => $user->email,
@@ -30,6 +32,7 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
+        $this->assertNotSame($sessionId, session()->getId());
         $response->assertRedirect(route('dashboard', absolute: false));
     }
 

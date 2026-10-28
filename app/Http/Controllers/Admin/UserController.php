@@ -85,6 +85,11 @@ class UserController extends Controller
             'groups.*' => ['integer', 'distinct', Rule::exists('groups', 'id')],
             'groups_present' => ['sometimes', 'boolean'],
         ]);
+        if ($data['email'] !== $user->email) {
+            abort_unless($guard->isSuperAdministrator($request->user()), 403);
+            Gate::authorize('resetPassword', $user);
+            $request->validate(['current_password' => ['required', 'current_password']]);
+        }
         DB::transaction(function () use ($request, $user, $data, $guard) {
             $guard->lockAssignments();
             $currentIds = $user->groups()->pluck('groups.id')->all();

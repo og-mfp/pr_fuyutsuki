@@ -5,6 +5,7 @@ namespace Tests\Feature\Settings;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
@@ -81,6 +82,9 @@ class SecurityTest extends TestCase
     public function test_password_can_be_updated()
     {
         $user = User::factory()->create();
+        $oldRememberToken = $user->getRememberToken();
+        DB::table('sessions')->insert(['id' => 'previous-login', 'user_id' => $user->id, 'payload' => 'data', 'last_activity' => time()]);
+        config(['session.driver' => 'database']);
 
         $response = $this
             ->actingAs($user)
@@ -96,6 +100,8 @@ class SecurityTest extends TestCase
             ->assertRedirect(route('security.edit'));
 
         $this->assertTrue(Hash::check('new-password', $user->refresh()->password));
+        $this->assertNotSame($oldRememberToken, $user->getRememberToken());
+        $this->assertDatabaseMissing('sessions', ['id' => 'previous-login']);
     }
 
     public function test_correct_password_must_be_provided_to_update_password()

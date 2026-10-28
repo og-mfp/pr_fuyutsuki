@@ -13,6 +13,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\AuthenticateSession;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -25,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias(['verified' => RequireConfiguredEmailVerification::class]);
 
         $middleware->web(prepend: [SetSessionLifetime::class], append: [
+            AuthenticateSession::class,
             ExpireRiskChallenge::class,
             RejectFrozenSession::class,
             RestrictConcurrentSessions::class,

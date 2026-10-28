@@ -11,14 +11,14 @@ Route::middleware(['auth'])->group(function () {
     Route::any('settings', fn () => redirect('/settings/profile'));
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::patch('settings/profile', [ProfileController::class, 'update'])->middleware('throttle:6,1')->name('profile.update');
     Route::get('settings/localization', [ProfileController::class, 'editLocalization'])->name('localization.edit');
     Route::patch('settings/localization', [ProfileController::class, 'updateLocalization'])->name('localization.update');
     Route::patch('settings/profile/personal-information', [ProfileController::class, 'updatePersonalInformation'])->name('profile.personal-information.update');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::delete('settings/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::delete('settings/profile', [ProfileController::class, 'destroy'])->middleware('throttle:6,1')->name('profile.destroy');
 
     Route::get('settings/security', [SecurityController::class, 'edit'])
         ->middleware(RequirePassword::class)

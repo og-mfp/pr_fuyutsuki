@@ -5,6 +5,7 @@ namespace Tests\Feature\Settings;
 use App\Models\Group;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class ProfileUpdateTest extends TestCase
@@ -106,6 +107,7 @@ class ProfileUpdateTest extends TestCase
             ->patch(route('profile.update'), [
                 'name' => 'Test User',
                 'email' => 'test@example.com',
+                'current_password' => 'password',
             ]);
 
         $response
@@ -135,6 +137,61 @@ class ProfileUpdateTest extends TestCase
             ->assertRedirect(route('profile.edit'));
 
         $this->assertNotNull($user->refresh()->email_verified_at);
+    }
+
+    public function test_email_change_requires_current_password(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->patch(route('profile.update'), [
+            'name' => 'Changed Name', 'email' => 'attacker@example.com',
+        ])->assertSessionHasErrors('current_password');
+        $this->assertSame($user->email, $user->fresh()->email);
+
+        $this->patch(route('profile.update'), [
+            'name' => 'Changed Name', 'email' => 'attacker@example.com', 'current_password' => 'wrong',
+        ])->assertSessionHasErrors('current_password');
+        $this->assertSame($user->email, $user->fresh()->email);
+    }
+
+    public function test_email_change_revokes_other_database_sessions(): void
+    {
+        $user = User::factory()->create();
+        $oldRememberToken = $user->getRememberToken();
+        DB::table('sessions')->insert(['id' => 'previous-login', 'user_id' => $user->id, 'payload' => 'data', 'last_activity' => time()]);
+        config(['session.driver' => 'database']);
+
+        $this->actingAs($user)->patch(route('profile.update'), [
+            'name' => $user->name, 'email' => 'new@example.com', 'current_password' => 'password',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame('new@example.com', $user->fresh()->email);
+        $this->assertNotSame($oldRememberToken, $user->fresh()->getRememberToken());
+        $this->assertDatabaseMissing('sessions', ['id' => 'previous-login']);
+    }
+
+    public function test_last_super_administrator_cannot_delete_own_account(): void
+    {
+        $user = User::factory()->create();
+        $user->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
+
+        $this->actingAs($user)->delete(route('profile.destroy'), ['password' => 'password'])
+            ->assertSessionHasErrors('groups');
+
+        $this->assertNotNull($user->fresh());
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_last_administrator_cannot_delete_own_account(): void
+    {
+        $user = User::factory()->create();
+        $user->groups()->attach(Group::where('slug', 'admin')->firstOrFail());
+
+        $this->actingAs($user)->delete(route('profile.destroy'), ['password' => 'password'])
+            ->assertSessionHasErrors('groups');
+
+        $this->assertNotNull($user->fresh());
+        $this->assertAuthenticatedAs($user);
     }
 
     public function test_user_can_delete_their_account()

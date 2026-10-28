@@ -6,11 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\PersonalInformationUpdateRequest;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
+use App\Services\AdminAccessGuard;
 use App\Services\SettingsService;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Illuminate\Validation\Rule;
@@ -79,13 +82,23 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        $data = $request->validated();
+        if ($data['email'] !== $request->user()->email) {
+            $request->validate(['current_password' => ['required', 'current_password']]);
+        }
+        $request->user()->fill($data);
 
-        if ($request->user()->isDirty('email')) {
+        $emailChanged = $request->user()->isDirty('email');
+        if ($emailChanged) {
             $request->user()->email_verified_at = null;
+            $request->user()->setRememberToken(Str::random(60));
         }
 
         $request->user()->save();
+        if ($emailChanged && config('session.driver') === 'database') {
+            DB::connection(config('session.connection'))->table(config('session.table', 'sessions'))
+                ->where('user_id', $request->user()->id)->where('id', '!=', $request->session()->getId())->delete();
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile updated.')]);
 
@@ -95,13 +108,21 @@ class ProfileController extends Controller
     /**
      * Delete the user's profile.
      */
-    public function destroy(ProfileDeleteRequest $request): RedirectResponse
+    public function destroy(ProfileDeleteRequest $request, AdminAccessGuard $guard): RedirectResponse
     {
         $user = $request->user();
 
-        Auth::logout();
-
-        $user->delete();
+        DB::transaction(function () use ($user, $guard) {
+            $guard->lockAssignments();
+            if ($guard->isSuperAdministrator($user)) {
+                $guard->ensureAnotherSuperAdministrator($user);
+            }
+            if ($user->hasPermission('admin.access')) {
+                $guard->ensureAnotherAdministrator($user);
+            }
+            Auth::logout();
+            $user->delete();
+        });
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

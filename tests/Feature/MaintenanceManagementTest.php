@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Group;
 use App\Models\MaintenanceReconciliation;
 use App\Models\MaintenanceWindow;
 use App\Models\User;
@@ -29,6 +30,23 @@ class MaintenanceManagementTest extends TestCase
         } catch (\Throwable) {
         }
         parent::tearDown();
+    }
+
+    public function test_administrator_without_system_settings_access_cannot_modify_maintenance(): void
+    {
+        $actor = User::factory()->create();
+        $actor->groups()->attach(Group::where('slug', 'admin')->firstOrFail());
+        $window = MaintenanceWindow::create([
+            'title' => 'Release', 'type' => 'deployment', 'reason' => 'Upgrade', 'public_message' => 'Brief outage',
+            'scheduled_start_at' => now()->addHour(), 'scheduled_end_at' => now()->addHours(2),
+            'status' => 'scheduled', 'published' => false,
+        ]);
+
+        $this->actingAs($actor)->get(route('admin.maintenance.index'))->assertForbidden();
+        $this->put(route('admin.maintenance.update', $window), ['current_password' => 'password'])->assertForbidden();
+        $this->delete(route('admin.maintenance.destroy', $window), ['current_password' => 'password'])->assertForbidden();
+        $this->post(route('admin.maintenance.reconcile'), ['explanation' => 'Accept', 'current_password' => 'password'])->assertForbidden();
+        $this->assertSame('scheduled', $window->fresh()->status);
     }
 
     public function test_emergency_cli_requires_reason_and_completes_idempotently(): void
@@ -89,6 +107,27 @@ class MaintenanceManagementTest extends TestCase
 
         $this->assertSame('UTC', config('app.timezone'));
         $this->assertTrue($window->scheduled_start_at->equalTo($start->utc()));
+    }
+
+    public function test_schedule_update_cannot_move_start_into_the_past(): void
+    {
+        $actor = User::factory()->create();
+        $data = [
+            'title' => 'Release', 'type' => 'deployment', 'reason' => 'Upgrade', 'public_message' => 'Brief outage',
+            'scheduled_start_at' => now()->addHours(2)->toDateTimeString(),
+            'scheduled_end_at' => now()->addHours(3)->toDateTimeString(), 'published' => false,
+        ];
+        $window = app(MaintenanceManagementService::class)->create($data, $actor);
+        $data['scheduled_start_at'] = now()->subMinute()->toDateTimeString();
+
+        try {
+            app(MaintenanceManagementService::class)->update($window, $data, $actor);
+            $this->fail('A past start should be rejected.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('scheduled_start_at', $exception->errors());
+        }
+        $this->assertSame('scheduled', $window->fresh()->status);
+        $this->assertTrue($window->fresh()->scheduled_start_at->isFuture());
     }
 
     public function test_published_upcoming_announcement_is_shared_without_internal_reason(): void

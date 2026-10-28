@@ -45,6 +45,44 @@ class RoleBasedAccessTest extends TestCase
         $this->delete(route('admin.users.destroy', $user))->assertForbidden();
     }
 
+    public function test_user_manager_cannot_take_over_a_more_privileged_account(): void
+    {
+        $manager = $this->admin(['users.update']);
+        $target = $this->admin(['users.delete']);
+        $ordinary = User::factory()->create();
+
+        $this->actingAs($manager)->put(route('admin.users.update', $target), [
+            'name' => $target->name, 'email' => 'manager-controlled@example.com',
+        ])->assertForbidden();
+        $this->put(route('admin.users.update', $ordinary), [
+            'name' => $ordinary->name, 'email' => 'manager-controlled@example.com',
+        ])->assertForbidden();
+        $this->post(route('admin.users.password-reset', $target))->assertForbidden();
+        $this->put(route('admin.users.freeze', $target))->assertForbidden();
+
+        $this->assertSame($target->email, $target->fresh()->email);
+        $this->assertSame($ordinary->email, $ordinary->fresh()->email);
+        $this->assertNull($target->fresh()->frozen_at);
+    }
+
+    public function test_super_administrator_must_confirm_password_to_change_account_email(): void
+    {
+        $super = User::factory()->create();
+        $super->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
+        $target = User::factory()->create();
+
+        $this->actingAs($super)->put(route('admin.users.update', $target), [
+            'name' => $target->name, 'email' => 'new@example.com',
+        ])->assertSessionHasErrors('current_password');
+        $this->assertSame($target->email, $target->fresh()->email);
+
+        $this->put(route('admin.users.update', $target), [
+            'name' => $target->name, 'email' => 'new@example.com', 'current_password' => 'password',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('new@example.com', $target->fresh()->email);
+        $this->assertNull($target->fresh()->email_verified_at);
+    }
+
     public function test_user_table_receives_all_users_for_client_side_controls(): void
     {
         $viewer = $this->admin(['users.view']);

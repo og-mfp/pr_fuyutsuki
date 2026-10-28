@@ -36,6 +36,7 @@ class FirstTimeSetupTest extends TestCase
                 ->where('checks.3.ready', true)
                 ->where('checks.4.ready', true)
                 ->where('checks.5.ready', true));
+        $sessionId = session()->getId();
 
         $response = $this->post(route('setup.store'), [
             'name' => 'Super User',
@@ -47,6 +48,7 @@ class FirstTimeSetupTest extends TestCase
         $user = User::query()->sole();
 
         $response->assertRedirect(route('dashboard'));
+        $this->assertNotSame($sessionId, session()->getId());
         $this->assertAuthenticatedAs($user);
         $this->assertTrue($user->groups()->where('slug', 'super-admin')->exists());
         $this->assertTrue($user->can('access-admin'));
@@ -164,6 +166,26 @@ class FirstTimeSetupTest extends TestCase
         } finally {
             $lock->release();
         }
+    }
+
+    public function test_rolled_back_installation_keeps_setup_closed_when_lock_was_written(): void
+    {
+        try {
+            DB::transaction(function () {
+                app(InstallationService::class)->install([
+                    'name' => 'Super User', 'email' => 'admin@example.com', 'password' => 'password',
+                ]);
+                throw new \RuntimeException('Rollback after the lock was written.');
+            });
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Rollback after the lock was written.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseEmpty('users');
+        $this->assertDatabaseEmpty('installation_metadata');
+        $this->assertFileExists(storage_path('app/private/installed.lock'));
+        $this->assertSame(InstallationStatus::Inconsistent, app(InstallationService::class)->status());
+        $this->get(route('setup.create'))->assertStatus(503);
     }
 
     public function test_failed_setup_checks_explain_how_to_fix_them(): void
