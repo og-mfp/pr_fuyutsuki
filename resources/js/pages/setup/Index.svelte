@@ -14,16 +14,18 @@
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
     import { Spinner } from '@/components/ui/spinner';
+    import * as Table from '@/components/ui/table';
 
     let {
         checks,
         passwordRules,
     }: {
-        checks: { label: string; ready: boolean }[];
+        checks: { label: string; ready: boolean; detail: string }[];
         passwordRules: string;
     } = $props();
 
     const ready = $derived(checks.every((check) => check.ready));
+    const attention = $derived(checks.filter((check) => !check.ready));
     let step = $state(1);
 </script>
 
@@ -55,19 +57,44 @@
     {#if step === 1}
         <div class="grid gap-6">
             <ul class="grid gap-2 text-sm" aria-label="Configuration checks">
-                {#each checks as check (check.label)}
-                    <li class="flex items-center justify-between gap-4">
+                {#each checks.filter((check) => check.ready) as check (check.label)}
+                    <li class="flex items-start justify-between gap-4">
                         <span>{check.label}</span>
-                        <span
-                            class={check.ready
-                                ? 'text-green-600'
-                                : 'text-destructive'}
-                        >
-                            {check.ready ? 'Ready' : 'Needs attention'}
-                        </span>
+                        <span class="text-green-600">Ready</span>
                     </li>
                 {/each}
             </ul>
+
+            {#if attention.length > 0}
+                <section
+                    class="overflow-hidden rounded-md border border-amber-500/50 bg-amber-500/10"
+                    aria-labelledby="needs-attention"
+                >
+                    <h2 id="needs-attention" class="px-3 pt-3 font-medium text-amber-700">
+                        Needs attention
+                    </h2>
+                    <Table.Root>
+                        <Table.Header>
+                            <Table.Row class="border-amber-500/30 hover:bg-transparent">
+                                <Table.Head class="text-amber-700">Check</Table.Head>
+                                <Table.Head class="text-amber-700">Required action</Table.Head>
+                            </Table.Row>
+                        </Table.Header>
+                        <Table.Body>
+                            {#each attention as check (check.label)}
+                                <Table.Row class="border-amber-500/30 hover:bg-transparent">
+                                    <Table.Cell class="font-medium whitespace-normal">
+                                        {check.label}
+                                    </Table.Cell>
+                                    <Table.Cell class="whitespace-normal text-amber-700">
+                                        {check.detail}
+                                    </Table.Cell>
+                                </Table.Row>
+                            {/each}
+                        </Table.Body>
+                    </Table.Root>
+                </section>
+            {/if}
 
             <Button type="button" disabled={!ready} onclick={() => (step = 2)}>
                 Continue

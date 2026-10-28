@@ -8,7 +8,7 @@ use Throwable;
 
 class ApplicationHealthService
 {
-    /** @return array<string, mixed> */
+    /** @return array{application: string, database: string, cache: string, queue: array{driver: string, backend_status: string, worker_status: string}, maintenance: array{active: bool|null, driver: string, store: string, reason: string|null, activated_at: null, actor: null}} */
     public function snapshot(): array
     {
         $maintenance = $this->maintenanceStatus();
@@ -22,7 +22,7 @@ class ApplicationHealthService
 
         try {
             Cache::store()->get('health-check-read-only');
-            $cache = 'available';
+            $cache = 'readable';
         } catch (Throwable) {
             $cache = 'unavailable';
         }
@@ -33,9 +33,31 @@ class ApplicationHealthService
             },
             'database' => $database,
             'cache' => $cache,
-            'queue' => config('queue.default'),
+            'queue' => $this->queueStatus(),
             'maintenance' => $maintenance,
         ];
+    }
+
+    /** @return array{driver: string, backend_status: string, worker_status: string} */
+    private function queueStatus(): array
+    {
+        $driver = (string) config('queue.default');
+        if (in_array($driver, ['sync', 'deferred', 'background', 'null'], true)) {
+            return ['driver' => $driver, 'backend_status' => 'not_applicable', 'worker_status' => 'not_applicable'];
+        }
+
+        if ($driver !== 'database') {
+            return ['driver' => $driver, 'backend_status' => 'not_verified', 'worker_status' => 'not_verified'];
+        }
+
+        try {
+            $connection = config('queue.connections.database.connection');
+            DB::connection(is_string($connection) && $connection !== '' ? $connection : null)->select('select 1');
+
+            return ['driver' => $driver, 'backend_status' => 'reachable', 'worker_status' => 'not_verified'];
+        } catch (Throwable) {
+            return ['driver' => $driver, 'backend_status' => 'unreachable', 'worker_status' => 'not_verified'];
+        }
     }
 
     /** @return array{active: bool|null, driver: string, store: string, reason: string|null, activated_at: null, actor: null} */

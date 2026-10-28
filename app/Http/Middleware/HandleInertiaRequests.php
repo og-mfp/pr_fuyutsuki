@@ -41,23 +41,30 @@ class HandleInertiaRequests extends Middleware
     {
         $user = $request->user();
         try {
-            $lead = (int) app(SettingsService::class)->get('health_maintenance.announcement_lead_hours');
+            $settings = app(SettingsService::class);
+            $lead = (int) $settings->get('health_maintenance.announcement_lead_hours');
             $announcements = MaintenanceWindow::where('status', 'scheduled')->where('published', true)
                 ->whereBetween('scheduled_start_at', [now(), now()->addHours($lead)])
                 ->orderBy('scheduled_start_at')->get(['id', 'title', 'public_message', 'scheduled_start_at', 'scheduled_end_at']);
+            $name = $settings->get('general.display_name');
+            $branding = $settings->category('general');
+            $canRegister = $settings->get('users.registration_mode') === 'public'
+                && ! $settings->get('authentication.authentication_lockdown');
         } catch (Throwable) {
             $announcements = collect();
+            $name = config('app.name');
+            $branding = [];
+            $canRegister = false;
         }
 
         return [
             ...parent::share($request),
-            'name' => app(SettingsService::class)->get('general.display_name'),
+            'name' => $name,
             'appVersion' => config('app.version'),
             'maintenanceActive' => app(ApplicationHealthService::class)->maintenanceStatus()['active'],
             'maintenanceAnnouncements' => $announcements,
-            'branding' => app(SettingsService::class)->category('general'),
-            'canRegister' => app(SettingsService::class)->get('users.registration_mode') === 'public'
-                && ! app(SettingsService::class)->get('authentication.authentication_lockdown'),
+            'branding' => $branding,
+            'canRegister' => $canRegister,
             'auth' => [
                 'user' => $user ? [
                     'id' => $user->id,

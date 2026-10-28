@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
+use App\Enums\InstallationStatus;
 use App\Services\InstallationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,9 +22,11 @@ class FirstTimeSetupController extends Controller
 
     public function create(): Response|RedirectResponse
     {
-        if ($this->installation->isInstalled()) {
+        $status = $this->installation->status();
+        if ($status === InstallationStatus::Installed) {
             return redirect()->route(Auth::check() ? 'dashboard' : 'login');
         }
+        abort_if($status !== InstallationStatus::NotInstalled, 503, 'Installation status cannot be verified.');
 
         return Inertia::render('setup/Index', [
             'checks' => $this->installation->checks(),
@@ -33,9 +36,11 @@ class FirstTimeSetupController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        if ($this->installation->isInstalled()) {
+        $status = $this->installation->status();
+        if ($status === InstallationStatus::Installed) {
             return redirect()->route(Auth::check() ? 'dashboard' : 'login');
         }
+        abort_if($status !== InstallationStatus::NotInstalled, 503, 'Installation status cannot be verified.');
 
         $checks = $this->installation->checks();
 

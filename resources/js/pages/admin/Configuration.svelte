@@ -22,7 +22,7 @@
     import PasswordInput from '@/components/PasswordInput.svelte';
 
     type Value = string | number | boolean;
-    let { settings, minimumPasswordLength, health }: { settings: Record<string, Record<string, Value>>; minimumPasswordLength: number; health: { application: string; database: string; cache: string; queue: string; maintenance: { active: boolean | null; driver: string; store: string; reason: string | null; activated_at: string | null; actor: string | null } } } = $props();
+    let { settings, minimumPasswordLength, health }: { settings: Record<string, Record<string, Value>>; minimumPasswordLength: number; health: { application: string; database: string; cache: string; queue: { driver: string; backend_status: string; worker_status: string }; maintenance: { active: boolean | null; driver: string; store: string; reason: string | null; activated_at: string | null; actor: string | null } } } = $props();
     let category = $state('general');
     let values = $state<Record<string, Value>>({});
     let changed = $state(false);
@@ -344,7 +344,9 @@
                                     <p><strong>Application:</strong> {health.application}</p>
                                     <p><strong>Database:</strong> {health.database}</p>
                                     <p><strong>Cache:</strong> {health.cache}</p>
-                                    <p><strong>Queue:</strong> {health.queue}</p>
+                                    <p><strong>Queue driver:</strong> {health.queue.driver}</p>
+                                    <p><strong>Queue backend:</strong> {health.queue.backend_status.replaceAll('_', ' ')}</p>
+                                    <p><strong>Queue worker:</strong> {health.queue.worker_status.replaceAll('_', ' ')}</p>
                                     <p><strong>Mode:</strong> {health.maintenance.active === null ? 'status unavailable' : health.maintenance.active ? 'maintenance' : 'operational'}</p>
                                     <p><strong>Driver / store:</strong> {health.maintenance.driver} / {health.maintenance.store}</p>
                                     <p><strong>Reason:</strong> {health.maintenance.reason ?? 'Not recorded'}</p>

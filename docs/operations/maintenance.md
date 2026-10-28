@@ -88,5 +88,5 @@ Queue workers do not stop merely because HTTP requests are in maintenance mode. 
 - If replicas disagree, verify `APP_MAINTENANCE_DRIVER=cache`, the same `APP_MAINTENANCE_STORE`, cache namespace, and connectivity on each replica.
 - If Laravel cannot boot, run `php artisan up` in a working container with the same environment. If the database is down, this is normally independent of the database when using the file driver; cache-driver recovery needs the cache backend.
 - Never expose `storage/framework/down`, maintenance secrets, environment values, or deployment paths publicly.
-- Check the admin health overview after boot. It reports Laravel's maintenance repository, database `select 1`, a read-only cache lookup, and the configured queue connection; it does not count queue workers or prove end-to-end readiness.
+- Check the admin health overview after boot. It reports Laravel's maintenance repository, database `select 1`, and a read-only cache lookup. Queue driver is configuration only; a database queue backend is checked with `select 1`, while other backends and all queue workers remain `not verified` without dedicated monitoring.
 - Confirm the response is HTTP 503, includes configured `Retry-After` when nonzero, and displays escaped public text. Confirm standard application routes are blocked.

@@ -2,10 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Fortify\CreateNewUser;
+use App\Enums\InstallationStatus;
 use App\Models\User;
 use App\Services\InstallationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class FirstTimeSetupTest extends TestCase
@@ -20,6 +24,8 @@ class FirstTimeSetupTest extends TestCase
 
     public function test_first_time_setup_creates_the_only_superuser(): void
     {
+        $this->assertSame(InstallationStatus::NotInstalled, app(InstallationService::class)->status());
+
         $this->get(route('setup.create'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
@@ -90,11 +96,25 @@ class FirstTimeSetupTest extends TestCase
         ]);
 
         $this->assertFalse($installation->isInstalled());
+        $this->assertSame(InstallationStatus::Inconsistent, $installation->status());
 
         DB::table('installation_metadata')->delete();
         file_put_contents(storage_path('app/private/installed.lock'), '{}');
 
         $this->assertFalse($installation->isInstalled());
+        $this->assertSame(InstallationStatus::Inconsistent, $installation->status());
+    }
+
+    public function test_markers_without_an_administrator_are_inconsistent(): void
+    {
+        DB::table('installation_metadata')->insert([
+            'id' => 1,
+            'installed_at' => now(),
+        ]);
+        file_put_contents(storage_path('app/private/installed.lock'), '{}');
+
+        $this->assertSame(InstallationStatus::Inconsistent, app(InstallationService::class)->status());
+        $this->get(route('setup.create'))->assertStatus(503);
     }
 
     public function test_existing_users_block_a_new_installation(): void
@@ -105,8 +125,55 @@ class FirstTimeSetupTest extends TestCase
 
         $this->assertFalse($checks[5]['ready']);
         $this->assertTrue(app(InstallationService::class)->isInstalled());
+        $this->assertSame(InstallationStatus::Installed, app(InstallationService::class)->status());
         $this->get(route('home'))->assertOk();
         $this->get(route('setup.create'))->assertRedirect(route('login'));
+    }
+
+    public function test_database_failure_is_unknown_and_blocks_setup_and_registration(): void
+    {
+        DB::setDefaultConnection('missing');
+        try {
+            $this->assertSame(InstallationStatus::Unknown, app(InstallationService::class)->status());
+            $this->get(route('setup.create'))->assertStatus(503);
+            $this->post(route('setup.store'), [])->assertStatus(503);
+
+            try {
+                app(CreateNewUser::class)->create(['name' => 'Member', 'email' => 'member@example.com', 'password' => 'password']);
+                $this->fail('Registration should be blocked when installation state is unknown.');
+            } catch (ValidationException $exception) {
+                $this->assertArrayHasKey('email', $exception->errors());
+            }
+        } finally {
+            DB::setDefaultConnection('sqlite');
+        }
+    }
+
+    public function test_initialization_remains_safe_while_another_setup_holds_the_lock(): void
+    {
+        $lock = Cache::lock('first-time-setup', 10);
+        $this->assertTrue($lock->get());
+
+        try {
+            $this->assertNull(app(InstallationService::class)->install([
+                'name' => 'Super User',
+                'email' => 'admin@example.com',
+                'password' => 'password',
+            ]));
+            $this->assertDatabaseEmpty('users');
+        } finally {
+            $lock->release();
+        }
+    }
+
+    public function test_failed_setup_checks_explain_how_to_fix_them(): void
+    {
+        config(['app.key' => null]);
+
+        $check = app(InstallationService::class)->checks()[0];
+
+        $this->assertFalse($check['ready']);
+        $this->assertSame('Set APP_KEY before continuing.', $check['detail']);
     }
 
     protected function tearDown(): void

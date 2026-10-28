@@ -4,6 +4,7 @@ namespace App\Actions\Fortify;
 
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
+use App\Enums\InstallationStatus;
 use App\Models\Group;
 use App\Models\User;
 use App\Services\InstallationService;
@@ -26,7 +27,7 @@ class CreateNewUser implements CreatesNewUsers
      */
     public function create(array $input): User
     {
-        if (! $this->installation->isInstalled()) {
+        if ($this->installation->status() !== InstallationStatus::Installed) {
             throw ValidationException::withMessages([
                 'email' => 'Complete the first-time setup before registering users.',
             ]);

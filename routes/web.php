@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\InstallationStatus;
 use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\ConfigurationController;
 use App\Http\Controllers\Admin\GroupController;
@@ -13,9 +14,11 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 Route::get('/', function (InstallationService $installation, SettingsService $settings) {
-    if (! $installation->isInstalled()) {
+    $status = $installation->status();
+    if ($status === InstallationStatus::NotInstalled) {
         return redirect()->route('setup.create');
     }
+    abort_if($status !== InstallationStatus::Installed, 503, 'Installation status cannot be verified.');
     if ($settings->get('general.default_landing_page') === 'dashboard' && auth()->check()) {
         return redirect()->route('dashboard');
     }

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\InstallationStatus;
 use App\Models\Group;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
@@ -24,39 +25,60 @@ class InstallationService
 
     public function isInstalled(): bool
     {
-        if ($this->databaseMarkerExists() && is_file($this->lockPath())) {
-            return true;
+        return $this->status() === InstallationStatus::Installed;
+    }
+
+    public function status(): InstallationStatus
+    {
+        if (! $this->databaseReady()) {
+            return InstallationStatus::Unknown;
         }
 
         try {
-            return User::query()->exists();
+            if (User::query()->exists()) {
+                return InstallationStatus::Installed;
+            }
+
+            $metadata = $this->databaseMarkerExists();
+            $lock = is_file($this->lockPath());
+
+            return match ([$metadata, $lock]) {
+                [false, false] => InstallationStatus::NotInstalled,
+                default => InstallationStatus::Inconsistent,
+            };
         } catch (Throwable) {
-            return false;
+            return InstallationStatus::Unknown;
         }
     }
 
     /**
-     * @return list<array{label: string, ready: bool}>
+     * @return list<array{label: string, ready: bool, detail: string}>
      */
     public function checks(): array
     {
         $databaseReady = $this->databaseReady();
-        $accessReady = $databaseReady && Group::query()
-            ->where('slug', 'super-admin')
-            ->whereHas('permissions', fn ($query) => $query->where('slug', 'admin.access'))
-            ->exists();
-        $uninstalled = $databaseReady
-            && ! User::query()->exists()
-            && ! $this->databaseMarkerExists()
-            && ! is_file($this->lockPath());
+        try {
+            $accessReady = $databaseReady && Group::query()
+                ->where('slug', 'super-admin')
+                ->whereHas('permissions', fn ($query) => $query->where('slug', 'admin.access'))
+                ->exists();
+        } catch (Throwable) {
+            $accessReady = false;
+        }
+        $status = $this->status();
 
         return [
-            ['label' => 'Application key', 'ready' => filled(config('app.key'))],
-            ['label' => 'Application URL', 'ready' => filter_var(config('app.url'), FILTER_VALIDATE_URL) !== false],
-            ['label' => 'Database connection and migrations', 'ready' => $databaseReady],
-            ['label' => 'Super Administrator permissions', 'ready' => $accessReady],
-            ['label' => 'Writable installation storage', 'ready' => is_writable(dirname($this->lockPath()))],
-            ['label' => 'Installation state', 'ready' => $uninstalled],
+            ['label' => 'Application key', 'ready' => filled(config('app.key')), 'detail' => filled(config('app.key')) ? '' : 'Set APP_KEY before continuing.'],
+            ['label' => 'Application URL', 'ready' => filter_var(config('app.url'), FILTER_VALIDATE_URL) !== false, 'detail' => filter_var(config('app.url'), FILTER_VALIDATE_URL) !== false ? '' : 'Set APP_URL to a valid URL.'],
+            ['label' => 'Database connection and migrations', 'ready' => $databaseReady, 'detail' => $databaseReady ? '' : 'Verify database configuration, connectivity, and completed migrations.'],
+            ['label' => 'Super Administrator permissions', 'ready' => $accessReady, 'detail' => $accessReady ? '' : 'Run migrations so the Super Administrator role and admin.access permission exist.'],
+            ['label' => 'Writable installation storage', 'ready' => is_writable(dirname($this->lockPath())), 'detail' => is_writable(dirname($this->lockPath())) ? '' : 'Make storage/app/private writable by the application user.'],
+            ['label' => 'Installation state', 'ready' => $status === InstallationStatus::NotInstalled, 'detail' => match ($status) {
+                InstallationStatus::NotInstalled => '',
+                InstallationStatus::Installed => 'An existing installation was found; sign in instead of creating another administrator.',
+                InstallationStatus::Inconsistent => 'Installation markers are incomplete. An authorized operator must investigate before setup can continue.',
+                InstallationStatus::Unknown => 'Installation state cannot be verified. Verify database access and required migrations before continuing.',
+            }],
         ];
     }
 
@@ -66,7 +88,7 @@ class InstallationService
     public function install(array $attributes): ?User
     {
         return Cache::lock('first-time-setup', 10)->get(function () use ($attributes): ?User {
-            if ($this->isInstalled() || User::query()->exists() || ! $this->ready()) {
+            if ($this->status() !== InstallationStatus::NotInstalled || ! $this->ready()) {
                 return null;
             }
 
@@ -86,13 +108,18 @@ class InstallationService
                     return $user;
                 });
             } catch (Throwable $exception) {
-                if (! $this->databaseMarkerExists()) {
+                try {
+                    $installed = $this->status() === InstallationStatus::Installed;
+                } catch (Throwable) {
+                    $installed = true;
+                }
+                if (! $installed) {
                     @unlink($this->lockPath());
                 }
 
                 throw $exception;
             }
-        });
+        }) ?: null;
     }
 
     private function ready(): bool
@@ -114,12 +141,8 @@ class InstallationService
 
     private function databaseMarkerExists(): bool
     {
-        try {
-            return Schema::hasTable('installation_metadata')
-                && DB::table('installation_metadata')->exists();
-        } catch (Throwable) {
-            return false;
-        }
+        return Schema::hasTable('installation_metadata')
+            && DB::table('installation_metadata')->exists();
     }
 
     private function lockPath(): string

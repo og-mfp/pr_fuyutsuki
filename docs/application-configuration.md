@@ -11,3 +11,7 @@ Authentication & Security controls MFA availability and enrollment requirements,
 Authentication & Security also configures the [authentication risk engine](authentication-risk-engine.md): source and account thresholds, monitor/enforce mode, step-up challenges, trusted devices, and browser consistency. Monitor mode and disabled step-up are the defaults. Existing password-confirmation and Super Administrator controls apply to every risk setting.
 
 Remaining work: invitations, account approval, security alerts, audit retention, notifications, storage limits, maintenance, diagnostics, feature and integration registries, and privacy retention. These require backend enforcement before controls can be offered. Infrastructure secrets remain deployment controlled.
+
+## Health status
+
+Health & Maintenance distinguishes queue configuration from evidence. Queue driver reports configuration; database queue backend is `reachable` only after a harmless database query. Other asynchronous backends are `not verified` because the application does not send jobs or probe provider credentials from a dashboard request. Queue workers are `not verified` unless reliable worker monitoring exists. `not verified` is not a healthy state. Cache status reports a read check only, and Laravel's `/up` endpoint remains liveness rather than dependency readiness.

@@ -9,6 +9,8 @@ use App\Services\SettingsService;
 use Illuminate\Foundation\Http\MaintenanceModeBypassCookie;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class MaintenanceTest extends TestCase
@@ -87,6 +89,47 @@ class MaintenanceTest extends TestCase
         config(['app.maintenance.driver' => 'unsupported']);
 
         $this->assertNull(app(ApplicationHealthService::class)->snapshot()['maintenance']['active']);
+    }
+
+    public function test_health_distinguishes_queue_backend_evidence_from_worker_evidence(): void
+    {
+        config(['queue.default' => 'database']);
+        $queue = app(ApplicationHealthService::class)->snapshot()['queue'];
+
+        $this->assertSame('database', $queue['driver']);
+        $this->assertSame('reachable', $queue['backend_status']);
+        $this->assertSame('not_verified', $queue['worker_status']);
+    }
+
+    public function test_sync_queue_does_not_claim_a_backend_or_worker(): void
+    {
+        config(['queue.default' => 'sync']);
+
+        $queue = app(ApplicationHealthService::class)->snapshot()['queue'];
+
+        $this->assertSame('not_applicable', $queue['backend_status']);
+        $this->assertSame('not_applicable', $queue['worker_status']);
+    }
+
+    public function test_health_reports_database_queue_backend_failure_without_crashing(): void
+    {
+        config(['queue.default' => 'database']);
+        DB::setDefaultConnection('missing');
+        try {
+            $snapshot = app(ApplicationHealthService::class)->snapshot();
+            $this->assertSame('unavailable', $snapshot['database']);
+            $this->assertSame('unreachable', $snapshot['queue']['backend_status']);
+            $this->assertSame('not_verified', $snapshot['queue']['worker_status']);
+        } finally {
+            DB::setDefaultConnection('sqlite');
+        }
+    }
+
+    public function test_health_reports_cache_read_failure_without_crashing(): void
+    {
+        Cache::shouldReceive('store')->andThrow(new \RuntimeException('cache unavailable'));
+
+        $this->assertSame('unavailable', app(ApplicationHealthService::class)->snapshot()['cache']);
     }
 
     public function test_maintenance_bypass_does_not_grant_admin_authorization(): void
