@@ -1,23 +1,27 @@
 <script lang="ts">
-    import * as ScrollArea from '@/components/ui/scroll-area';
+    import { ScrollArea } from '@/components/ui/scroll-area';
+    import { Separator } from '@/components/ui/separator';
 
     import Showcase from '@/components/features/ui/Showcase.svelte';
     import type { CatalogEntry } from '@/lib/ui-catalog';
     let { component }: { component: CatalogEntry } = $props();
+    const tags = Array.from({ length: 50 }, (_, i) => `v1.2.0-beta.${50 - i}`);
     const usage = `<script lang="ts">
-    import * as ScrollArea from '@/components/ui/scroll-area';
+    import { ScrollArea } from '@/components/ui/scroll-area';
+    import { Separator } from '@/components/ui/separator';
+
+    const tags = Array.from({ length: 50 }, (_, i) => \`v1.2.0-beta.\${50 - i}\`);
 <\x2fscript>
 
-<ScrollArea.Root class="h-32 max-w-sm rounded-lg border p-3">
-    <div class="flex flex-col gap-3">
-        <p>Scrollable item 1</p>
-        <p>Scrollable item 2</p>
-        <p>Scrollable item 3</p>
-        <p>Scrollable item 4</p>
-        <p>Scrollable item 5</p>
-        <p>Scrollable item 6</p>
+<ScrollArea class="h-72 w-48 rounded-md border">
+    <div class="p-4">
+        <h4 class="mb-4 text-sm leading-none font-medium">Tags</h4>
+        {#each tags as tag (tag)}
+            <div class="text-sm">{tag}</div>
+            <Separator class="my-2" />
+        {/each}
     </div>
-</ScrollArea.Root>`;
+</ScrollArea>`;
 </script>
 
 <Showcase
@@ -25,14 +29,13 @@
     {usage}
     accessibility="Explore the examples in both themes. Use Tab to reach controls, Enter or Space to activate them, and inspect visible labels and states."
 >
-    <ScrollArea.Root class="h-32 max-w-sm rounded-lg border p-3">
-        <div class="flex flex-col gap-3">
-            <p>Scrollable item 1</p>
-            <p>Scrollable item 2</p>
-            <p>Scrollable item 3</p>
-            <p>Scrollable item 4</p>
-            <p>Scrollable item 5</p>
-            <p>Scrollable item 6</p>
+    <ScrollArea class="h-72 w-48 rounded-md border">
+        <div class="p-4">
+            <h4 class="mb-4 text-sm leading-none font-medium">Tags</h4>
+            {#each tags as tag (tag)}
+                <div class="text-sm">{tag}</div>
+                <Separator class="my-2" />
+            {/each}
         </div>
-    </ScrollArea.Root>
+    </ScrollArea>
 </Showcase>

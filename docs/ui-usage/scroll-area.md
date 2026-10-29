@@ -1,21 +1,26 @@
 # Scroll Area
 
-Augments native scroll functionality for custom, cross-browser styling.
+Native scroll container with a thin scrollbar that appears on hover or keyboard focus.
 
 Showcase: `/admin/ui/scroll-area`. Source: [ui/components/ScrollArea.svelte](../../resources/js/pages/ui/components/ScrollArea.svelte).
 
-[Official documentation](https://shadcn-svelte.com/docs/components/scroll-area). Check the installed barrel for all exported parts.
+The component supports vertical, horizontal, and two-axis scrolling with the `orientation` prop.
 
 ```svelte
 <script lang="ts">
-    import * as ScrollArea from '@/components/ui/scroll-area';
+    import { ScrollArea } from '@/components/ui/scroll-area';
+    import { Separator } from '@/components/ui/separator';
+
+    const tags = Array.from({ length: 50 }, (_, i) => `v1.2.0-beta.${50 - i}`);
 </script>
 
-<ScrollArea.Root class="h-32 max-w-sm rounded-lg border p-3">
-    <div class="flex flex-col gap-3">
-        {#each [1, 2, 3, 4, 5, 6] as number}<p>
-                Scrollable item {number}
-            </p>{/each}
+<ScrollArea class="h-72 w-48 rounded-md border">
+    <div class="p-4">
+        <h4 class="mb-4 text-sm leading-none font-medium">Tags</h4>
+        {#each tags as tag (tag)}
+            <div class="text-sm">{tag}</div>
+            <Separator class="my-2" />
+        {/each}
     </div>
-</ScrollArea.Root>
+</ScrollArea>
 ```

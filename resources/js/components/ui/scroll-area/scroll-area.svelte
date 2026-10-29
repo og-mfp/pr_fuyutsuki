@@ -1,45 +1,52 @@
 <script lang="ts">
-	import { ScrollArea as ScrollAreaPrimitive } from "bits-ui";
-	import { cn, type WithoutChild } from "@/lib/utils.js";
-	import { Scrollbar } from "./index.js";
+	import type { Snippet } from 'svelte';
+	import type { HTMLAttributes } from 'svelte/elements';
+	import { cn } from '@/lib/utils.js';
 
 	let {
 		ref = $bindable(null),
 		viewportRef = $bindable(null),
 		class: className,
-		viewportClass = "",
-		orientation = "vertical",
-		scrollbarXClasses = "",
-		scrollbarYClasses = "",
+		viewportClass = '',
+		orientation = 'vertical',
 		children,
 		...restProps
-	}: WithoutChild<ScrollAreaPrimitive.RootProps> & {
-		orientation?: "vertical" | "horizontal" | "both" | undefined;
-		viewportClass?: string | undefined;
-		scrollbarXClasses?: string | undefined;
-		scrollbarYClasses?: string | undefined;
-		viewportRef?: HTMLElement | null;
+	}: HTMLAttributes<HTMLDivElement> & {
+		ref?: HTMLDivElement | null;
+		viewportRef?: HTMLDivElement | null;
+		viewportClass?: string;
+		orientation?: 'vertical' | 'horizontal' | 'both';
+		children?: Snippet;
 	} = $props();
 </script>
 
-<ScrollAreaPrimitive.Root
-	bind:ref
-	data-slot="scroll-area"
-	class={cn("relative", className)}
-	{...restProps}
->
-	<ScrollAreaPrimitive.Viewport
-		bind:ref={viewportRef}
+<div bind:this={ref} data-slot="scroll-area" class={cn('relative', className)} {...restProps}>
+	<div
+		bind:this={viewportRef}
 		data-slot="scroll-area-viewport"
-		class={cn("size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1", viewportClass)}
+		role="region"
+		aria-label="Scrollable content"
+		tabindex="0"
+		class={cn(
+			'viewport size-full rounded-[inherit] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+			orientation === 'horizontal' ? 'overflow-x-auto overflow-y-hidden' : orientation === 'both' ? 'overflow-auto' : 'overflow-y-auto overflow-x-hidden',
+			viewportClass
+		)}
 	>
 		{@render children?.()}
-	</ScrollAreaPrimitive.Viewport>
-	{#if orientation === "vertical" || orientation === "both"}
-		<Scrollbar orientation="vertical" class={scrollbarYClasses} />
-	{/if}
-	{#if orientation === "horizontal" || orientation === "both"}
-		<Scrollbar orientation="horizontal" class={scrollbarXClasses} />
-	{/if}
-	<ScrollAreaPrimitive.Corner />
-</ScrollAreaPrimitive.Root>
+	</div>
+</div>
+
+<style>
+	.viewport {
+		scrollbar-width: thin;
+		scrollbar-color: transparent transparent;
+	}
+	.viewport:hover,
+	.viewport:focus-visible {
+		scrollbar-color: var(--border) transparent;
+	}
+	@media (hover: none) {
+		.viewport { scrollbar-color: var(--border) transparent; }
+	}
+</style>

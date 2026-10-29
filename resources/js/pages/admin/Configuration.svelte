@@ -77,12 +77,9 @@
     <div class="flex flex-col gap-6 p-4 md:p-6">
         <PageHeader title="Application configuration" />
         <nav aria-label="Configuration categories">
-            <ButtonGroup.Root>
-            {#each Object.keys(settings) as item}
-                <Button type="button" variant={category === item ? 'default' : 'outline'} onclick={() => selectCategory(item)}>{labels[item] ?? item}</Button>
-            {/each}
-            </ButtonGroup.Root>
+            <ButtonGroup.Responsive items={Object.keys(settings).map((item) => ({ value: item, label: labels[item] ?? item }))} value={category} onValueChange={selectCategory} />
         </nav>
+        <div class="flex flex-col gap-6 p-1">
         <Form id="configuration-form" action={`/admin/configuration/${category}`} method="put" novalidate options={{ preserveScroll: true }} onSuccess={() => { if (passwordDialogOpen) passwordConfirmedUntil = Date.now() + Number(values.reauthentication_minutes ?? settings.authentication.reauthentication_minutes) * 60000; changed = false; passwordDialogOpen = false; clearUploads(); }}>
             {#snippet children({ errors, processing, progress })}
                 {#snippet imageSetting(key: 'logo' | 'favicon', label: string, ratio: number, accept: string)}
@@ -239,15 +236,15 @@
                             </Card.Root>
                         </div>
                     {:else if category === 'authentication'}
-                        <div class="grid gap-6 md:grid-cols-2">
-                            <Card.Root>
+                        <div class="columns-1 gap-6 md:columns-2">
+                            <Card.Root class="mb-6 w-full break-inside-avoid">
                                 <Card.Header><Card.Title>MFA</Card.Title><Card.Description>Control two-factor authentication for account access.</Card.Description></Card.Header>
                                 <Card.Content><Field.Group>
                                     {@render securitySelect('mfa_enabled', 'MFA', [['1', 'Enabled'], ['0', 'Disabled']])}
                                     {@render securitySelect('mfa_requirement', 'MFA requirements', [['optional', 'Optional'], ['required', 'Required for all accounts']])}
                                 </Field.Group></Card.Content>
                             </Card.Root>
-                            <Card.Root>
+                            <Card.Root class="mb-6 w-full break-inside-avoid">
                                 <Card.Header><Card.Title>Password</Card.Title><Card.Description>Set password strength and reset link lifetime.</Card.Description></Card.Header>
                                 <Card.Content><Field.Group>
                                     {@render securitySelect('password_policy', 'Password policy', [['standard', 'Minimum length'], ['strong', 'Mixed case, number, symbol, and breach check']])}
@@ -255,7 +252,7 @@
                                     {@render securityNumber('password_reset_expiration_minutes', 'Password reset expiration', 1, 1440, 'Minutes before a reset link expires.')}
                                 </Field.Group></Card.Content>
                             </Card.Root>
-                            <Card.Root class="md:col-span-2">
+                            <Card.Root class="mb-6 w-full break-inside-avoid md:col-span-2">
                                 <Card.Header><Card.Title>Authentication</Card.Title><Card.Description>Control login, registration, and confirmation rules.</Card.Description></Card.Header>
                                 <Card.Content><Field.Group>
                                     <div class="grid gap-4 sm:grid-cols-2">
@@ -268,7 +265,7 @@
                                     {@render securityNumber('reauthentication_minutes', 'Reauthentication for sensitive configuration changes', 0, 120, 'Minutes a password confirmation remains valid; 0 requires it on every save.')}
                                 </Field.Group></Card.Content>
                             </Card.Root>
-                            <Card.Root class="md:col-span-2">
+                            <Card.Root class="mb-6 w-full break-inside-avoid md:col-span-2">
                                 <Card.Header><Card.Title>Adaptive security</Card.Title><Card.Description>Evaluate sign-in risk before creating a session.</Card.Description></Card.Header>
                                 <Card.Content><Field.Group>
                                     {@render securitySelect('risk_mode', 'Risk mode', [['monitor', 'Monitor only'], ['enforce', 'Enforce']])}
@@ -280,14 +277,14 @@
                                     {@render securitySelect('browser_signals', 'Browser consistency signal', [['0', 'Disabled'], ['1', 'Enabled']])}
                                 </Field.Group></Card.Content>
                             </Card.Root>
-                            <Card.Root class="md:col-span-2">
+                            <Card.Root class="mb-6 w-full break-inside-avoid md:col-span-2">
                                 <Card.Header><Card.Title>Session management</Card.Title><Card.Description>Set the idle lifetime and limit accounts to one active session.</Card.Description></Card.Header>
                                 <Card.Content><Field.Group>
                                     {@render securityNumber('session_idle_timeout_minutes', 'Session idle timeout', 1, 10080, 'Minutes without activity before a session expires.')}
                                     {@render securitySelect('concurrent_sessions', 'Concurrent-session restriction', [['1', 'Enabled'], ['0', 'Disabled']])}
                                 </Field.Group></Card.Content>
                             </Card.Root>
-                            <Card.Root class="md:col-span-2">
+                            <Card.Root class="mb-6 w-full break-inside-avoid md:col-span-2">
                                 <Card.Header><Card.Title>Emergency</Card.Title><Card.Description>Super administrator accounts retain access during these actions.</Card.Description></Card.Header>
                                 <Card.Content class="flex flex-wrap gap-3">
                                     <Button type="button" variant="destructive" onclick={() => (emergencyAction = 'logout')}>Log out all other accounts</Button>
@@ -298,37 +295,39 @@
                             </Card.Root>
                         </div>
                     {:else if category === 'users'}
-                        <Card.Root>
-                            <Card.Header><Card.Title>Registration</Card.Title><Card.Description>Control how accounts are created and activated.</Card.Description></Card.Header>
-                            <Card.Content><Field.Group>
-                                {@render securitySelect('registration_mode', 'Registration mode', [['public', 'Public'], ['invitation_only', 'Invitation Only'], ['administrator_created', 'Administrator Created']])}
-                                {@render securitySelect('registration_approval_required', 'Registration approval', [['1', 'Administrator approval required'], ['0', 'No approval required']])}
-                                {@render securitySelect('email_confirmation_required', 'Email verification', [['1', 'Required'], ['0', 'Not required']])}
-                                {@render securityNumber('inactivity_warning_threshold_days', 'Inactive account warning threshold', 1, 3650, 'Days of inactivity before an account warning.')}
-                                <Field.Field data-invalid={!!errors.default_role}>
-                                    <Field.Label for="default_role">Default role</Field.Label>
-                                    <Input id="default_role" name="default_role" value={values.default_role ?? ''} aria-invalid={!!errors.default_role} oninput={(event) => { values.default_role = event.currentTarget.value; changed = true; }} />
-                                    {#if errors.default_role}<Field.Error>{errors.default_role}</Field.Error>{/if}
-                                </Field.Field>
-                            </Field.Group></Card.Content>
-                        </Card.Root>
-                    {:else if category === 'notifications'}
-                        <div class="grid gap-6 md:grid-cols-2">
+                        <div class="columns-1 gap-6 md:columns-2">
                             <Card.Root>
+                                <Card.Header><Card.Title>Registration</Card.Title><Card.Description>Control how accounts are created and activated.</Card.Description></Card.Header>
+                                <Card.Content><Field.Group>
+                                    {@render securitySelect('registration_mode', 'Public registration', [['public', 'Enable'], ['administrator_created', 'Disable']])}
+                                    {@render securitySelect('registration_approval_required', 'Registration approval', [['1', 'Administrator approval required'], ['0', 'No approval required']])}
+                                    {@render securitySelect('email_confirmation_required', 'Email verification', [['1', 'Required'], ['0', 'Not required']])}
+                                    {@render securityNumber('inactivity_warning_threshold_days', 'Inactive account warning threshold', 1, 3650, 'Days of inactivity before an account warning.')}
+                                    <Field.Field data-invalid={!!errors.default_role}>
+                                        <Field.Label for="default_role">Default role</Field.Label>
+                                        <Input id="default_role" name="default_role" value={values.default_role ?? ''} aria-invalid={!!errors.default_role} oninput={(event) => { values.default_role = event.currentTarget.value; changed = true; }} />
+                                        {#if errors.default_role}<Field.Error>{errors.default_role}</Field.Error>{/if}
+                                    </Field.Field>
+                                </Field.Group></Card.Content>
+                            </Card.Root>
+                        </div>
+                    {:else if category === 'notifications'}
+                        <div class="columns-1 gap-6 md:columns-2">
+                            <Card.Root class="mb-6 w-full break-inside-avoid">
                                 <Card.Header><Card.Title>Email identity</Card.Title><Card.Description>SMTP host and credentials stay in deployment configuration.</Card.Description></Card.Header>
                                 <Card.Content><Field.Group>
                                     <Field.Field data-invalid={!!errors.sender_name}><Field.Label for="sender_name">Sender display name</Field.Label><Input id="sender_name" name="sender_name" value={String(values.sender_name ?? '')} aria-invalid={!!errors.sender_name} oninput={(event) => { values.sender_name = event.currentTarget.value; changed = true; }} />{#if errors.sender_name}<Field.Error>{errors.sender_name}</Field.Error>{/if}</Field.Field>
                                     <Field.Field data-invalid={!!errors.reply_to}><Field.Label for="reply_to">Reply-to address</Field.Label><Input id="reply_to" name="reply_to" type="email" value={String(values.reply_to ?? '')} aria-invalid={!!errors.reply_to} oninput={(event) => { values.reply_to = event.currentTarget.value; changed = true; }} />{#if errors.reply_to}<Field.Error>{errors.reply_to}</Field.Error>{/if}</Field.Field>
                                 </Field.Group></Card.Content>
                             </Card.Root>
-                            <Card.Root>
+                            <Card.Root class="mb-6 w-full break-inside-avoid">
                                 <Card.Header><Card.Title>Notification preferences</Card.Title><Card.Description>System defaults for application email notifications.</Card.Description></Card.Header>
                                 <Card.Content><Field.Group>
                                     {@render securitySelect('default_enabled', 'Email notifications', [['1', 'Enabled by default'], ['0', 'Disabled by default']])}
                                     {@render securitySelect('security_enabled', 'Account security notifications', [['1', 'Enabled'], ['0', 'Disabled']])}
                                 </Field.Group></Card.Content>
                             </Card.Root>
-                            <Card.Root class="md:col-span-2">
+                            <Card.Root class="mb-6 w-full break-inside-avoid md:col-span-2">
                                 <Card.Header><Card.Title>Notification template</Card.Title><Card.Description>Default subject and plain text used for the test notification.</Card.Description></Card.Header>
                                 <Card.Content><Field.Group>
                                     <Field.Field data-invalid={!!errors.template_subject}><Field.Label for="template_subject">Subject</Field.Label><Input id="template_subject" name="template_subject" value={String(values.template_subject ?? '')} aria-invalid={!!errors.template_subject} oninput={(event) => { values.template_subject = event.currentTarget.value; changed = true; }} />{#if errors.template_subject}<Field.Error>{errors.template_subject}</Field.Error>{/if}</Field.Field>
@@ -337,7 +336,7 @@
                             </Card.Root>
                         </div>
                     {:else if category === 'health_maintenance'}
-                        <div class="grid gap-6 md:grid-cols-2">
+                        <div class="columns-1 gap-6 md:columns-2">
                             <Card.Root>
                                 <Card.Header><Card.Title>Maintenance status</Card.Title><Card.Description>Laravel maintenance mode is controlled with Artisan. Web controls are disabled.</Card.Description></Card.Header>
                                 <Card.Content class="space-y-2 text-sm">
@@ -413,6 +412,7 @@
                 </Card.Content>
             </Card.Root>
         {/if}
+        </div>
         {#if category === 'authentication'}
             <Dialog open={emergencyAction !== null} onOpenChange={(open) => { if (!open) emergencyAction = null; }}>
                 <DialogContent>

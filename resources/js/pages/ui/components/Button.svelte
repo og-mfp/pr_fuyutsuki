@@ -30,6 +30,7 @@
             <Spinner data-icon="inline-start" />Saving
         </Button>
     </div>
+    <div class="flex w-32 flex-wrap"><Button onclick={() => clicks++}>A longer button label that wraps</Button></div>
     <p role="status">Button clicks: {clicks}</p>
 </div>`;
 </script>
@@ -59,6 +60,7 @@
                 <Spinner data-icon="inline-start" />Saving
             </Button>
         </div>
+        <div class="flex w-32 flex-wrap"><Button onclick={() => clicks++}>A longer button label that wraps</Button></div>
         <p role="status">Button clicks: {clicks}</p>
     </div>
 </Showcase>

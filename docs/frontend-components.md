@@ -58,6 +58,8 @@ The installed Bits UI 2 release emits `data-state` and `data-orientation` attrib
 
 Calendar month/year controls, Button, Alert, Input, Input Group and Sonner have been restored from the official snapshot. Dialog content is official with the same Bits UI state-selector correction. Application layouts pass the existing theme's resolved appearance into Sonner; do not initialize a second global theme manager.
 
+Button caps its width to its parent, wraps long labels, and lets text-sized buttons grow beyond their minimum height.
+
 ## Add a showcase
 
 1. Install the compatible primitive and read its official API documentation.
