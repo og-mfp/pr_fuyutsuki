@@ -24,11 +24,11 @@ class GroupPolicy
 
     public function update(User $actor, Group $group): bool
     {
-        return $actor->hasPermission('groups.update');
+        return $group->slug !== 'owner' && $actor->hasPermission('groups.update');
     }
 
     public function delete(User $actor, Group $group): bool
     {
-        return ! in_array($group->slug, ['super-admin', 'admin', 'std-user'], true) && $actor->hasPermission('groups.delete');
+        return ! in_array($group->slug, ['owner', 'std-usr'], true) && $actor->hasPermission('groups.delete');
     }
 }

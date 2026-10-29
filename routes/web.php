@@ -15,7 +15,7 @@ use Inertia\Inertia;
 
 Route::get('/', function (InstallationService $installation, SettingsService $settings) {
     $status = $installation->status();
-    if ($status === InstallationStatus::NotInstalled) {
+    if (in_array($status, [InstallationStatus::NotInstalled, InstallationStatus::Unknown], true)) {
         return redirect()->route('setup.create');
     }
     abort_if($status !== InstallationStatus::Installed, 503, 'Installation status cannot be verified.');

@@ -14,9 +14,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
-use Illuminate\Validation\Rule;
 
 class ProfileController extends Controller
 {
@@ -114,9 +114,7 @@ class ProfileController extends Controller
 
         DB::transaction(function () use ($user, $guard) {
             $guard->lockAssignments();
-            if ($guard->isSuperAdministrator($user)) {
-                $guard->ensureAnotherSuperAdministrator($user);
-            }
+            $guard->ensureNotOwner($user);
             if ($user->hasPermission('admin.access')) {
                 $guard->ensureAnotherAdministrator($user);
             }

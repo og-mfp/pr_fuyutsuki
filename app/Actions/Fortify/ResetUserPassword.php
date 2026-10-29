@@ -4,6 +4,7 @@ namespace App\Actions\Fortify;
 
 use App\Concerns\PasswordValidationRules;
 use App\Models\User;
+use App\Services\AdminAccessGuard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Fortify\Contracts\ResetsUserPasswords;
@@ -19,6 +20,7 @@ class ResetUserPassword implements ResetsUserPasswords
      */
     public function reset(User $user, array $input): void
     {
+        abort_if(app(AdminAccessGuard::class)->isOwner($user), 403, 'Use the controlled owner recovery procedure.');
         Validator::make($input, [
             'password' => $this->passwordRules(),
         ])->validate();

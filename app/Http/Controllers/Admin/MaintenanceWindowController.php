@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MaintenanceWindow;
 use App\Services\ApplicationHealthService;
 use App\Services\MaintenanceManagementService;
+use App\Services\SettingsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -35,6 +36,8 @@ class MaintenanceWindowController extends Controller
         $next = MaintenanceWindow::where('status', 'scheduled')->where('scheduled_start_at', '>', now())->orderBy('scheduled_start_at')->first(['title', 'scheduled_start_at']);
 
         return Inertia::render('admin/Maintenance', [
+            'health' => app(ApplicationHealthService::class)->snapshot(),
+            'settings' => app(SettingsService::class)->category('health_maintenance'),
             'windows' => $windows,
             'upcoming' => MaintenanceWindow::where('status', 'scheduled')->where('scheduled_start_at', '>', now())->count(),
             'active' => $mode['active'],

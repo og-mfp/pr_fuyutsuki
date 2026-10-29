@@ -44,7 +44,7 @@ class RegistrationTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $this->assertTrue(User::where('email', 'test@example.com')->firstOrFail()->groups()->where('slug', 'std-user')->exists());
+        $this->assertTrue(User::where('email', 'test@example.com')->firstOrFail()->groups()->where('slug', 'std-usr')->exists());
         $response->assertRedirect(route('dashboard', absolute: false));
     }
 

@@ -51,7 +51,16 @@ class SettingsRegistry
                 'registration_approval_required' => ['boolean', false, ['required', 'boolean']],
                 'email_confirmation_required' => ['boolean', false, ['required', 'boolean']],
                 'inactivity_warning_threshold_days' => ['integer', 90, ['required', 'integer', 'between:1,3650']],
-                'default_role' => ['string', 'std-user', ['required', 'string', Rule::exists('groups', 'slug')->where(fn ($query) => $query->whereNotIn('slug', ['super-admin', 'admin'])->whereNotIn('id', fn ($groups) => $groups->select('group_id')->from('group_permission')))]],
+                'default_role' => ['string', 'std-usr', ['required', 'string', Rule::exists('groups', 'slug')->where(fn ($query) => $query->whereNotIn('slug', ['owner'])->whereNotIn('id', fn ($groups) => $groups->select('group_id')->from('group_permission')))]],
+            ],
+            'smtp' => [
+                'enabled' => ['boolean', false, ['required', 'boolean']],
+                'host' => ['string', '127.0.0.1', ['required', 'string', 'max:255']],
+                'port' => ['integer', 587, ['required', 'integer', 'between:1,65535']],
+                'scheme' => ['string', 'smtp', ['required', Rule::in(['smtp', 'smtps'])]],
+                'username' => ['string', '', ['nullable', 'string', 'max:255']],
+                'password' => ['string', '', ['nullable', 'string', 'max:1024']],
+                'from_address' => ['string', config('mail.from.address'), ['required', 'email', 'max:255']],
             ],
             'notifications' => [
                 'sender_name' => ['string', config('app.name'), ['required', 'string', 'max:100']],
@@ -71,7 +80,7 @@ class SettingsRegistry
             ],
         ] as $category => $settings) {
             foreach ($settings as $key => [$type, $default, $rules]) {
-                $this->register($category.'.'.$key, $category, $type, $default, $rules, in_array($category, ['authentication', 'users', 'security', 'health_maintenance'], true));
+                $this->register($category.'.'.$key, $category, $type, $default, $rules, in_array($category, ['authentication', 'users', 'security', 'health_maintenance', 'smtp'], true));
             }
         }
     }

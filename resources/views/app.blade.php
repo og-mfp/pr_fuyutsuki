@@ -1,12 +1,17 @@
+@php
+    $setting = fn ($key) => request()->attributes->get('setup_database_unavailable')
+        ? app(\App\Services\SettingsRegistry::class)->definition($key)['default']
+        : app(\App\Services\SettingsService::class)->get($key);
+@endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-default-theme="{{ app(\App\Services\SettingsService::class)->get('general.admin_theme') }}" @class(['dark' => ($appearance ?? app(\App\Services\SettingsService::class)->get('general.admin_theme')) == 'dark'])>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-default-theme="{{ $setting('general.admin_theme') }}" @class(['dark' => ($appearance ?? $setting('general.admin_theme')) == 'dark'])>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="description" content="{{ app(\App\Services\SettingsService::class)->get('general.description') }}">
+        <meta name="description" content="{{ $setting('general.description') }}">
 
-        @if (app(\App\Services\SettingsService::class)->get('general.favicon'))
-            <link rel="icon" href="{{ app(\App\Services\SettingsService::class)->get('general.favicon') }}">
+        @if ($setting('general.favicon'))
+            <link rel="icon" href="{{ $setting('general.favicon') }}">
         @else
         <link rel="icon" href="/favicon.ico" sizes="any">
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -17,7 +22,7 @@
 
         @vite(['resources/css/app.css', 'resources/js/app.ts'])
         <x-inertia::head>
-            <title>{{ app(\App\Services\SettingsService::class)->get('general.display_name') }}</title>
+            <title>{{ $setting('general.display_name') }}</title>
         </x-inertia::head>
     </head>
     <body class="font-sans antialiased">

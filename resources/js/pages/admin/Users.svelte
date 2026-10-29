@@ -107,7 +107,7 @@
                             {/snippet}
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                            {#if can(permissions, 'users.update') && (!user.groups.some((group) => group.slug === 'super-admin') || page.props.auth.user.groups.includes('super-admin'))}
+                            {#if !user.groups.some((group) => group.slug === 'owner') && can(permissions, 'users.update')}
                                 <DropdownMenuItem onclick={() => openDialog(user, 'edit')}>Edit</DropdownMenuItem>
                                 <DropdownMenuItem onclick={() => openDialog(user, 'reset')}>Reset</DropdownMenuItem>
                                 {#if user.frozen_at}
@@ -121,7 +121,7 @@
                                 {/if}
                             {/if}
                             <DropdownMenuSeparator/>
-                            {#if can(permissions, 'users.delete') && (!user.groups.some((group) => group.slug === 'super-admin') || page.props.auth.user.groups.includes('super-admin')) && user.id !== page.props.auth.user.id}
+                            {#if !user.groups.some((group) => group.slug === 'owner') && can(permissions, 'users.delete') && user.id !== page.props.auth.user.id}
                                 <DropdownMenuItem variant="destructive" onclick={() => openDialog(user, 'delete')}>Delete</DropdownMenuItem>
                             {/if}
                         </DropdownMenuContent>
@@ -149,8 +149,8 @@
                 <Form {...update.form(user.id)} onSuccess={() => (editOpen = false)} class="grid gap-3">
                     {#snippet children({ errors, processing })}
                         <FormField id="edit-name" name="name" label="Name" value={user.name} required error={errors.name} />
-                        <FormField id="edit-email" name="email" label="Email" type="email" value={user.email} required readonly={!page.props.auth.user.groups.includes('super-admin')} description={!page.props.auth.user.groups.includes('super-admin') ? 'Only Super Administrators can change account email.' : undefined} error={errors.email} />
-                        {#if page.props.auth.user.groups.includes('super-admin')}<FormField id="edit-current-password" name="current_password" label="Current password (required to change email)" type="password" autocomplete="current-password" error={errors.current_password} />{/if}
+                        <FormField id="edit-email" name="email" label="Email" type="email" value={user.email} required readonly={!page.props.auth.user.groups.includes('owner')} description={!page.props.auth.user.groups.includes('owner') ? 'Only the Owner can change account email.' : undefined} error={errors.email} />
+                        {#if page.props.auth.user.groups.includes('owner')}<FormField id="edit-current-password" name="current_password" label="Current password (required to change email)" type="password" autocomplete="current-password" error={errors.current_password} />{/if}
                         {#if can(permissions, 'permissions.assign')}
                             <input type="hidden" name="groups_present" value="1" />
                             <fieldset><legend class="font-medium">Groups</legend><div class="flex flex-wrap gap-3">{#each groups as group}<label class="flex items-center gap-2"><Checkbox name="groups[]" value={String(group.id)} disabled={!group.assignable} checked={user.groups.some((assigned) => assigned.id === group.id)} /> {group.name}{!group.assignable ? ' (restricted)' : ''}</label>{#if !group.assignable && user.groups.some((assigned) => assigned.id === group.id)}<input type="hidden" name="groups[]" value={group.id} />{/if}{/each}</div></fieldset>

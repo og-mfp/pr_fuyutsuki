@@ -50,9 +50,10 @@ class FirstTimeSetupTest extends TestCase
         $response->assertRedirect(route('dashboard'));
         $this->assertNotSame($sessionId, session()->getId());
         $this->assertAuthenticatedAs($user);
-        $this->assertTrue($user->groups()->where('slug', 'super-admin')->exists());
+        $this->assertTrue($user->groups()->where('slug', 'owner')->exists());
         $this->assertTrue($user->can('access-admin'));
         $this->assertDatabaseCount('installation_metadata', 1);
+        $this->assertDatabaseHas('installation_metadata', ['id' => 1, 'owner_id' => $user->id]);
         $this->assertFileExists(storage_path('app/private/installed.lock'));
     }
 
@@ -76,6 +77,21 @@ class FirstTimeSetupTest extends TestCase
         $this->assertDatabaseCount('users', 1);
     }
 
+    public function test_owner_migration_cannot_be_rolled_back_after_installation(): void
+    {
+        $owner = $this->installationOwner();
+        $migration = require database_path('migrations/2026_10_29_000001_bind_installation_owner.php');
+
+        try {
+            $migration->down();
+            $this->fail('Rollback must not delete installation ownership.');
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString('Cannot roll back ownership', $exception->getMessage());
+        }
+        $this->assertDatabaseHas('installation_metadata', ['id' => 1, 'owner_id' => $owner->id]);
+        $this->assertTrue($owner->groups()->where('slug', 'owner')->exists());
+    }
+
     public function test_registration_cannot_bypass_first_time_setup(): void
     {
         $this->post(route('register.store'), [
@@ -91,10 +107,12 @@ class FirstTimeSetupTest extends TestCase
     public function test_both_installation_markers_are_required(): void
     {
         $installation = app(InstallationService::class);
+        $owner = User::factory()->create();
 
         DB::table('installation_metadata')->insert([
             'id' => 1,
             'installed_at' => now(),
+            'owner_id' => $owner->id,
         ]);
 
         $this->assertFalse($installation->isInstalled());
@@ -109,9 +127,11 @@ class FirstTimeSetupTest extends TestCase
 
     public function test_markers_without_an_administrator_are_inconsistent(): void
     {
+        $owner = User::factory()->create();
         DB::table('installation_metadata')->insert([
             'id' => 1,
             'installed_at' => now(),
+            'owner_id' => $owner->id,
         ]);
         file_put_contents(storage_path('app/private/installed.lock'), '{}');
 
@@ -126,10 +146,10 @@ class FirstTimeSetupTest extends TestCase
         $checks = app(InstallationService::class)->checks();
 
         $this->assertFalse($checks[5]['ready']);
-        $this->assertTrue(app(InstallationService::class)->isInstalled());
-        $this->assertSame(InstallationStatus::Installed, app(InstallationService::class)->status());
-        $this->get(route('home'))->assertOk();
-        $this->get(route('setup.create'))->assertRedirect(route('login'));
+        $this->assertFalse(app(InstallationService::class)->isInstalled());
+        $this->assertSame(InstallationStatus::Inconsistent, app(InstallationService::class)->status());
+        $this->get(route('home'))->assertStatus(503);
+        $this->get(route('setup.create'))->assertStatus(503);
     }
 
     public function test_database_failure_is_unknown_and_blocks_setup_and_registration(): void
@@ -137,7 +157,11 @@ class FirstTimeSetupTest extends TestCase
         DB::setDefaultConnection('missing');
         try {
             $this->assertSame(InstallationStatus::Unknown, app(InstallationService::class)->status());
-            $this->get(route('setup.create'))->assertStatus(503);
+            $this->get(route('home'))->assertRedirect(route('setup.create'));
+            $this->get(route('setup.create'))->assertOk()->assertInertia(fn ($page) => $page
+                ->component('setup/Index')
+                ->where('checks.2.ready', false)
+                ->where('checks.5.ready', false));
             $this->post(route('setup.store'), [])->assertStatus(503);
 
             try {
@@ -148,6 +172,25 @@ class FirstTimeSetupTest extends TestCase
             }
         } finally {
             DB::setDefaultConnection('sqlite');
+        }
+    }
+
+    public function test_setup_shows_readiness_with_an_unmigrated_database_and_database_sessions(): void
+    {
+        config(['database.connections.empty_setup' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => ''], 'session.driver' => 'database']);
+        app('session')->forgetDrivers();
+        DB::setDefaultConnection('empty_setup');
+
+        try {
+            $this->get(route('home'))->assertRedirect(route('setup.create'));
+            $this->get(route('setup.create'))->assertOk()->assertInertia(fn ($page) => $page
+                ->component('setup/Index')
+                ->where('checks.2.ready', false)
+                ->where('checks.5.ready', false));
+        } finally {
+            DB::setDefaultConnection('sqlite');
+            config(['session.driver' => 'array']);
+            app('session')->forgetDrivers();
         }
     }
 

@@ -10,6 +10,7 @@ use App\Listeners\RecordAuthenticationRisk;
 use App\Listeners\RejectFrozenLogin;
 use App\Listeners\SendHighRiskAuthenticationAlert;
 use App\Models\User;
+use App\Services\AdminAccessGuard;
 use App\Services\MaintenanceManagementService;
 use App\Services\SettingsService;
 use Carbon\CarbonImmutable;
@@ -51,6 +52,21 @@ class AppServiceProvider extends ServiceProvider
         if ($proxies = config('authentication-risk.trusted_proxies')) {
             TrustProxies::at($proxies);
         }
+        app()->resolving('mail.manager', function () {
+            $settings = app(SettingsService::class);
+            if ($settings->get('smtp.enabled')) {
+                config([
+                    'mail.default' => 'smtp',
+                    'mail.mailers.smtp.url' => null,
+                    'mail.mailers.smtp.host' => $settings->get('smtp.host'),
+                    'mail.mailers.smtp.port' => $settings->get('smtp.port'),
+                    'mail.mailers.smtp.scheme' => $settings->get('smtp.scheme'),
+                    'mail.mailers.smtp.username' => $settings->get('smtp.username') ?: null,
+                    'mail.mailers.smtp.password' => $settings->get('smtp.password'),
+                    'mail.from.address' => $settings->get('smtp.from_address'),
+                ]);
+            }
+        });
         app()->resolving('mailer', function ($mailer) {
             $settings = app(SettingsService::class);
             $mailer->alwaysFrom(config('mail.from.address'), $settings->get('notifications.sender_name'));
@@ -59,7 +75,7 @@ class AppServiceProvider extends ServiceProvider
                 $mailer->alwaysReplyTo($replyTo);
             }
         });
-        Gate::define('manage-system-settings', fn (User $user) => ! $user->frozen_at && $user->groups()->where('slug', 'super-admin')->exists());
+        Gate::define('manage-system-settings', fn (User $user) => ! $user->frozen_at && app(AdminAccessGuard::class)->isOwner($user));
         Gate::define('access-admin', fn (User $user) => $user->hasPermission('admin.access'));
         Gate::define('audit.view', fn (User $user) => $user->hasPermission('audit.view'));
         Gate::define('audit.export', fn (User $user) => $user->hasPermission('audit.export'));

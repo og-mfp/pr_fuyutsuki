@@ -22,7 +22,7 @@
     import PasswordInput from '@/components/PasswordInput.svelte';
 
     type Value = string | number | boolean;
-    let { settings, minimumPasswordLength, health }: { settings: Record<string, Record<string, Value>>; minimumPasswordLength: number; health: { application: string; database: string; cache: string; queue: { driver: string; backend_status: string; worker_status: string }; maintenance: { active: boolean | null; driver: string; store: string; reason: string | null; activated_at: string | null; actor: string | null } } } = $props();
+    let { settings, minimumPasswordLength }: { settings: Record<string, Record<string, Value>>; minimumPasswordLength: number } = $props();
     let category = $state('general');
     let values = $state<Record<string, Value>>({});
     let changed = $state(false);
@@ -32,10 +32,10 @@
     let previews = $state<Record<string, { name: string; url: string }>>({});
     let uploadValues = $state<Record<string, string>>({});
     let testEmail = $state('');
-    const sensitive = $derived(category === 'authentication' || category === 'users' || category === 'health_maintenance');
+    const sensitive = $derived(category === 'authentication' || category === 'users' || category === 'smtp');
     const labels: Record<string, string> = {
         general: 'General',
-        authentication: 'Authentication & Security', users: 'User management', notifications: 'Notifications', health_maintenance: 'Health & Maintenance',
+        authentication: 'Authentication & Security', users: 'User management', smtp: 'SMTP', notifications: 'Notifications',
     };
     const choices: Record<string, string[]> = {
         'general.default_landing_page': ['welcome', 'dashboard'],
@@ -311,10 +311,27 @@
                                 </Field.Group></Card.Content>
                             </Card.Root>
                         </div>
+                    {:else if category === 'smtp'}
+                        <div class="columns-1 gap-6 md:columns-2">
+                            <Card.Root class="mb-6 w-full break-inside-avoid">
+                                <Card.Header><Card.Title>SMTP</Card.Title><Card.Description>Configure outgoing mail. Enable SMTP to use these settings instead of the deployment mail transport.</Card.Description></Card.Header>
+                                <Card.Content><Field.Group>
+                                    {@render securitySelect('enabled', 'SMTP', [['0', 'Disabled'], ['1', 'Enabled']])}
+                                    <Field.Field data-invalid={!!errors.host}><Field.Label for="host">Host</Field.Label><Input id="host" name="host" value={String(values.host ?? '')} aria-invalid={!!errors.host} oninput={(event) => { values.host = event.currentTarget.value; changed = true; }} />{#if errors.host}<Field.Error>{errors.host}</Field.Error>{/if}</Field.Field>
+                                    {@render securityNumber('port', 'Port', 1, 65535, 'SMTP server port.')}
+                                    {@render securitySelect('scheme', 'Connection', [['smtp', 'SMTP (STARTTLS when available)'], ['smtps', 'SMTPS (TLS)']])}
+                                    <Field.Field data-invalid={!!errors.username}><Field.Label for="username">Username</Field.Label><Input id="username" name="username" value={String(values.username ?? '')} autocomplete="off" aria-invalid={!!errors.username} oninput={(event) => { values.username = event.currentTarget.value; changed = true; }} />{#if errors.username}<Field.Error>{errors.username}</Field.Error>{/if}</Field.Field>
+                                    <Field.Field data-invalid={!!errors.password}><Field.Label for="smtp_password">Password</Field.Label><Input id="smtp_password" name="password" type="password" autocomplete="new-password" aria-invalid={!!errors.password} oninput={() => { changed = true; }} /><Field.Description>Leave blank to keep the current password.</Field.Description>{#if errors.password}<Field.Error>{errors.password}</Field.Error>{/if}</Field.Field>
+                                    <Field.Field><label class="flex items-center gap-2 text-sm"><input type="checkbox" name="clear_password" value="1" onchange={() => { changed = true; }} /> Clear saved password</label></Field.Field>
+                                    <Field.Field data-invalid={!!errors.from_address}><Field.Label for="from_address">From address</Field.Label><Input id="from_address" name="from_address" type="email" value={String(values.from_address ?? '')} aria-invalid={!!errors.from_address} oninput={(event) => { values.from_address = event.currentTarget.value; changed = true; }} />{#if errors.from_address}<Field.Error>{errors.from_address}</Field.Error>{/if}</Field.Field>
+                                </Field.Group></Card.Content>
+                            </Card.Root>
+                            <Card.Root class="mb-6 w-full break-inside-avoid"><Card.Header><Card.Title>Third-party mailing services</Card.Title><Card.Description>Reserved for future integrations.</Card.Description></Card.Header></Card.Root>
+                        </div>
                     {:else if category === 'notifications'}
                         <div class="columns-1 gap-6 md:columns-2">
                             <Card.Root class="mb-6 w-full break-inside-avoid">
-                                <Card.Header><Card.Title>Email identity</Card.Title><Card.Description>SMTP host and credentials stay in deployment configuration.</Card.Description></Card.Header>
+                                <Card.Header><Card.Title>Email identity</Card.Title><Card.Description>Sender name and reply-to address for outgoing mail.</Card.Description></Card.Header>
                                 <Card.Content><Field.Group>
                                     <Field.Field data-invalid={!!errors.sender_name}><Field.Label for="sender_name">Sender display name</Field.Label><Input id="sender_name" name="sender_name" value={String(values.sender_name ?? '')} aria-invalid={!!errors.sender_name} oninput={(event) => { values.sender_name = event.currentTarget.value; changed = true; }} />{#if errors.sender_name}<Field.Error>{errors.sender_name}</Field.Error>{/if}</Field.Field>
                                     <Field.Field data-invalid={!!errors.reply_to}><Field.Label for="reply_to">Reply-to address</Field.Label><Input id="reply_to" name="reply_to" type="email" value={String(values.reply_to ?? '')} aria-invalid={!!errors.reply_to} oninput={(event) => { values.reply_to = event.currentTarget.value; changed = true; }} />{#if errors.reply_to}<Field.Error>{errors.reply_to}</Field.Error>{/if}</Field.Field>
@@ -332,38 +349,6 @@
                                 <Card.Content><Field.Group>
                                     <Field.Field data-invalid={!!errors.template_subject}><Field.Label for="template_subject">Subject</Field.Label><Input id="template_subject" name="template_subject" value={String(values.template_subject ?? '')} aria-invalid={!!errors.template_subject} oninput={(event) => { values.template_subject = event.currentTarget.value; changed = true; }} />{#if errors.template_subject}<Field.Error>{errors.template_subject}</Field.Error>{/if}</Field.Field>
                                     <Field.Field data-invalid={!!errors.template_body}><Field.Label for="template_body">Message</Field.Label><Textarea id="template_body" name="template_body" rows={5} value={String(values.template_body ?? '')} aria-invalid={!!errors.template_body} oninput={(event) => { values.template_body = event.currentTarget.value; changed = true; }} />{#if errors.template_body}<Field.Error>{errors.template_body}</Field.Error>{/if}</Field.Field>
-                                </Field.Group></Card.Content>
-                            </Card.Root>
-                        </div>
-                    {:else if category === 'health_maintenance'}
-                        <div class="columns-1 gap-6 md:columns-2">
-                            <Card.Root>
-                                <Card.Header><Card.Title>Maintenance status</Card.Title><Card.Description>Laravel maintenance mode is controlled with Artisan. Web controls are disabled.</Card.Description></Card.Header>
-                                <Card.Content class="space-y-2 text-sm">
-                                    <p><strong>Application:</strong> {health.application}</p>
-                                    <p><strong>Database:</strong> {health.database}</p>
-                                    <p><strong>Cache:</strong> {health.cache}</p>
-                                    <p><strong>Queue driver:</strong> {health.queue.driver}</p>
-                                    <p><strong>Queue backend:</strong> {health.queue.backend_status.replaceAll('_', ' ')}</p>
-                                    <p><strong>Queue worker:</strong> {health.queue.worker_status.replaceAll('_', ' ')}</p>
-                                    <p><strong>Mode:</strong> {health.maintenance.active === null ? 'status unavailable' : health.maintenance.active ? 'maintenance' : 'operational'}</p>
-                                    <p><strong>Driver / store:</strong> {health.maintenance.driver} / {health.maintenance.store}</p>
-                                    <p><strong>Reason:</strong> {health.maintenance.reason ?? 'Not recorded'}</p>
-                                    <p><strong>Last activation / actor:</strong> {health.maintenance.activated_at ?? 'Unknown'} / {health.maintenance.actor ?? 'Unknown'}</p>
-                                    <p class="text-muted-foreground">Recover from the deployment container with <code>php artisan up</code>. Never rely on a super administrator session to bypass maintenance.</p>
-                                </Card.Content>
-                            </Card.Root>
-                            <Card.Root>
-                                <Card.Header><Card.Title>Public maintenance page</Card.Title><Card.Description>These values are embedded when you activate with <code>--render=errors::maintenance</code>.</Card.Description></Card.Header>
-                                <Card.Content><Field.Group>
-                                    <Field.Field data-invalid={!!errors.heading}><Field.Label for="heading">Heading</Field.Label><Input id="heading" name="heading" value={String(values.heading ?? '')} aria-invalid={!!errors.heading} oninput={(event) => { values.heading = event.currentTarget.value; changed = true; }} />{#if errors.heading}<Field.Error>{errors.heading}</Field.Error>{/if}</Field.Field>
-                                    <Field.Field data-invalid={!!errors.description}><Field.Label for="description">Description</Field.Label><Textarea id="description" name="description" rows={4} value={String(values.description ?? '')} aria-invalid={!!errors.description} oninput={(event) => { values.description = event.currentTarget.value; changed = true; }} />{#if errors.description}<Field.Error>{errors.description}</Field.Error>{/if}</Field.Field>
-                                    <Field.Field data-invalid={!!errors.support_contact}><Field.Label for="support_contact">Optional support contact</Field.Label><Input id="support_contact" name="support_contact" value={String(values.support_contact ?? '')} aria-invalid={!!errors.support_contact} oninput={(event) => { values.support_contact = event.currentTarget.value; changed = true; }} />{#if errors.support_contact}<Field.Error>{errors.support_contact}</Field.Error>{/if}</Field.Field>
-                                    <Field.Field data-invalid={!!errors.scheduled_window}><Field.Label for="scheduled_window">Optional scheduled window</Field.Label><Input id="scheduled_window" name="scheduled_window" value={String(values.scheduled_window ?? '')} aria-invalid={!!errors.scheduled_window} oninput={(event) => { values.scheduled_window = event.currentTarget.value; changed = true; }} />{#if errors.scheduled_window}<Field.Error>{errors.scheduled_window}</Field.Error>{/if}</Field.Field>
-                                    {@render securityNumber('retry_after', 'Retry interval (seconds)', 0, 86400, 'Use this value with Artisan --retry; zero omits Retry-After.')}
-                                    {@render securityNumber('announcement_lead_hours', 'Announcement lead time (hours)', 1, 720, 'Show published notices before their scheduled start.')}
-                                    <a class="text-sm underline" href="/admin/maintenance">Manage maintenance schedules and history</a>
-                                    <p class="text-sm text-muted-foreground">Activate and recover through CLI commands documented for the deployment. Maintenance bypass grants access to the application only and does not grant admin authorization.</p>
                                 </Field.Group></Card.Content>
                             </Card.Root>
                         </div>
@@ -395,9 +380,9 @@
                 </div>
             {/snippet}
         </Form>
-        {#if category === 'notifications'}
+        {#if category === 'notifications' || category === 'smtp'}
             <Card.Root>
-                <Card.Header><Card.Title>Test email delivery</Card.Title><Card.Description>Save notification settings first, then send a test email through the deployment mail transport.</Card.Description></Card.Header>
+                <Card.Header><Card.Title>Test email delivery</Card.Title><Card.Description>Save settings first, then send a test email through the configured mail transport.</Card.Description></Card.Header>
                 <Card.Content>
                     <Form action="/admin/configuration/test-notification" method="post" novalidate>
                         {#snippet children({ errors, processing })}
@@ -417,7 +402,7 @@
             <Dialog open={emergencyAction !== null} onOpenChange={(open) => { if (!open) emergencyAction = null; }}>
                 <DialogContent>
                     <DialogTitle>{emergencyAction === 'logout' ? 'Log out all other accounts?' : emergencyAction === 'lockdown' ? 'Log out all account and engage lockdown mode?' : 'End authentication lockdown?'}</DialogTitle>
-                    <DialogDescription>{emergencyAction === 'lockdown' ? 'All non-super-administrator sessions will end. Give a reason that will appear on the login page, then confirm with your password.' : 'Enter your password to confirm this emergency action.'}</DialogDescription>
+                    <DialogDescription>{emergencyAction === 'lockdown' ? 'All non-owner sessions will end. Give a reason that will appear on the login page, then confirm with your password.' : 'Enter your password to confirm this emergency action.'}</DialogDescription>
                     <Form action="/admin/configuration/emergency" method="post" novalidate onSuccess={() => (emergencyAction = null)}>
                         {#snippet children({ errors, processing })}
                             <input type="hidden" name="action" value={emergencyAction ?? ''} />

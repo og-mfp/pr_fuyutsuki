@@ -16,7 +16,7 @@ class RejectFrozenSession
         $user = $request->user();
         $settings = app(SettingsService::class);
         if ($user && ($user->frozen_at || ($settings->get('authentication.authentication_lockdown')
-            && ! app(AdminAccessGuard::class)->isSuperAdministrator($user)))) {
+            && ! app(AdminAccessGuard::class)->isOwner($user)))) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

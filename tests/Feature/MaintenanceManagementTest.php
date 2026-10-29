@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Group;
 use App\Models\MaintenanceReconciliation;
 use App\Models\MaintenanceWindow;
 use App\Models\User;
@@ -32,10 +31,25 @@ class MaintenanceManagementTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_owner_sees_health_and_settings_on_maintenance_page(): void
+    {
+        $owner = $this->installationOwner();
+
+        $this->actingAs($owner)->get(route('admin.maintenance.index'))
+            ->assertOk()->assertInertia(fn ($page) => $page
+                ->component('admin/Maintenance')
+                ->has('health.database')
+                ->has('health.queue.worker_status')
+                ->has('settings.heading')
+                ->has('windows.data'));
+
+        $this->get(route('admin.configuration.index'))->assertInertia(fn ($page) => $page
+            ->missing('health')->missing('settings.health_maintenance'));
+    }
+
     public function test_administrator_without_system_settings_access_cannot_modify_maintenance(): void
     {
-        $actor = User::factory()->create();
-        $actor->groups()->attach(Group::where('slug', 'admin')->firstOrFail());
+        $actor = $this->privilegedUser();
         $window = MaintenanceWindow::create([
             'title' => 'Release', 'type' => 'deployment', 'reason' => 'Upgrade', 'public_message' => 'Brief outage',
             'scheduled_start_at' => now()->addHour(), 'scheduled_end_at' => now()->addHours(2),
@@ -94,6 +108,21 @@ class MaintenanceManagementTest extends TestCase
         $this->artisan('maintenance:begin', ['--window' => $first->id])->assertExitCode(0);
         $this->artisan('maintenance:end', ['--summary' => 'Deployment verified'])->assertExitCode(0);
         $this->assertDatabaseHas('maintenance_windows', ['id' => $first->id, 'status' => 'completed']);
+    }
+
+    public function test_late_maintenance_requires_explicit_override(): void
+    {
+        config(['app.maintenance.driver' => 'array']);
+        $window = MaintenanceWindow::create([
+            'title' => 'Late deployment', 'type' => 'deployment', 'reason' => 'Deploy',
+            'public_message' => 'Planned work', 'scheduled_start_at' => now()->subHours(2),
+            'scheduled_end_at' => now()->subHour(), 'status' => 'scheduled', 'published' => false,
+        ]);
+
+        $this->artisan('maintenance:begin', ['--window' => $window->id])->assertExitCode(1);
+        $this->assertFalse(app()->maintenanceMode()->active());
+        $this->artisan('maintenance:begin', ['--window' => $window->id, '--override' => true])->assertExitCode(0);
+        $this->artisan('maintenance:end', ['--summary' => 'Completed'])->assertExitCode(0);
     }
 
     public function test_maintenance_schedule_uses_user_timezone_and_stores_utc(): void

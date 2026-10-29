@@ -3,19 +3,19 @@
 namespace App\Policies;
 
 use App\Models\User;
+use App\Services\AdminAccessGuard;
 
 class UserPolicy
 {
-    private function canManage(User $actor, User $user): bool
+    private function canManage(User $user): bool
     {
-        return ! $user->groups()->where('slug', 'super-admin')->exists()
-            || $actor->groups()->where('slug', 'super-admin')->exists();
+        return ! app(AdminAccessGuard::class)->isOwner($user);
     }
 
     private function canManageAccount(User $actor, User $user): bool
     {
-        return $this->canManage($actor, $user)
-            && array_diff($user->permissionSlugs(), $actor->permissionSlugs()) === [];
+        return $this->canManage($user)
+            && array_diff($user->assignedPermissionSlugs(), $actor->permissionSlugs()) === [];
     }
 
     public function viewAny(User $actor): bool
@@ -35,7 +35,7 @@ class UserPolicy
 
     public function update(User $actor, User $user): bool
     {
-        return $this->canManage($actor, $user) && $actor->hasPermission('users.update');
+        return $this->canManage($user) && $actor->hasPermission('users.update');
     }
 
     public function delete(User $actor, User $user): bool

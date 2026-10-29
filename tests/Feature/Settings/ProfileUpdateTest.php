@@ -170,13 +170,12 @@ class ProfileUpdateTest extends TestCase
         $this->assertDatabaseMissing('sessions', ['id' => 'previous-login']);
     }
 
-    public function test_last_super_administrator_cannot_delete_own_account(): void
+    public function test_owner_cannot_delete_own_account(): void
     {
-        $user = User::factory()->create();
-        $user->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
+        $user = $this->installationOwner();
 
         $this->actingAs($user)->delete(route('profile.destroy'), ['password' => 'password'])
-            ->assertSessionHasErrors('groups');
+            ->assertForbidden();
 
         $this->assertNotNull($user->fresh());
         $this->assertAuthenticatedAs($user);
@@ -184,8 +183,7 @@ class ProfileUpdateTest extends TestCase
 
     public function test_last_administrator_cannot_delete_own_account(): void
     {
-        $user = User::factory()->create();
-        $user->groups()->attach(Group::where('slug', 'admin')->firstOrFail());
+        $user = $this->privilegedUser();
 
         $this->actingAs($user)->delete(route('profile.destroy'), ['password' => 'password'])
             ->assertSessionHasErrors('groups');

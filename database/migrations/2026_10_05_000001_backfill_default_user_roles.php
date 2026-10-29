@@ -8,7 +8,8 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $member = Group::where('slug', 'member')->firstOrFail();
+        $member = Group::where('slug', 'member')->first()
+            ?? Group::where('slug', 'std-usr')->firstOrFail();
         User::doesntHave('groups')->each(fn (User $user) => $user->groups()->attach($member));
     }
 

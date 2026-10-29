@@ -1,16 +1,18 @@
 # Application configuration
 
-`/admin/configuration` is restricted by the `manage-system-settings` Gate to active members of the protected `super-admin` group. Both GET and PUT routes check the Gate. Authentication and registration role updates require the current password by default. A configured reauthentication window allows later sensitive configuration saves in the same session; emergency actions always require the current password.
+`/admin/configuration` is restricted by the `manage-system-settings` Gate to the active installation owner. Both GET and PUT routes check the Gate. Authentication and registration role updates require the current password by default. A configured reauthentication window allows later sensitive configuration saves in the same session; emergency actions always require the current password.
 
 `app_settings` stores JSONB values. `SettingsRegistry` lists accepted keys, types, defaults, categories, validation rules and sensitive status. `SettingsService` reads registered defaults before the table exists, caches values, validates updates, writes them transactionally, invalidates changed keys, and records each change in the existing activity log. Installation calls `initialize()` once inside the setup transaction; it uses `firstOrCreate`, so repeated calls preserve edits. Deployments must run migrations before first-time setup.
 
-Derived applications can register keys in `SettingsRegistry` using `register(key, category, type, default, rules, sensitive)`. Only register values with an actual backend consumer. Add a category form and enforce the key in the owning service or action. Never register credentials or deployment settings. Server-side authorization remains independent of feature settings.
+Derived applications can register keys in `SettingsRegistry` using `register(key, category, type, default, rules, sensitive)`. Only register values with an actual backend consumer. Add a category form and enforce the key in the owning service or action. Server-side authorization remains independent of feature settings.
+
+SMTP settings are owner-controlled and require password confirmation. The SMTP password is encrypted using Laravel's application key and excluded from page data and audit values. Enabling SMTP overrides the deployment mail transport; disabling it restores deployment configuration. Restart long-running queue workers after changing mail settings so they reload the transport. Third-party mailing services are reserved for future integration.
 
 Authentication & Security controls MFA availability and enrollment requirements, password length and strength, reset link expiry, login attempts and cooldown, email verification, and the sensitive configuration reauthentication window. The emergency actions revoke database sessions and remember tokens for non-super administrators. Lockdown also blocks their authentication and requires a reason shown on the login page until a super administrator ends lockdown. Session revocation requires the database session driver. Registration mode is public or disabled and is enforced on the form and submission. The default registration role must be a nonprivileged group without permissions.
 
-Authentication & Security also configures the [authentication risk engine](authentication-risk-engine.md): source and account thresholds, monitor/enforce mode, step-up challenges, trusted devices, and browser consistency. Monitor mode and disabled step-up are the defaults. Existing password-confirmation and Super Administrator controls apply to every risk setting.
+Authentication & Security also configures the [authentication risk engine](authentication-risk-engine.md): source and account thresholds, monitor/enforce mode, step-up challenges, trusted devices, and browser consistency. Monitor mode and disabled step-up are the defaults. Existing password-confirmation and Owner controls apply to every risk setting.
 
-Remaining work: invitations, account approval, security alerts, audit retention, notifications, storage limits, maintenance, diagnostics, feature and integration registries, and privacy retention. These require backend enforcement before controls can be offered. Infrastructure secrets remain deployment controlled.
+Remaining work: invitations, account approval, security alerts, audit retention, notifications, storage limits, maintenance, diagnostics, feature and integration registries, and privacy retention. These require backend enforcement before controls can be offered.
 
 ## Health status
 

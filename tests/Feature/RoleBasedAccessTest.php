@@ -2,11 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Fortify\ResetUserPassword;
 use App\Models\Group;
 use App\Models\Permission;
 use App\Models\User;
+use App\Services\InstallationIntegrityService;
+use App\Services\AdminAccessGuard;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 class RoleBasedAccessTest extends TestCase
@@ -35,7 +40,7 @@ class RoleBasedAccessTest extends TestCase
         $this->actingAs($viewer)->get(route('admin.users.index'))->assertOk();
         $this->post(route('admin.users.store'), ['name' => 'Denied'])->assertForbidden();
 
-        $creator = $this->admin(['users.create']);
+        $creator = $this->admin(['users.create', 'permissions.assign']);
         $this->actingAs($creator)->post(route('admin.users.store'), [
             'name' => 'New user', 'email' => 'new@example.com',
             'password' => 'password', 'password_confirmation' => 'password',
@@ -65,10 +70,60 @@ class RoleBasedAccessTest extends TestCase
         $this->assertNull($target->fresh()->frozen_at);
     }
 
-    public function test_super_administrator_must_confirm_password_to_change_account_email(): void
+    public function test_frozen_account_retains_assigned_privileges_for_management_checks(): void
     {
-        $super = User::factory()->create();
-        $super->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
+        $manager = $this->admin(['users.update', 'users.delete']);
+        $target = $this->admin(['groups.delete']);
+        $target->forceFill(['frozen_at' => now()])->save();
+
+        $this->actingAs($manager)->delete(route('admin.users.destroy', $target))->assertForbidden();
+        $this->delete(route('admin.users.unfreeze', $target))->assertForbidden();
+        $this->assertNotNull($target->fresh()->frozen_at);
+        $this->assertSame([], $target->fresh()->permissionSlugs());
+    }
+
+    public function test_account_actions_recheck_privileges_after_locking(): void
+    {
+        foreach (['destroy', 'freeze', 'unfreeze'] as $action) {
+            $manager = $this->admin(['users.update', 'users.delete']);
+            $target = User::factory()->create();
+            if ($action === 'unfreeze') {
+                $target->forceFill(['frozen_at' => now()])->save();
+            }
+            $group = Group::create(['name' => 'Restricted '.$target->id, 'slug' => 'restricted-'.$target->id]);
+            $group->permissions()->attach(Permission::where('slug', 'groups.delete')->firstOrFail());
+            $guard = \Mockery::mock(AdminAccessGuard::class)->makePartial();
+            $guard->shouldReceive('lockAssignments')->once()->andReturnUsing(fn () => $target->groups()->attach($group));
+            $this->app->instance(AdminAccessGuard::class, $guard);
+
+            $this->actingAs($manager);
+            $response = $action === 'freeze'
+                ? $this->put(route('admin.users.freeze', $target))
+                : $this->delete(route('admin.users.'.$action, $target));
+            $response->assertForbidden();
+            $this->assertNotNull($target->fresh());
+            $this->assertSame($action === 'unfreeze', $target->fresh()->frozen_at !== null);
+        }
+    }
+
+    public function test_group_permission_changes_recheck_assignment_authority_after_locking(): void
+    {
+        $manager = $this->admin(['permissions.assign', 'users.view']);
+        $group = Group::create(['name' => 'Readers', 'slug' => 'race-readers']);
+        $guard = \Mockery::mock(AdminAccessGuard::class)->makePartial();
+        $guard->shouldReceive('lockAssignments')->once()->andReturnUsing(fn () => $manager->groups()->firstOrFail()
+            ->permissions()->detach(Permission::where('slug', 'permissions.assign')->firstOrFail()));
+        $this->app->instance(AdminAccessGuard::class, $guard);
+
+        $this->actingAs($manager)->put(route('admin.groups.permissions', $group), [
+            'permissions' => [Permission::where('slug', 'users.view')->firstOrFail()->id],
+        ])->assertForbidden();
+        $this->assertCount(0, $group->fresh()->permissions);
+    }
+
+    public function test_owner_must_confirm_password_to_change_account_email(): void
+    {
+        $super = $this->installationOwner();
         $target = User::factory()->create();
 
         $this->actingAs($super)->put(route('admin.users.update', $target), [
@@ -113,6 +168,22 @@ class RoleBasedAccessTest extends TestCase
         $this->put(route('admin.groups.permissions', $group), ['permissions' => []])->assertRedirect();
     }
 
+    public function test_group_directory_only_shows_members_to_user_viewers_and_never_exposes_email(): void
+    {
+        $group = Group::create(['name' => 'A members', 'slug' => 'a-members']);
+        $member = User::factory()->create();
+        $member->groups()->attach($group);
+
+        $this->actingAs($this->admin(['groups.view']))->get(route('admin.groups.index'))
+            ->assertOk()->assertInertia(fn ($page) => $page
+                ->component('admin/Groups')->where('groups.0.id', $group->id)->missing('groups.0.users'));
+
+        $this->actingAs($this->admin(['groups.view', 'users.view']))->get(route('admin.groups.index'))
+            ->assertOk()->assertInertia(fn ($page) => $page
+                ->where('groups.0.id', $group->id)->where('groups.0.users.0.name', $member->name)
+                ->missing('groups.0.users.0.email'));
+    }
+
     public function test_group_deletion_respects_policy_and_protects_administrator_group(): void
     {
         $group = Group::create(['name' => 'Editors', 'slug' => 'editors']);
@@ -120,9 +191,23 @@ class RoleBasedAccessTest extends TestCase
         $this->actingAs($viewer)->delete(route('admin.groups.destroy', $group))->assertForbidden();
 
         $manager = $this->admin(['groups.delete']);
-        $this->actingAs($manager)->delete(route('admin.groups.destroy', Group::where('slug', 'super-admin')->firstOrFail()))->assertForbidden();
+        $this->actingAs($manager)->delete(route('admin.groups.destroy', Group::where('slug', 'owner')->firstOrFail()))->assertForbidden();
         $this->delete(route('admin.groups.destroy', $group))->assertRedirect();
         $this->assertModelMissing($group);
+    }
+
+    public function test_group_deletion_cannot_remove_unheld_permissions(): void
+    {
+        $manager = $this->admin(['groups.delete']);
+        $group = Group::create(['name' => 'Privileged', 'slug' => 'privileged']);
+        $permission = Permission::where('slug', 'users.delete')->firstOrFail();
+        $group->permissions()->attach($permission);
+        $member = User::factory()->create();
+        $member->groups()->attach($group);
+
+        $this->actingAs($manager)->delete(route('admin.groups.destroy', $group))->assertForbidden();
+        $this->assertTrue($group->fresh()->permissions()->whereKey($permission->id)->exists());
+        $this->assertTrue($member->fresh()->groups()->whereKey($group->id)->exists());
     }
 
     public function test_administrator_cannot_remove_their_own_access_or_grant_unheld_permissions(): void
@@ -142,9 +227,8 @@ class RoleBasedAccessTest extends TestCase
 
     public function test_group_relationships_and_sync_are_idempotent(): void
     {
-        $group = Group::where('slug', 'super-admin')->firstOrFail();
-        $user = User::factory()->create();
-        $user->groups()->attach($group);
+        $group = Group::where('slug', 'owner')->firstOrFail();
+        $user = $this->installationOwner();
         $this->assertTrue($user->hasPermission('admin.access'));
         $this->assertTrue($group->users()->whereKey($user->id)->exists());
         $this->assertTrue(Permission::where('slug', 'admin.access')->firstOrFail()->groups()->whereKey($group->id)->exists());
@@ -226,34 +310,101 @@ class RoleBasedAccessTest extends TestCase
         $this->actingAs($admin)->post(route('admin.users.store'), [
             'name' => 'Escalation', 'email' => 'escalation@example.com',
             'password' => 'password', 'password_confirmation' => 'password',
-            'groups' => [Group::where('slug', 'super-admin')->firstOrFail()->id],
+            'groups' => [Group::where('slug', 'owner')->firstOrFail()->id],
         ])->assertForbidden();
         $this->assertDatabaseMissing('users', ['email' => 'escalation@example.com']);
     }
 
-    public function test_default_groups_and_super_administrator_protection(): void
+    public function test_default_group_assignment_requires_assignment_authority_and_held_permissions(): void
     {
-        $this->assertEqualsCanonicalizing(['super-admin', 'admin', 'std-user'], Group::pluck('slug')->all());
-        $super = User::factory()->create();
-        $super->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
-        $admin = User::factory()->create();
-        $admin->groups()->attach(Group::where('slug', 'admin')->firstOrFail());
+        $default = Group::where('slug', 'std-usr')->firstOrFail();
+        $default->permissions()->attach(Permission::where('slug', 'users.delete')->firstOrFail());
+        $input = ['name' => 'New user', 'email' => 'default@example.com', 'password' => 'password', 'password_confirmation' => 'password'];
+
+        $this->actingAs($this->admin(['users.create']))->post(route('admin.users.store'), $input)->assertForbidden();
+        $this->actingAs($this->admin(['users.create', 'permissions.assign']))->post(route('admin.users.store'), $input)->assertForbidden();
+        $this->assertDatabaseMissing('users', ['email' => $input['email']]);
+
+        $this->actingAs($this->admin(['users.create', 'permissions.assign', 'users.delete']))
+            ->post(route('admin.users.store'), $input)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertTrue(User::where('email', $input['email'])->firstOrFail()->groups()->whereKey($default->id)->exists());
+    }
+
+    public function test_default_groups_and_owner_protection(): void
+    {
+        $this->assertEqualsCanonicalizing(['owner', 'std-usr'], Group::pluck('slug')->all());
+        $super = $this->installationOwner();
+        $admin = $this->admin(['groups.create', 'groups.update', 'groups.delete', 'users.view', 'users.update', 'permissions.assign']);
         $this->assertTrue($super->hasPermission('permissions.assign'));
         $this->assertTrue($admin->hasPermission('permissions.assign'));
         $this->assertTrue($admin->hasPermission('groups.create'));
-        $this->assertSame(0, Group::where('slug', 'std-user')->firstOrFail()->permissions()->count());
+        $this->assertSame(0, Group::where('slug', 'std-usr')->firstOrFail()->permissions()->count());
         $this->actingAs($admin)->put(route('admin.users.update', $super), ['name' => 'Changed', 'email' => $super->email])->assertForbidden();
         $this->delete(route('admin.users.destroy', $super))->assertForbidden();
         $this->put(route('admin.users.freeze', $super))->assertForbidden();
         $this->post(route('admin.users.password-reset', $super))->assertForbidden();
         $this->seed(RbacSeeder::class);
-        $this->assertDatabaseCount('groups', 3);
+        $this->assertEqualsCanonicalizing(['owner', 'std-usr'], Group::whereIn('slug', ['owner', 'std-usr'])->pluck('slug')->all());
+    }
+
+    public function test_owner_identity_cannot_be_changed_through_user_or_group_management(): void
+    {
+        $owner = User::factory()->create();
+        $owner->groups()->attach(Group::where('slug', 'owner')->firstOrFail());
+        DB::table('installation_metadata')->insert(['id' => 1, 'installed_at' => now(), 'owner_id' => $owner->id]);
+        $actor = $this->admin(['users.create', 'users.update', 'users.delete', 'groups.update', 'permissions.assign']);
+        $ownerGroup = Group::where('slug', 'owner')->firstOrFail();
+
+        $this->actingAs($actor)->put(route('admin.users.update', $owner), ['name' => 'Changed', 'email' => $owner->email])->assertForbidden();
+        $this->delete(route('admin.users.destroy', $owner))->assertForbidden();
+        $this->put(route('admin.users.freeze', $owner))->assertForbidden();
+        $this->post(route('admin.users.store'), [
+            'name' => 'Promoted', 'email' => 'promoted@example.com', 'password' => 'password',
+            'password_confirmation' => 'password', 'groups' => [$ownerGroup->id],
+        ])->assertForbidden();
+        $this->put(route('admin.users.update', $actor), [
+            'name' => $actor->name, 'email' => $actor->email, 'groups' => [$ownerGroup->id],
+        ])->assertForbidden();
+        $this->put(route('admin.groups.permissions', $ownerGroup), ['permissions' => []])->assertForbidden();
+        $this->assertSame($owner->id, DB::table('installation_metadata')->value('owner_id'));
+        $this->assertTrue(app(InstallationIntegrityService::class)->ownerIsConsistent());
+        User::factory()->create()->groups()->attach($ownerGroup);
+        $this->assertFalse(app(InstallationIntegrityService::class)->ownerIsConsistent());
+        try {
+            app(ResetUserPassword::class)->reset($owner, ['password' => 'password']);
+            $this->fail('Normal password reset must not recover the installation owner.');
+        } catch (HttpException $exception) {
+            $this->assertSame(403, $exception->getStatusCode());
+        }
+    }
+
+    public function test_installation_owner_migration_preserves_existing_administrator_roles(): void
+    {
+        $migration = require database_path('migrations/2026_10_29_000001_bind_installation_owner.php');
+        $migration->down();
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $legacyOwner = Group::create(['name' => 'Former super administrator', 'slug' => 'super-admin']);
+        $legacyAdmin = Group::create(['name' => 'Administrator', 'slug' => 'adm']);
+        $access = Permission::where('slug', 'admin.access')->firstOrFail();
+        $legacyAdmin->permissions()->attach($access);
+        $owner->groups()->attach($legacyOwner);
+        $other->groups()->attach($legacyAdmin);
+        DB::table('installation_metadata')->insert(['id' => 1, 'installed_at' => now()]);
+
+        $migration->up();
+
+        $this->assertDatabaseHas('installation_metadata', ['id' => 1, 'owner_id' => $owner->id]);
+        $this->assertTrue($owner->groups()->where('slug', 'owner')->exists());
+        $this->assertTrue($owner->groups()->whereKey($legacyOwner->id)->exists());
+        $this->assertTrue($other->groups()->whereKey($legacyAdmin->id)->exists());
+        $this->assertTrue($other->fresh()->hasPermission('admin.access'));
+        $this->assertTrue($owner->fresh()->hasPermission('admin.access'));
     }
 
     public function test_administrator_manages_ordinary_roles_but_cannot_change_privileged_roles(): void
     {
-        $admin = User::factory()->create();
-        $admin->groups()->attach(Group::where('slug', 'admin')->firstOrFail());
+        $admin = $this->admin(['groups.create', 'groups.update', 'groups.delete', 'users.view', 'users.update', 'permissions.assign']);
         $this->actingAs($admin)->post(route('admin.groups.store'), [
             'name' => 'Support', 'slug' => 'support',
         ])->assertRedirect();
@@ -263,30 +414,28 @@ class RoleBasedAccessTest extends TestCase
         $this->assertTrue($support->fresh()->permissions()->where('slug', 'users.view')->exists());
         $access = Permission::where('slug', 'admin.access')->firstOrFail();
         $this->put(route('admin.groups.permissions', $support), ['permissions' => [$view->id, $access->id]])->assertForbidden();
-        $this->put(route('admin.groups.permissions', Group::where('slug', 'admin')->firstOrFail()), ['permissions' => []])->assertForbidden();
-        $this->put(route('admin.groups.permissions', Group::where('slug', 'super-admin')->firstOrFail()), ['permissions' => []])->assertForbidden();
+        $this->put(route('admin.groups.permissions', $admin->groups()->firstOrFail()), ['permissions' => []])->assertForbidden();
+        $this->put(route('admin.groups.permissions', Group::where('slug', 'owner')->firstOrFail()), ['permissions' => []])->assertForbidden();
 
         $peer = User::factory()->create();
         $this->put(route('admin.users.update', $peer), [
             'name' => $peer->name, 'email' => $peer->email,
-            'groups' => [Group::where('slug', 'admin')->firstOrFail()->id],
+            'groups' => [$admin->groups()->firstOrFail()->id],
         ])->assertRedirect();
-        $this->assertTrue($peer->fresh()->groups()->where('slug', 'admin')->exists());
+        $this->assertTrue($peer->fresh()->groups()->whereKey($admin->groups()->firstOrFail()->id)->exists());
         $this->put(route('admin.users.update', $peer), [
             'name' => $peer->name, 'email' => $peer->email,
-            'groups' => [Group::where('slug', 'super-admin')->firstOrFail()->id],
+            'groups' => [Group::where('slug', 'owner')->firstOrFail()->id],
         ])->assertForbidden();
     }
 
-    public function test_last_super_administrator_cannot_be_frozen_or_demoted(): void
+    public function test_owner_cannot_be_frozen_or_demoted(): void
     {
-        $super = User::factory()->create();
-        $super->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
-        $peer = User::factory()->create();
-        $peer->groups()->attach(Group::where('slug', 'admin')->firstOrFail());
+        $super = $this->installationOwner();
+        $peer = $this->admin();
         $this->actingAs($super)->put(route('admin.users.update', $super), [
-            'name' => $super->name, 'email' => $super->email, 'groups' => [Group::where('slug', 'admin')->firstOrFail()->id],
-        ])->assertSessionHasErrors('groups');
+            'name' => $super->name, 'email' => $super->email, 'groups' => [$peer->groups()->firstOrFail()->id],
+        ])->assertForbidden();
         $this->put(route('admin.users.freeze', $super))->assertForbidden();
         $this->put(route('admin.users.freeze', $peer))->assertRedirect();
     }

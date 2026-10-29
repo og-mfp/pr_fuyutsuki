@@ -6,6 +6,7 @@ use App\Models\AppSetting;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -23,7 +24,9 @@ class SettingsService
             return $definition['default'];
         }
 
-        return Cache::rememberForever('app-setting:'.$key, fn () => AppSetting::where('key', $key)->first()->value ?? $definition['default']);
+        $value = Cache::rememberForever('app-setting:'.$key, fn () => AppSetting::where('key', $key)->first()->value ?? $definition['default']);
+
+        return $key === 'smtp.password' && $value !== '' ? Crypt::decryptString($value) : $value;
     }
 
     /** @return array<string, mixed> */
@@ -65,11 +68,14 @@ class SettingsService
                 };
                 $old = AppSetting::where('key', $key)->lockForUpdate()->first();
                 $before = $old->value ?? $default;
+                if ($key === 'smtp.password') {
+                    $before = $before !== '' ? Crypt::decryptString($before) : '';
+                }
                 if ($before === $value) {
                     continue;
                 }
-                AppSetting::updateOrCreate(['key' => $key], ['value' => $value, 'updated_by' => $actor->id]);
-                activity('configuration')->causedBy($actor)->withProperties(['key' => $key, 'old' => $before, 'new' => $value])->log('setting changed');
+                AppSetting::updateOrCreate(['key' => $key], ['value' => $key === 'smtp.password' && $value !== '' ? Crypt::encryptString($value) : $value, 'updated_by' => $actor->id]);
+                activity('configuration')->causedBy($actor)->withProperties($key === 'smtp.password' ? ['key' => $key] : ['key' => $key, 'old' => $before, 'new' => $value])->log('setting changed');
             }
         });
         foreach (array_keys($validated) as $name) {

@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Group;
 use App\Models\User;
 use App\Services\ApplicationHealthService;
 use App\Services\SettingsService;
@@ -43,8 +42,7 @@ class MaintenanceTest extends TestCase
             'heading' => 'Planned work',
         ])->assertForbidden();
 
-        $admin = User::factory()->create();
-        $admin->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
+        $admin = $this->installationOwner();
         $this->actingAs($admin)->put(route('admin.configuration.update', 'health_maintenance'), [
             'heading' => 'Planned work',
         ])->assertSessionHasErrors('current_password');

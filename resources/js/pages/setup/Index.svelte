@@ -1,7 +1,7 @@
 <script module lang="ts">
     export const layout = {
         title: 'First-time setup',
-        description: 'Verify the application and create its Super Administrator',
+        description: 'Verify the application and create its Owner account',
     };
 </script>
 
@@ -163,7 +163,7 @@
                     </Button>
                     <Button type="submit" disabled={processing}>
                         {#if processing}<Spinner />{/if}
-                        Create Super Administrator
+                        Create Owner
                     </Button>
                 </div>
             {/snippet}

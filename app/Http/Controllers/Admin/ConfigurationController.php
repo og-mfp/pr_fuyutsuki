@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Services\ApplicationHealthService;
 use App\Services\SettingsRegistry;
 use App\Services\SettingsService;
 use Illuminate\Http\RedirectResponse;
@@ -19,22 +18,32 @@ use Inertia\Response;
 
 class ConfigurationController extends Controller
 {
-    public function index(SettingsRegistry $registry, SettingsService $settings, ApplicationHealthService $health): Response
+    public function index(SettingsRegistry $registry, SettingsService $settings): Response
     {
         Gate::authorize('manage-system-settings');
         $categories = [];
         foreach ($registry->all() as $definition) {
-            $categories[$definition['category']] = true;
+            if ($definition['category'] !== 'health_maintenance') {
+                $categories[$definition['category']] = true;
+            }
         }
         $values = [];
         foreach (array_keys($categories) as $category) {
-            $values[$category] = $settings->category($category);
+            if ($category === 'smtp') {
+                $values[$category] = [];
+                foreach ($registry->all() as $key => $definition) {
+                    if ($definition['category'] === 'smtp' && $key !== 'smtp.password') {
+                        $values[$category][substr($key, 5)] = $settings->get($key);
+                    }
+                }
+            } else {
+                $values[$category] = $settings->category($category);
+            }
         }
 
         return Inertia::render('admin/Configuration', [
             'settings' => $values,
             'minimumPasswordLength' => app()->isProduction() ? 12 : 8,
-            'health' => $health->snapshot(),
         ]);
     }
 
@@ -47,7 +56,7 @@ class ConfigurationController extends Controller
         if ($category === 'authentication') {
             $allowed = array_values(array_diff($allowed, ['authentication_lockdown', 'lockdown_reason']));
         }
-        $removeFields = $category === 'general' ? ['remove_logo', 'remove_favicon'] : [];
+        $removeFields = $category === 'general' ? ['remove_logo', 'remove_favicon'] : ($category === 'smtp' ? ['clear_password'] : []);
         $unknown = array_diff(array_keys($request->except('_token', '_method', 'current_password')), [...$allowed, ...$removeFields]);
         if ($unknown !== []) {
             throw ValidationException::withMessages([reset($unknown) => 'Unknown setting.']);
@@ -57,8 +66,16 @@ class ConfigurationController extends Controller
             'favicon' => ['nullable', 'file', 'mimes:png,ico', 'max:512'],
             'remove_logo' => ['sometimes', 'boolean'],
             'remove_favicon' => ['sometimes', 'boolean'],
+            'clear_password' => ['sometimes', 'boolean'],
         ]);
         $values = $request->only($allowed);
+        if ($category === 'smtp') {
+            if ($request->boolean('clear_password')) {
+                $values['password'] = '';
+            } elseif (($values['password'] ?? null) === null || $values['password'] === '') {
+                unset($values['password']);
+            }
+        }
         $removedImages = [];
         $attachmentDiskName = config('filesystems.attachment_disk', 'public');
         $attachmentDisk = Storage::disk($attachmentDiskName);
@@ -124,8 +141,8 @@ class ConfigurationController extends Controller
             if (config('session.driver') !== 'database') {
                 throw ValidationException::withMessages(['action' => 'Logging out all accounts requires database sessions.']);
             }
-            $superIds = User::whereHas('groups', fn ($query) => $query->where('slug', 'super-admin'))->pluck('id');
-            DB::transaction(function () use ($superIds, $data, $settings, $request) {
+            $ownerIds = DB::table('installation_metadata')->where('id', 1)->pluck('owner_id');
+            DB::transaction(function () use ($ownerIds, $data, $settings, $request) {
                 if ($data['action'] === 'lockdown') {
                     $settings->update('authentication', [
                         'authentication_lockdown' => true,
@@ -133,10 +150,10 @@ class ConfigurationController extends Controller
                     ], $request->user());
                 }
                 DB::connection(config('session.connection'))->table(config('session.table', 'sessions'))
-                    ->whereNotNull('user_id')->whereNotIn('user_id', $superIds)->delete();
-                User::whereNotIn('id', $superIds)->update(['remember_token' => null]);
+                    ->whereNotNull('user_id')->whereNotIn('user_id', $ownerIds)->delete();
+                User::whereNotIn('id', $ownerIds)->update(['remember_token' => null]);
             });
-            activity('security')->causedBy($request->user())->log('all non-super sessions revoked'.($data['action'] === 'lockdown' ? ' for lockdown' : ''));
+            activity('security')->causedBy($request->user())->log('all non-owner sessions revoked'.($data['action'] === 'lockdown' ? ' for lockdown' : ''));
         } else {
             $settings->update('authentication', ['authentication_lockdown' => false, 'lockdown_reason' => ''], $request->user());
         }

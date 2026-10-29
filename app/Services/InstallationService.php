@@ -36,7 +36,8 @@ class InstallationService
 
         try {
             if (User::query()->exists()) {
-                return InstallationStatus::Installed;
+                return app(InstallationIntegrityService::class)->ownerIsConsistent()
+                    ? InstallationStatus::Installed : InstallationStatus::Inconsistent;
             }
 
             $metadata = $this->databaseMarkerExists();
@@ -59,7 +60,7 @@ class InstallationService
         $databaseReady = $this->databaseReady();
         try {
             $accessReady = $databaseReady && Group::query()
-                ->where('slug', 'super-admin')
+                ->where('slug', 'owner')
                 ->whereHas('permissions', fn ($query) => $query->where('slug', 'admin.access'))
                 ->exists();
         } catch (Throwable) {
@@ -71,7 +72,7 @@ class InstallationService
             ['label' => 'Application key', 'ready' => filled(config('app.key')), 'detail' => filled(config('app.key')) ? '' : 'Set APP_KEY before continuing.'],
             ['label' => 'Application URL', 'ready' => filter_var(config('app.url'), FILTER_VALIDATE_URL) !== false, 'detail' => filter_var(config('app.url'), FILTER_VALIDATE_URL) !== false ? '' : 'Set APP_URL to a valid URL.'],
             ['label' => 'Database connection and migrations', 'ready' => $databaseReady, 'detail' => $databaseReady ? '' : 'Verify database configuration, connectivity, and completed migrations.'],
-            ['label' => 'Super Administrator permissions', 'ready' => $accessReady, 'detail' => $accessReady ? '' : 'Run migrations so the Super Administrator role and admin.access permission exist.'],
+            ['label' => 'Owner permissions', 'ready' => $accessReady, 'detail' => $accessReady ? '' : 'Run migrations so the Owner role and admin.access permission exist.'],
             ['label' => 'Writable installation storage', 'ready' => is_writable(dirname($this->lockPath())), 'detail' => is_writable(dirname($this->lockPath())) ? '' : 'Make storage/app/private writable by the application user.'],
             ['label' => 'Installation state', 'ready' => $status === InstallationStatus::NotInstalled, 'detail' => match ($status) {
                 InstallationStatus::NotInstalled => '',
@@ -94,12 +95,13 @@ class InstallationService
 
             return DB::transaction(function () use ($attributes): User {
                 $user = User::query()->create($attributes);
-                $user->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
+                $user->groups()->attach(Group::where('slug', 'owner')->firstOrFail());
                 app(SettingsService::class)->initialize();
 
                 DB::table('installation_metadata')->insert([
                     'id' => 1,
                     'installed_at' => now(),
+                    'owner_id' => $user->id,
                 ]);
 
                 $this->writeLockFile($user);

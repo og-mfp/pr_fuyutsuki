@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Group;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -17,17 +16,9 @@ class UiGalleryTest extends TestCase
         return json_decode(file_get_contents(resource_path('js/lib/ui-catalog.json')), true, 512, JSON_THROW_ON_ERROR);
     }
 
-    private function administrator(string $group = 'admin'): User
-    {
-        $user = User::factory()->create();
-        $user->groups()->attach(Group::where('slug', $group)->firstOrFail());
-
-        return $user;
-    }
-
     public function test_catalog_lists_and_renders_every_independent_page(): void
     {
-        $this->actingAs($this->administrator());
+        $this->actingAs($this->privilegedUser());
         $catalog = $this->catalog();
 
         $this->get('/admin/ui')->assertOk()->assertInertia(fn (Assert $page) => $page
@@ -38,7 +29,7 @@ class UiGalleryTest extends TestCase
                 ->component($entry['page'])->where('component', $entry));
         }
 
-        $this->actingAs($this->administrator('super-admin'))->get('/admin/ui')->assertOk();
+        $this->actingAs($this->installationOwner())->get('/admin/ui')->assertOk();
     }
 
     public function test_catalog_and_legacy_routes_require_authentication_and_admin_access(): void
@@ -55,7 +46,7 @@ class UiGalleryTest extends TestCase
 
     public function test_unknown_names_are_not_filesystem_paths_and_legacy_links_redirect(): void
     {
-        $this->actingAs($this->administrator());
+        $this->actingAs($this->privilegedUser());
         foreach (['unknown-component', 'form', 'Button', 'components%2FButton', '..%2Fadmin%2FUsers'] as $name) {
             $this->get('/admin/ui/'.$name)->assertNotFound();
             $this->get('/ui/'.$name)->assertNotFound();

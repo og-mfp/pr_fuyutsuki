@@ -26,11 +26,11 @@ class FirstTimeSetupController extends Controller
         if ($status === InstallationStatus::Installed) {
             return redirect()->route(Auth::check() ? 'dashboard' : 'login');
         }
-        abort_if($status !== InstallationStatus::NotInstalled, 503, 'Installation status cannot be verified.');
+        abort_if($status === InstallationStatus::Inconsistent, 503, 'Installation status cannot be verified.');
 
         return Inertia::render('setup/Index', [
             'checks' => $this->installation->checks(),
-            'passwordRules' => Password::defaults()->toPasswordRulesString(),
+            'passwordRules' => $status === InstallationStatus::NotInstalled ? Password::defaults()->toPasswordRulesString() : '',
         ]);
     }
 

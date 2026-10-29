@@ -14,7 +14,7 @@
     import { store, update, destroy, permissions as groupPermissions } from '@/routes/admin/groups';
 
     type Permission = { id: number; slug: string; name: string };
-    type Group = { id: number; name: string; slug: string; description: string | null; permissions: Permission[]; users: { id: number; name: string; email: string }[] };
+    type Group = { id: number; name: string; slug: string; description: string | null; permissions: Permission[]; users?: { id: number; name: string }[] };
     let { groups, permissions }: { groups: Group[]; permissions: Permission[] } = $props();
     const abilities = $derived(page.props.auth.user.permissions);
     let createOpen = $state(false);
@@ -24,7 +24,7 @@
         { accessorKey: 'name', header: 'Name', filterFn: (row, _id, value: string) => `${row.original.name} ${row.original.slug} ${row.original.description ?? ''}`.toLowerCase().includes(value.toLowerCase()) },
         { accessorKey: 'slug', header: 'Slug' },
         { accessorKey: 'description', header: 'Description' },
-        { id: 'users', accessorFn: (group) => group.users.map((user) => user.name).join(', ') || 'None', header: 'Users' },
+        { id: 'users', accessorFn: (group) => group.users ? group.users.map((user) => user.name).join(', ') || 'None' : 'Restricted', header: 'Users' },
         { id: 'permissions', accessorFn: (group) => group.permissions.map((permission) => permission.name).join(', ') || 'None', header: 'Permissions' },
         { id: 'actions', header: 'Actions', enableSorting: false, enableHiding: false },
     ];
@@ -59,7 +59,7 @@
         {#snippet cell(cell)}
             {@const group = cell.row.original}
                     {#if cell.column.id === 'actions'}<div class="flex justify-end gap-2">
-                        {#if can(abilities, 'groups.update') && (group.slug !== 'super-admin' && group.slug !== 'admin' || page.props.auth.user.groups.includes('super-admin'))}
+                        {#if group.slug !== 'owner' && can(abilities, 'groups.update')}
                             <Dialog>
                                 <DialogTrigger>{#snippet child({ props })}<Button {...props} variant="outline" size="sm">Edit</Button>{/snippet}</DialogTrigger>
                                 <DialogContent>
@@ -67,7 +67,7 @@
                                     <Form {...update.form(group.id)} class="grid gap-3">
                                         {#snippet children({ errors, processing })}
                                             <FormField id="name-{group.id}" name="name" label="Name" value={group.name} required error={errors.name} />
-                                            <FormField id="slug-{group.id}" name="slug" label="Slug" value={group.slug} readonly={group.slug === 'super-admin'} required error={errors.slug} />
+                                            <FormField id="slug-{group.id}" name="slug" label="Slug" value={group.slug} readonly={group.slug === 'std-usr'} required error={errors.slug} />
                                             <FormField id="description-{group.id}" name="description" label="Description" value={group.description ?? ''} error={errors.description} />
                                             <Button type="submit" disabled={processing}>Save</Button>
                                         {/snippet}
@@ -75,7 +75,7 @@
                                 </DialogContent>
                             </Dialog>
                         {/if}
-                        {#if can(abilities, 'permissions.assign') && (group.slug !== 'super-admin' && group.slug !== 'admin' || page.props.auth.user.groups.includes('super-admin'))}
+                        {#if group.slug !== 'owner' && can(abilities, 'permissions.assign')}
                             <Dialog>
                                 <DialogTrigger>{#snippet child({ props })}<Button {...props} variant="outline" size="sm">Permissions</Button>{/snippet}</DialogTrigger>
                                 <DialogContent class="max-h-[90vh] overflow-hidden sm:max-w-2xl">
@@ -102,7 +102,7 @@
                                 </DialogContent>
                             </Dialog>
                         {/if}
-                        {#if can(abilities, 'groups.delete') && !['super-admin', 'admin', 'std-user'].includes(group.slug)}
+                        {#if can(abilities, 'groups.delete') && !['owner', 'std-usr'].includes(group.slug)}
                             <Dialog>
                                 <DialogTrigger>{#snippet child({ props })}<Button {...props} variant="destructive" size="sm">Delete</Button>{/snippet}</DialogTrigger>
                                 <DialogContent>

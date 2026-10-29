@@ -8,7 +8,7 @@ use Throwable;
 
 class ApplicationHealthService
 {
-    /** @return array{application: string, database: string, cache: string, queue: array{driver: string, backend_status: string, worker_status: string}, maintenance: array{active: bool|null, driver: string, store: string, reason: string|null, activated_at: null, actor: null}} */
+    /** @return array{application: string, database: string, cache: string, queue: array{driver: string, backend_status: string, worker_status: string}, installation_owner: string, maintenance: array{active: bool|null, driver: string, store: string, reason: string|null, activated_at: null, actor: null}} */
     public function snapshot(): array
     {
         $maintenance = $this->maintenanceStatus();
@@ -34,6 +34,7 @@ class ApplicationHealthService
             'database' => $database,
             'cache' => $cache,
             'queue' => $this->queueStatus(),
+            'installation_owner' => rescue(fn () => app(InstallationIntegrityService::class)->ownerIsConsistent() ? 'consistent' : 'compromised', 'unknown', report: false),
             'maintenance' => $maintenance,
         ];
     }

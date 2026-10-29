@@ -3,6 +3,7 @@
 use App\Models\Group;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 // This server always creates an isolated database and storage tree, never the application's database.
@@ -44,6 +45,7 @@ $user = User::factory()->create([
     'email' => 'catalog@example.test',
     'password' => Hash::make('catalog-test-password'),
 ]);
-$user->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
+$user->groups()->attach(Group::where('slug', 'owner')->firstOrFail());
+DB::table('installation_metadata')->insert(['id' => 1, 'owner_id' => $user->id, 'installed_at' => now()]);
 passthru(PHP_BINARY.' -S 127.0.0.1:8765 -t public tests/Browser/router.php', $status);
 exit($status);

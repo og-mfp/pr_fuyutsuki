@@ -202,8 +202,14 @@ class MaintenanceManagementService
             if (trim($reason) === '') {
                 throw new \InvalidArgumentException('A maintenance reason is required.');
             }
-            if ($window && ($window->status !== 'scheduled' || ($window->scheduled_start_at->greaterThan(now()) && ! $override))) {
-                throw new \RuntimeException('Window is not eligible; use --override for early execution.');
+            if ($window) {
+                $window->refresh();
+                if ($window->status !== 'scheduled') {
+                    throw new \RuntimeException('Window is no longer scheduled.');
+                }
+                if (! $override && ($window->scheduled_start_at->isFuture() || $window->scheduled_end_at->isPast())) {
+                    throw new \RuntimeException('Window is outside its scheduled time; use --override for early or late execution.');
+                }
             }
             try {
                 $hasActiveRecord = MaintenanceWindow::where('status', 'in_progress')->exists();

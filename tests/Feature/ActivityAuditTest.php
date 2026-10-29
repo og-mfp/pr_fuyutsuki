@@ -132,13 +132,11 @@ class ActivityAuditTest extends TestCase
                 && $user['latest_security_event'] === 'login.risk.high' && $user['latest_security_at'] !== null)));
     }
 
-    public function test_high_risk_alert_is_queued_to_super_administrators_when_delivery_is_configured(): void
+    public function test_high_risk_alert_is_queued_to_owner_when_delivery_is_configured(): void
     {
         Notification::fake();
         config(['mail.mailers.smtp.transport' => 'smtp', 'mail.default' => 'smtp']);
-        $admin = User::factory()->create();
-        $group = Group::firstOrCreate(['slug' => 'super-admin'], ['name' => 'Super Administrators']);
-        $admin->groups()->attach($group);
+        $admin = $this->installationOwner();
 
         event(new HighRiskAuthenticationDetected(User::factory()->create(), 91, '192.0.2.10'));
 

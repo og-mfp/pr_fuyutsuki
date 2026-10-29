@@ -4,18 +4,26 @@ namespace App\Services;
 
 use App\Models\Group;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class AdminAccessGuard
 {
-    public function isSuperAdministrator(User $user): bool
+    public function isOwner(User $user): bool
     {
-        return $user->groups()->where('slug', 'super-admin')->exists();
+        $ownerId = DB::table('installation_metadata')->where('id', 1)->value('owner_id');
+
+        return $ownerId !== null && (int) $ownerId === (int) $user->getKey();
     }
 
-    public function ensureCanManageGroup(User $actor, Group $group): void
+    public function ensureNotOwner(User $user): void
     {
-        abort_if(in_array($group->slug, ['super-admin', 'admin'], true) && ! $this->isSuperAdministrator($actor), 403);
+        abort_if($this->isOwner($user), 403, 'Owner account changes require the controlled recovery procedure.');
+    }
+
+    public function ensureCanManageGroup(Group $group): void
+    {
+        abort_if($group->slug === 'owner', 403);
     }
 
     /** @param iterable<string> $slugs */
@@ -30,14 +38,6 @@ class AdminAccessGuard
         // ponytail: serialize RBAC writes; use a dedicated lock if contention matters.
         User::query()->orderBy('id')->lockForUpdate()->get(['id']);
         Group::query()->orderBy('id')->lockForUpdate()->get(['id']);
-    }
-
-    public function ensureAnotherSuperAdministrator(User $excludedUser): void
-    {
-        if (! User::whereNull('frozen_at')->whereKeyNot($excludedUser->id)
-            ->whereHas('groups', fn ($query) => $query->where('slug', 'super-admin'))->exists()) {
-            throw ValidationException::withMessages(['groups' => 'At least one Super Administrator must remain active.']);
-        }
     }
 
     public function ensureAnotherAdministrator(?User $excludedUser = null, ?Group $excludedGroup = null): void

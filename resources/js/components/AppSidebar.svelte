@@ -49,8 +49,8 @@
             ? [{ title: 'Permissions', href: permissions(), icon: Users }] : []),
         ...(can(page.props.auth.user.permissions, 'admin.access') && can(page.props.auth.user.permissions, 'audit.view')
             ? [{ title: 'Activity Logs', href: activityLogs(), icon: Users }] : []),
-        ...(page.props.auth.user.groups.includes('super-admin')
-            ? [{ title: 'Configuration', href: '/admin/configuration', icon: Users }] : []),
+        ...(page.props.auth.user.groups.includes('owner')
+            ? [{ title: 'Configuration', href: '/admin/configuration', icon: Users }, { title: 'System Health & Maintenance', href: '/admin/maintenance', icon: LayoutGrid }] : []),
     ]);
 
     const footerNavItems: NavItem[] = [

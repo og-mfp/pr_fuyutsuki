@@ -15,7 +15,7 @@ class RejectFrozenLogin
     {
         if (! $event->user instanceof User || (! $event->user->frozen_at
             && (! app(SettingsService::class)->get('authentication.authentication_lockdown')
-                || app(AdminAccessGuard::class)->isSuperAdministrator($event->user)))) {
+                || app(AdminAccessGuard::class)->isOwner($event->user)))) {
             return;
         }
 

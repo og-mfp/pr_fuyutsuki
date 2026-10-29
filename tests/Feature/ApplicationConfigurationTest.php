@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\AppSetting;
-use App\Models\Group;
 use App\Models\User;
 use App\Services\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -19,22 +18,44 @@ class ApplicationConfigurationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_smtp_settings_are_protected_and_applied_to_mail(): void
+    {
+        $owner = $this->installationOwner();
+        $this->actingAs($owner)->put(route('admin.configuration.update', 'smtp'), [
+            'enabled' => '1', 'host' => 'smtp.example.com', 'port' => 465, 'scheme' => 'smtps',
+            'username' => 'mailer', 'password' => 'secret-value', 'from_address' => 'mail@example.com',
+        ])->assertSessionHasErrors('current_password');
+        $this->put(route('admin.configuration.update', 'smtp'), [
+            'enabled' => '1', 'host' => 'smtp.example.com', 'port' => 465, 'scheme' => 'smtps',
+            'username' => 'mailer', 'password' => 'secret-value', 'from_address' => 'mail@example.com', 'current_password' => 'password',
+        ])->assertSessionHasNoErrors();
+        $this->assertNotSame('secret-value', AppSetting::where('key', 'smtp.password')->firstOrFail()->value);
+        $this->assertSame('secret-value', app(SettingsService::class)->get('smtp.password'));
+        $this->assertStringNotContainsString('secret-value', DB::table('activity_log')->where('log_name', 'configuration')->get()->toJson());
+        $this->get(route('admin.configuration.index'))->assertOk()->assertDontSee('secret-value');
+        app('mail.manager');
+        $this->assertSame('smtp', config('mail.default'));
+        $this->assertSame('smtp.example.com', config('mail.mailers.smtp.host'));
+        $this->assertSame('secret-value', config('mail.mailers.smtp.password'));
+        $this->put(route('admin.configuration.update', 'smtp'), ['port' => 70000, 'current_password' => 'password'])->assertSessionHasErrors('port');
+        $this->put(route('admin.configuration.update', 'smtp'), ['clear_password' => '1', 'current_password' => 'password'])->assertSessionHasNoErrors();
+        $this->assertSame('', app(SettingsService::class)->get('smtp.password'));
+    }
+
     public function test_configuration_requires_protected_role_even_with_admin_access(): void
     {
         $this->get(route('admin.configuration.index'))->assertRedirect(route('login'));
         $normal = User::factory()->create();
         $this->actingAs($normal)->get(route('admin.configuration.index'))->assertForbidden();
-        $normal->groups()->attach(Group::where('slug', 'admin')->firstOrFail());
+        $normal->groups()->attach($this->privilegedUser()->groups()->firstOrFail());
         $this->get(route('admin.configuration.index'))->assertForbidden();
-        $super = User::factory()->create();
-        $super->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
+        $super = $this->installationOwner();
         $this->actingAs($super)->get(route('admin.configuration.index'))->assertOk();
     }
 
     public function test_registered_values_validate_persist_audit_and_invalidate_cache(): void
     {
-        $super = User::factory()->create();
-        $super->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
+        $super = $this->installationOwner();
         $settings = app(SettingsService::class);
         $this->assertSame(config('app.name'), $settings->get('general.display_name'));
         $this->actingAs($super)->put(route('admin.configuration.update', 'general'), ['display_name' => 'Fuyutsuki'])->assertRedirect();
@@ -66,18 +87,16 @@ class ApplicationConfigurationTest extends TestCase
 
     public function test_registration_role_cannot_grant_privileges(): void
     {
-        $super = User::factory()->create();
-        $super->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
+        $super = $this->installationOwner();
         $this->actingAs($super)->withSession(['auth.password_confirmed_at' => time()])
-            ->put(route('admin.configuration.update', 'users'), ['default_role' => 'admin', 'current_password' => 'password'])
+            ->put(route('admin.configuration.update', 'users'), ['default_role' => 'owner', 'current_password' => 'password'])
             ->assertSessionHasErrors('default_role');
-        $this->assertSame('std-user', app(SettingsService::class)->get('users.default_role'));
+        $this->assertSame('std-usr', app(SettingsService::class)->get('users.default_role'));
     }
 
     public function test_blank_optional_setting_saves_empty_default(): void
     {
-        $super = User::factory()->create();
-        $super->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
+        $super = $this->installationOwner();
         $settings = app(SettingsService::class);
 
         $this->actingAs($super)->put(route('admin.configuration.update', 'general'), ['description' => ''])->assertRedirect()->assertSessionHasNoErrors();
@@ -91,8 +110,7 @@ class ApplicationConfigurationTest extends TestCase
 
     public function test_sensitive_updates_require_password_every_time_and_initialization_is_idempotent(): void
     {
-        $super = User::factory()->create();
-        $super->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
+        $super = $this->installationOwner();
         $this->actingAs($super)->put(route('admin.configuration.update', 'users'), ['registration_mode' => 'administrator_created'])
             ->assertSessionHasErrors('current_password');
         $this->put(route('admin.configuration.update', 'users'), ['registration_mode' => 'administrator_created', 'current_password' => 'wrong'])
@@ -112,8 +130,7 @@ class ApplicationConfigurationTest extends TestCase
 
     public function test_authentication_policies_are_validated_and_enforced(): void
     {
-        $super = User::factory()->create();
-        $super->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
+        $super = $this->installationOwner();
         $normal = User::factory()->unverified()->create();
         $this->actingAs($super)->put(route('admin.configuration.update', 'authentication'), [
             'mfa_enabled' => '0', 'mfa_requirement' => 'required', 'current_password' => 'password',
@@ -149,12 +166,11 @@ class ApplicationConfigurationTest extends TestCase
         $this->actingAs($normal)->get(route('dashboard'))->assertRedirect(route('security.edit'));
     }
 
-    public function test_emergency_actions_spare_super_administrators(): void
+    public function test_emergency_actions_spare_owner(): void
     {
-        $super = User::factory()->create();
-        $super->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
+        $super = $this->installationOwner();
         $normal = User::factory()->create(['remember_token' => 'old-token']);
-        $normal->groups()->attach(Group::where('slug', 'admin')->firstOrFail());
+        $normal->groups()->attach($this->privilegedUser()->groups()->firstOrFail());
         $this->actingAs($normal)->post(route('admin.configuration.emergency'), [
             'action' => 'lockdown', 'reason' => 'Security incident', 'current_password' => 'password',
         ])->assertForbidden();
@@ -207,8 +223,7 @@ class ApplicationConfigurationTest extends TestCase
 
     public function test_mfa_can_be_disabled_without_deleting_user_secrets_and_reauthentication_can_expire(): void
     {
-        $super = User::factory()->create();
-        $super->groups()->attach(Group::where('slug', 'super-admin')->firstOrFail());
+        $super = $this->installationOwner();
         $enrolled = User::factory()->withTwoFactor()->create();
         $this->actingAs($super)->put(route('admin.configuration.update', 'authentication'), [
             'mfa_enabled' => '0', 'reauthentication_minutes' => 15, 'current_password' => 'password',

@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Notifications\HighRiskAuthenticationNotification;
 use App\Security\RiskCounterService;
 use App\Services\SettingsService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -28,7 +29,7 @@ class SendHighRiskAuthenticationAlert
         }
         RateLimiter::hit($key, 600);
 
-        $admins = User::query()->whereHas('groups', fn ($query) => $query->where('slug', 'super-admin'))->get();
-        Notification::send($admins, new HighRiskAuthenticationNotification($event->user->id, $event->score, $event->ip));
+        $owner = User::find(DB::table('installation_metadata')->where('id', 1)->value('owner_id'));
+        Notification::send($owner ? collect([$owner]) : collect(), new HighRiskAuthenticationNotification($event->user->id, $event->score, $event->ip));
     }
 }
