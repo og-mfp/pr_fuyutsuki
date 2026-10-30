@@ -5,6 +5,8 @@ namespace App\Http\Middleware;
 use App\Models\MaintenanceWindow;
 use App\Services\ApplicationHealthService;
 use App\Services\SettingsService;
+use App\Services\AdminAccessGuard;
+use App\Services\MaintenanceManagementService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 use Throwable;
@@ -40,6 +42,18 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
+        $maintenanceWarning = false;
+        try {
+            if ($user && ! $request->session()->get('maintenance_warning_shown') && app(AdminAccessGuard::class)->isOwner($user)) {
+                $state = app(MaintenanceManagementService::class)->inspect();
+                $maintenanceWarning = ! $state['consistent'] && ! $state['acknowledged'];
+                if ($maintenanceWarning) {
+                    $request->session()->put('maintenance_warning_shown', true);
+                }
+            }
+        } catch (Throwable) {
+            // An unavailable source cannot establish an inconsistency.
+        }
         try {
             $settings = app(SettingsService::class);
             $lead = (int) $settings->get('health_maintenance.announcement_lead_hours');
@@ -62,6 +76,7 @@ class HandleInertiaRequests extends Middleware
             'name' => $name,
             'appVersion' => config('app.version'),
             'maintenanceActive' => app(ApplicationHealthService::class)->maintenanceStatus()['active'],
+            'maintenanceWarning' => $maintenanceWarning,
             'maintenanceAnnouncements' => $announcements,
             'branding' => $branding,
             'canRegister' => $canRegister,

@@ -14,6 +14,14 @@ class SetSessionLifetime
 {
     public function handle(Request $request, Closure $next): Response
     {
+        if ($request->isMethod('GET') && $request->is('login')) {
+            $status = app(InstallationService::class)->status();
+            if (in_array($status, [InstallationStatus::NotInstalled, InstallationStatus::Unknown], true)) {
+                return redirect()->route('setup.create');
+            }
+            abort_if($status === InstallationStatus::Inconsistent, 503, 'Installation status cannot be verified.');
+        }
+
         if ($request->isMethod('GET') && $request->is('/', 'setup')
             && app(InstallationService::class)->status() === InstallationStatus::Unknown) {
             $request->attributes->set('setup_database_unavailable', true);

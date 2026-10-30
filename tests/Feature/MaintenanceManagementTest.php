@@ -47,6 +47,19 @@ class MaintenanceManagementTest extends TestCase
             ->missing('health')->missing('settings.health_maintenance'));
     }
 
+    public function test_owner_receives_inconsistency_dialog_once_per_session(): void
+    {
+        $owner = $this->installationOwner();
+        MaintenanceWindow::create([
+            'title' => 'Incomplete', 'type' => 'other', 'reason' => 'Incident', 'public_message' => 'Notice',
+            'scheduled_start_at' => now()->subHour(), 'scheduled_end_at' => now()->addHour(),
+            'status' => 'in_progress', 'published' => false,
+        ]);
+
+        $this->actingAs($owner)->get(route('dashboard'))->assertInertia(fn ($page) => $page->where('maintenanceWarning', true));
+        $this->get(route('dashboard'))->assertInertia(fn ($page) => $page->where('maintenanceWarning', false));
+    }
+
     public function test_administrator_without_system_settings_access_cannot_modify_maintenance(): void
     {
         $actor = $this->privilegedUser();
