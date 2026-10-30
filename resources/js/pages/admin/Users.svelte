@@ -103,7 +103,7 @@
                     <DropdownMenu>
                         <DropdownMenuTrigger>
                             {#snippet child({props})}
-                                <Button variant="outline" {...props}>Action</Button>
+                                <Button variant="outline" {...props} disabled={user.groups.some((group) => group.slug === 'owner')}>Action</Button>
                             {/snippet}
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
