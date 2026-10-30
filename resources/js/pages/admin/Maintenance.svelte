@@ -61,10 +61,10 @@
     </Card.Content></Card.Root>
     <Card.Root><Card.Header><Card.Title>Overview</Card.Title></Card.Header><Card.Content><p>Actual Laravel state: <strong>{active === null ? 'Status unavailable' : active ? 'Maintenance active' : 'Operational'}</strong></p>{#if active}<p>Current reason: {activeReason ?? 'Unknown / untracked maintenance'}</p>{/if}<p>Next scheduled maintenance: {next ? `${next.title} (${next.scheduled_start_at})` : 'None'}</p><p>Last completed: {lastCompleted ?? 'None'}</p><p>Upcoming operations: {upcoming} · History records: {historyCount}</p></Card.Content></Card.Root>
     <Card.Root><Card.Header><Card.Title>Native state reconciliation</Card.Title><Card.Description>Reconciliation records observed state and explanation. It never changes Laravel maintenance mode or invents operation timestamps.</Card.Description></Card.Header><Card.Content class="space-y-3">
-        <p>Consistency: <strong>{maintenanceConsistent ? 'Consistent' : maintenanceAcknowledged ? `Inconsistent, reconciled (${maintenanceState})` : `Inconsistent (${maintenanceState})`}</strong></p>
+        <p>Integrity: <strong>{maintenanceState === 'unknown' ? 'Unknown — dependencies unavailable' : maintenanceConsistent ? 'Healthy' : maintenanceAcknowledged ? `Inconsistent, reconciled (${maintenanceState})` : `Inconsistent (${maintenanceState})`}</strong></p>
         {#if lastNativeEvent}<p>Last native Artisan command: <code>php artisan {lastNativeEvent.command}</code>, exit {lastNativeEvent.exit_code}, state {lastNativeEvent.actual_active === null ? 'unknown' : lastNativeEvent.actual_active ? 'active' : 'inactive'} at {lastNativeEvent.observed_at}. Operator identity is not recorded by Laravel.</p>{/if}
         {#if lastReconciliation}<p>Last reconciliation: {lastReconciliation.observed_at} · {lastReconciliation.operator}<br />{lastReconciliation.explanation}</p>{/if}
-        {#if !maintenanceConsistent && !maintenanceAcknowledged}
+        {#if maintenanceState !== 'unknown' && !maintenanceConsistent && !maintenanceAcknowledged}
             <Form action="/admin/maintenance/reconcile" method="post" class="grid max-w-xl gap-3">
                 {#snippet children({ errors })}
                     <Field.Field><Field.Label for="reconcile_explanation">Document why this observed state is accepted</Field.Label><Textarea id="reconcile_explanation" name="explanation" required maxlength={4000} /><InputError message={errors.explanation} /></Field.Field>

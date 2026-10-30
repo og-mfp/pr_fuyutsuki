@@ -19,7 +19,7 @@ class MaintenanceStatus extends Command
                 $reconciliation = $state['reconciliation'];
                 $nativeEvent = $state['native_event'];
                 $this->table(['Property', 'Value'], [
-                    ['Actual Laravel state', $state['actual_active'] ? 'active' : 'inactive'],
+                    ['Actual Laravel state', $state['actual_active'] === null ? 'unknown' : ($state['actual_active'] ? 'active' : 'inactive')],
                     ['Reconciliation state', $state['state']],
                     ['Acknowledged', $state['acknowledged'] ? 'yes' : 'no'],
                     ['Native operation ID', $state['native_operation_id'] ?? 'unknown'],
