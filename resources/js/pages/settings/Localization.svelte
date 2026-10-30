@@ -14,9 +14,32 @@
     import { Button } from '@/components/ui/button';
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
+    import * as Select from '@/components/ui/select';
     import { update } from '@/routes/localization';
 
     let { localization, timezones }: { localization: { language: string; timezone: string; date_format: string; time_format: string; number_format: string; currency: string; currency_display: string }; timezones: string[] } = $props();
+
+    const numberFormats = {
+        '1,234.56': { thousands: ',', decimal: '.' },
+        '1.234,56': { thousands: '.', decimal: ',' },
+        '1 234,56': { thousands: ' ', decimal: ',' },
+    } as const;
+    const currentNumberFormat = numberFormats[localization.number_format as keyof typeof numberFormats] ?? numberFormats['1,234.56'];
+    let thousandsSymbol = $state(currentNumberFormat.thousands);
+    let decimalSymbol = $state(currentNumberFormat.decimal);
+    const numberFormat = $derived(thousandsSymbol === ',' && decimalSymbol === '.' ? '1,234.56' : thousandsSymbol === '.' && decimalSymbol === ',' ? '1.234,56' : '1 234,56');
+    const languageOptions = [{ value: 'en', label: 'English' }, { value: 'id', label: 'Bahasa Indonesia' }];
+    const dateFormatOptions = [{ value: 'Y-m-d', label: 'YYYY-MM-DD' }, { value: 'd/m/Y', label: 'DD/MM/YYYY' }, { value: 'm/d/Y', label: 'MM/DD/YYYY' }];
+    const timeFormatOptions = [{ value: 'H:i', label: '24-hour' }, { value: 'h:i A', label: '12-hour (AM & PM)' }];
+    const thousandsOptions = [{ value: ',', label: 'Comma (,)' }, { value: '.', label: 'Period (.)' }, { value: ' ', label: 'Space' }];
+    const decimalOptions = $derived(thousandsSymbol === ',' ? [{ value: '.', label: 'Period (.)' }] : [{ value: ',', label: 'Comma (,)' }]);
+    const currencyDisplayOptions = [{ value: 'symbol', label: 'Symbol' }, { value: 'code', label: 'Code' }];
+    const timezoneOptions = $derived(timezones.map((timezone) => ({ value: timezone, label: timezone })));
+
+    function setThousandsSymbol(value: string) {
+        thousandsSymbol = value;
+        decimalSymbol = value === ',' ? '.' : ',';
+    }
 </script>
 
 <AppHead title="Localization settings" />
@@ -27,13 +50,14 @@
     <Form action={update.url()} method="patch" class="space-y-6" options={{ preserveScroll: true }}>
         {#snippet children({ errors, processing, wasSuccessful })}
             <div class="grid gap-4 sm:grid-cols-2">
-                <div class="grid gap-2"><Label for="language">Language</Label><select id="language" name="language" class="h-9 rounded-md border bg-background px-3" value={localization.language}><option value="en">English</option><option value="id">Bahasa Indonesia</option></select><InputError message={errors.language} /></div>
-                <div class="grid gap-2"><Label for="timezone">Timezone</Label><Input id="timezone" name="timezone" list="profile-timezones" value={localization.timezone} required /><datalist id="profile-timezones">{#each timezones as timezone}<option value={timezone}></option>{/each}</datalist><InputError message={errors.timezone} /></div>
-                <div class="grid gap-2"><Label for="date_format">Date format</Label><select id="date_format" name="date_format" class="h-9 rounded-md border bg-background px-3" value={localization.date_format}><option>Y-m-d</option><option>d/m/Y</option><option>m/d/Y</option></select><InputError message={errors.date_format} /></div>
-                <div class="grid gap-2"><Label for="time_format">Time format</Label><select id="time_format" name="time_format" class="h-9 rounded-md border bg-background px-3" value={localization.time_format}><option>H:i</option><option>h:i A</option></select><InputError message={errors.time_format} /></div>
-                <div class="grid gap-2"><Label for="number_format">Number format</Label><select id="number_format" name="number_format" class="h-9 rounded-md border bg-background px-3" value={localization.number_format}><option>1,234.56</option><option>1.234,56</option><option>1 234,56</option></select><InputError message={errors.number_format} /></div>
-                <div class="grid gap-2"><Label for="currency">Currency code</Label><Input id="currency" name="currency" value={localization.currency} maxlength={3} required /><InputError message={errors.currency} /></div>
-                <div class="grid gap-2"><Label for="currency_display">Currency display</Label><select id="currency_display" name="currency_display" class="h-9 rounded-md border bg-background px-3" value={localization.currency_display}><option value="symbol">Symbol</option><option value="code">Code</option></select><InputError message={errors.currency_display} /></div>
+                <div class="grid gap-2"><Label for="language">Language</Label><Select.Root type="single" name="language" items={languageOptions} value={localization.language}><Select.Trigger id="language" class="w-full"><Select.Value placeholder="Choose language" /></Select.Trigger><Select.Content><Select.Group>{#each languageOptions as option (option.value)}<Select.Item value={option.value}>{option.label}</Select.Item>{/each}</Select.Group></Select.Content></Select.Root><InputError message={errors.language} /></div>
+                <div class="grid gap-2"><Label for="timezone">Timezone</Label><Select.Searchable id="timezone" name="timezone" options={timezoneOptions} value={localization.timezone} placeholder="Choose timezone" searchPlaceholder="Search timezones" /><InputError message={errors.timezone} /></div>
+                <div class="grid gap-2"><Label for="date_format">Date format</Label><Select.Root type="single" name="date_format" items={dateFormatOptions} value={localization.date_format}><Select.Trigger id="date_format" class="w-full"><Select.Value placeholder="Choose date format" /></Select.Trigger><Select.Content><Select.Group>{#each dateFormatOptions as option (option.value)}<Select.Item value={option.value}>{option.label}</Select.Item>{/each}</Select.Group></Select.Content></Select.Root><InputError message={errors.date_format} /></div>
+                <div class="grid gap-2"><Label for="time_format">Time format</Label><Select.Root type="single" name="time_format" items={timeFormatOptions} value={localization.time_format}><Select.Trigger id="time_format" class="w-full"><Select.Value placeholder="Choose time format" /></Select.Trigger><Select.Content><Select.Group>{#each timeFormatOptions as option (option.value)}<Select.Item value={option.value}>{option.label}</Select.Item>{/each}</Select.Group></Select.Content></Select.Root><InputError message={errors.time_format} /></div>
+                <div class="grid gap-2"><Label for="thousands_symbol">Thousands symbol</Label><Select.Root type="single" items={thousandsOptions} value={thousandsSymbol} onValueChange={setThousandsSymbol}><Select.Trigger id="thousands_symbol" class="w-full"><Select.Value placeholder="Choose thousands symbol" /></Select.Trigger><Select.Content><Select.Group>{#each thousandsOptions as option (option.value)}<Select.Item value={option.value}>{option.label}</Select.Item>{/each}</Select.Group></Select.Content></Select.Root><InputError message={errors.number_format} /></div>
+                <div class="grid gap-2"><Label for="decimal_symbol">Decimal symbol</Label><Select.Root type="single" items={decimalOptions} bind:value={decimalSymbol}><Select.Trigger id="decimal_symbol" class="w-full"><Select.Value placeholder="Choose decimal symbol" /></Select.Trigger><Select.Content><Select.Group>{#each decimalOptions as option (option.value)}<Select.Item value={option.value}>{option.label}</Select.Item>{/each}</Select.Group></Select.Content></Select.Root><input type="hidden" name="number_format" value={numberFormat} /></div>
+                <div class="grid gap-2"><Label for="currency">Currency code</Label><input type="hidden" name="currency" value={localization.currency} /><Input id="currency" value={localization.currency} maxlength={3} disabled /><InputError message={errors.currency} /></div>
+                <div class="grid gap-2"><Label for="currency_display">Currency display</Label><Select.Root type="single" items={currencyDisplayOptions} value={localization.currency_display} disabled><Select.Trigger id="currency_display" class="w-full"><Select.Value placeholder="Choose display" /></Select.Trigger><Select.Content><Select.Group>{#each currencyDisplayOptions as option (option.value)}<Select.Item value={option.value}>{option.label}</Select.Item>{/each}</Select.Group></Select.Content></Select.Root><input type="hidden" name="currency_display" value={localization.currency_display} /><InputError message={errors.currency_display} /></div>
             </div>
             <div class="flex items-center gap-4"><Button type="submit" disabled={processing}>{processing ? 'Saving…' : 'Save localization'}</Button>{#if wasSuccessful}<p role="status" class="text-sm text-green-600 dark:text-green-500">Localization saved.</p>{/if}</div>
         {/snippet}

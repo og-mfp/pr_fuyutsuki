@@ -21,7 +21,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('settings/profile', [ProfileController::class, 'destroy'])->middleware('throttle:6,1')->name('profile.destroy');
 
     Route::get('settings/security', [SecurityController::class, 'edit'])
-        ->middleware(RequirePassword::class)
         ->name('security.edit');
     Route::delete('settings/security/trusted-devices/{device}', [TrustedDeviceController::class, 'destroy'])
         ->middleware(RequirePassword::class)->name('security.trusted-devices.destroy');

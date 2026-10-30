@@ -20,12 +20,15 @@
     import { Spinner } from '@/components/ui/spinner';
     import { Textarea } from '@/components/ui/textarea';
     import PasswordInput from '@/components/PasswordInput.svelte';
+    import ConfirmDialog from '@/components/shared/ConfirmDialog.svelte';
 
     type Value = string | number | boolean;
     let { settings, minimumPasswordLength }: { settings: Record<string, Record<string, Value>>; minimumPasswordLength: number } = $props();
     let category = $state('general');
     let values = $state<Record<string, Value>>({});
     let changed = $state(false);
+    let discardDialogOpen = $state(false);
+    let pendingCategory = $state<string | null>(null);
     let passwordDialogOpen = $state(false);
     let passwordConfirmedUntil = $state(0);
     let emergencyAction = $state<'logout' | 'lockdown' | 'unlock' | null>(null);
@@ -62,11 +65,22 @@
     }
     onDestroy(() => Object.values(previews).forEach(({ url }) => URL.revokeObjectURL(url)));
     function selectCategory(next: string) {
-        if (changed && !confirm('Discard unsaved changes?')) return;
+        if (changed) {
+            pendingCategory = next;
+            discardDialogOpen = true;
+            return;
+        }
+        applyCategory(next);
+    }
+    function applyCategory(next: string) {
         clearUploads();
         category = next;
         values = { ...settings[next] };
         changed = false;
+    }
+    function discardChanges() {
+        if (pendingCategory) applyCategory(pendingCategory);
+        pendingCategory = null;
     }
     $effect(() => {
         if (!changed) values = { ...settings[category] };
@@ -79,6 +93,7 @@
         <nav aria-label="Configuration categories">
             <ButtonGroup.Responsive items={Object.keys(settings).map((item) => ({ value: item, label: labels[item] ?? item }))} value={category} onValueChange={selectCategory} />
         </nav>
+        <ConfirmDialog title="Discard unsaved changes?" description="Your changes will be lost if you leave this category." confirmLabel="Discard changes" variant="destructive" bind:open={discardDialogOpen} onConfirm={discardChanges} />
         <div class="flex flex-col gap-6 p-1">
         <Form id="configuration-form" action={`/admin/configuration/${category}`} method="put" novalidate options={{ preserveScroll: true }} onSuccess={() => { if (passwordDialogOpen) passwordConfirmedUntil = Date.now() + Number(values.reauthentication_minutes ?? settings.authentication.reauthentication_minutes) * 60000; changed = false; passwordDialogOpen = false; clearUploads(); }}>
             {#snippet children({ errors, processing, progress })}
@@ -327,6 +342,21 @@
                                 </Field.Group></Card.Content>
                             </Card.Root>
                             <Card.Root class="mb-6 w-full break-inside-avoid"><Card.Header><Card.Title>Third-party mailing services</Card.Title><Card.Description>Reserved for future integrations.</Card.Description></Card.Header></Card.Root>
+                            <Card.Root>
+                                <Card.Header><Card.Title>Test email delivery</Card.Title><Card.Description>Save settings first, then send a test email through the configured mail transport.</Card.Description></Card.Header>
+                                <Card.Content>
+                                    <Form action="/admin/configuration/test-notification" method="post" novalidate>
+                                        {#snippet children({ errors, processing })}
+                                            <Field.Field data-invalid={!!errors.email}>
+                                                <Field.Label for="test_email">Recipient email</Field.Label>
+                                                <Input id="test_email" name="email" type="email" required bind:value={testEmail} aria-invalid={!!errors.email} />
+                                                {#if errors.email}<Field.Error>{errors.email}</Field.Error>{/if}
+                                            </Field.Field>
+                                            <Button type="submit" disabled={processing || !testEmail}>{processing ? 'Sending…' : 'Send test email'}</Button>
+                                        {/snippet}
+                                    </Form>
+                                </Card.Content>
+                            </Card.Root>
                         </div>
                     {:else if category === 'notifications'}
                         <div class="columns-1 gap-6 md:columns-2">
@@ -380,23 +410,6 @@
                 </div>
             {/snippet}
         </Form>
-        {#if category === 'notifications' || category === 'smtp'}
-            <Card.Root>
-                <Card.Header><Card.Title>Test email delivery</Card.Title><Card.Description>Save settings first, then send a test email through the configured mail transport.</Card.Description></Card.Header>
-                <Card.Content>
-                    <Form action="/admin/configuration/test-notification" method="post" novalidate>
-                        {#snippet children({ errors, processing })}
-                            <Field.Field data-invalid={!!errors.email}>
-                                <Field.Label for="test_email">Recipient email</Field.Label>
-                                <Input id="test_email" name="email" type="email" required bind:value={testEmail} aria-invalid={!!errors.email} />
-                                {#if errors.email}<Field.Error>{errors.email}</Field.Error>{/if}
-                            </Field.Field>
-                            <Button type="submit" disabled={processing || !testEmail}>{processing ? 'Sending…' : 'Send test email'}</Button>
-                        {/snippet}
-                    </Form>
-                </Card.Content>
-            </Card.Root>
-        {/if}
         </div>
         {#if category === 'authentication'}
             <Dialog open={emergencyAction !== null} onOpenChange={(open) => { if (!open) emergencyAction = null; }}>
