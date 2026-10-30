@@ -16,13 +16,14 @@ class MaintenanceManagementService
 {
     /**
      * @return array{
-     *     actual_active: bool,
+     *     actual_active: bool|null,
      *     native_operation_id: int|null,
      *     native_reason: string|null,
      *     operation: MaintenanceWindow|null,
      *     registered_operation_ids: list<int>,
      *     consistent: bool,
      *     state: string,
+     *     integrity_state: 'healthy'|'inconsistent'|'unknown',
      *     acknowledged: bool,
      *     reconciliation: MaintenanceReconciliation|null,
      *     native_event: MaintenanceNativeEvent|null
@@ -30,6 +31,7 @@ class MaintenanceManagementService
      */
     public function inspect(): array
     {
+        try {
         $mode = app()->maintenanceMode();
         $active = $mode->active();
         $data = $active ? $mode->data() : [];
@@ -70,10 +72,28 @@ class MaintenanceManagementService
             'registered_operation_ids' => $registeredIds,
             'consistent' => $consistent,
             'state' => $state,
+            'integrity_state' => $consistent ? 'healthy' : 'inconsistent',
             'acknowledged' => $acknowledged,
             'reconciliation' => $last,
             'native_event' => $nativeEvent,
         ];
+        } catch (Throwable $e) {
+            Log::warning('Maintenance integrity inspection unavailable', ['exception' => $e]);
+
+            return [
+                'actual_active' => null,
+                'native_operation_id' => null,
+                'native_reason' => null,
+                'operation' => null,
+                'registered_operation_ids' => [],
+                'consistent' => false,
+                'state' => 'unknown',
+                'integrity_state' => 'unknown',
+                'acknowledged' => false,
+                'reconciliation' => null,
+                'native_event' => null,
+            ];
+        }
     }
 
     public function recordNativeCommand(string $command, int $exitCode): void
@@ -123,6 +143,9 @@ class MaintenanceManagementService
             throw new \InvalidArgumentException('Reconciliation explanation is required.');
         }
         $state = $this->inspect();
+        if ($state['integrity_state'] === 'unknown') {
+            throw new \RuntimeException('Maintenance state is unknown; inspection dependencies are unavailable.');
+        }
         if ($state['consistent']) {
             throw new \RuntimeException('Maintenance state is already consistent; no reconciliation was recorded.');
         }
