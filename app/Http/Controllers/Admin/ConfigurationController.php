@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Group;
 use App\Models\User;
 use App\Services\SettingsRegistry;
 use App\Services\SettingsService;
@@ -43,6 +44,10 @@ class ConfigurationController extends Controller
 
         return Inertia::render('admin/Configuration', [
             'settings' => $values,
+            'defaultRoleOptions' => Group::where('slug', '!=', 'owner')
+                ->whereDoesntHave('permissions')
+                ->orderBy('name')
+                ->get(['name', 'slug']),
             'minimumPasswordLength' => app()->isProduction() ? 12 : 8,
         ]);
     }

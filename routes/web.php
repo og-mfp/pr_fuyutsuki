@@ -9,21 +9,16 @@ use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\FirstTimeSetupController;
 use App\Services\InstallationService;
-use App\Services\SettingsService;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-Route::get('/', function (InstallationService $installation, SettingsService $settings) {
+Route::get('/', function (InstallationService $installation) {
     $status = $installation->status();
     if (in_array($status, [InstallationStatus::NotInstalled, InstallationStatus::Unknown], true)) {
         return redirect()->route('setup.create');
     }
     abort_if($status !== InstallationStatus::Installed, 503, 'Installation status cannot be verified.');
-    if ($settings->get('general.default_landing_page') === 'dashboard' && auth()->check()) {
-        return redirect()->route('dashboard');
-    }
-
-    return Inertia::render('Welcome');
+    return redirect()->route('login');
 })->name('home');
 
 Route::get('setup', [FirstTimeSetupController::class, 'create'])->name('setup.create');

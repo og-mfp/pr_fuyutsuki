@@ -1,4 +1,3 @@
-
 name = "developer"
 description = "Implements Laravel, Inertia, Svelte and PostgreSQL features."
 

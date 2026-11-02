@@ -124,3 +124,5 @@
         {/if}
     {/snippet}
 </Form>
+
+<p class="text-center text-xs text-muted-foreground">v{page.props.appVersion}</p>

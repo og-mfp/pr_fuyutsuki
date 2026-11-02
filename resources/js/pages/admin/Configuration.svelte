@@ -32,9 +32,11 @@
     let {
         settings,
         minimumPasswordLength,
+        defaultRoleOptions,
     }: {
         settings: Record<string, Record<string, Value>>;
         minimumPasswordLength: number;
+        defaultRoleOptions: { name: string; slug: string }[];
     } = $props();
     let category = $state("general");
     let values = $state<Record<string, Value>>({});
@@ -58,10 +60,6 @@
         users: "User management",
         smtp: "SMTP",
         notifications: "Notifications",
-    };
-    const choices: Record<string, string[]> = {
-        "general.default_landing_page": ["welcome", "dashboard"],
-        "general.admin_theme": ["system", "light", "dark"],
     };
     function selectImage(key: string, event: Event) {
         const file = (event.currentTarget as HTMLInputElement).files?.[0];
@@ -486,116 +484,6 @@
                                     </Field.Group>
                                 </Card.Content>
                             </Card.Root>
-                            <Card.Root class="mb-6 w-full break-inside-avoid">
-                                <Card.Header>
-                                    <Card.Title>Defaults</Card.Title>
-                                    <Card.Description
-                                        >Starting page and appearance for the
-                                        application.</Card.Description
-                                    >
-                                </Card.Header>
-                                <Card.Content>
-                                    <Field.Group>
-                                        <Field.Field
-                                            data-invalid={!!errors.default_landing_page}
-                                        >
-                                            <Field.Label
-                                                for="default_landing_page"
-                                                >Default landing page</Field.Label
-                                            >
-                                            <Select.Root
-                                                type="single"
-                                                name="default_landing_page"
-                                                items={choices[
-                                                    "general.default_landing_page"
-                                                ].map((value) => ({
-                                                    value,
-                                                    label: value,
-                                                }))}
-                                                value={String(
-                                                    values.default_landing_page ??
-                                                        "",
-                                                )}
-                                                onValueChange={(value) => {
-                                                    values.default_landing_page =
-                                                        value;
-                                                    changed = true;
-                                                }}
-                                                ><Select.Trigger
-                                                    id="default_landing_page"
-                                                    class="w-full"
-                                                    aria-invalid={!!errors.default_landing_page}
-                                                    ><Select.Value
-                                                        placeholder="Select an option"
-                                                    /></Select.Trigger
-                                                ><Select.Content
-                                                    ><Select.Group>
-                                                        {#each choices["general.default_landing_page"] as option}<Select.Item
-                                                                value={option}
-                                                                label={option}
-                                                                >{option}</Select.Item
-                                                            >{/each}
-                                                    </Select.Group></Select.Content
-                                                ></Select.Root
-                                            >
-                                            {#if errors.default_landing_page}<Field.Error
-                                                    >{errors.default_landing_page}</Field.Error
-                                                >{/if}
-                                        </Field.Field>
-                                        <Field.Field
-                                            data-invalid={!!errors.admin_theme}
-                                        >
-                                            <Field.Label for="admin_theme"
-                                                >Administrative theme</Field.Label
-                                            >
-                                            <Select.Root
-                                                type="single"
-                                                name="admin_theme"
-                                                items={choices[
-                                                    "general.admin_theme"
-                                                ].map((value) => ({
-                                                    value,
-                                                    label:
-                                                        value[0].toUpperCase() +
-                                                        value.slice(1),
-                                                }))}
-                                                value={String(
-                                                    values.admin_theme ?? "",
-                                                )}
-                                                onValueChange={(value) => {
-                                                    values.admin_theme = value;
-                                                    changed = true;
-                                                }}
-                                                ><Select.Trigger
-                                                    id="admin_theme"
-                                                    class="w-full"
-                                                    aria-invalid={!!errors.admin_theme}
-                                                    ><Select.Value
-                                                        placeholder="Select an option"
-                                                    /></Select.Trigger
-                                                ><Select.Content
-                                                    ><Select.Group>
-                                                        {#each choices["general.admin_theme"] as option}<Select.Item
-                                                                value={option}
-                                                                label={option[0].toUpperCase() +
-                                                                    option.slice(
-                                                                        1,
-                                                                    )}
-                                                                >{option[0].toUpperCase() +
-                                                                    option.slice(
-                                                                        1,
-                                                                    )}</Select.Item
-                                                            >{/each}
-                                                    </Select.Group></Select.Content
-                                                ></Select.Root
-                                            >
-                                            {#if errors.admin_theme}<Field.Error
-                                                    >{errors.admin_theme}</Field.Error
-                                                >{/if}
-                                        </Field.Field>
-                                    </Field.Group>
-                                </Card.Content>
-                            </Card.Root>
                         </div>
                     {:else if category === "authentication"}
                         <div class="columns-1 gap-6 md:columns-2">
@@ -920,18 +808,42 @@
                                             <Field.Label for="default_role"
                                                 >Default role</Field.Label
                                             >
-                                            <Input
-                                                id="default_role"
+                                            <Select.Root
+                                                type="single"
                                                 name="default_role"
-                                                value={values.default_role ??
-                                                    ""}
-                                                aria-invalid={!!errors.default_role}
-                                                oninput={(event) => {
-                                                    values.default_role =
-                                                        event.currentTarget.value;
+                                                items={defaultRoleOptions.map(
+                                                    ({ slug, name }) => ({
+                                                        value: slug,
+                                                        label: name,
+                                                    }),
+                                                )}
+                                                value={String(
+                                                    values.default_role ?? "",
+                                                )}
+                                                onValueChange={(value) => {
+                                                    values.default_role = value;
                                                     changed = true;
                                                 }}
-                                            />
+                                            >
+                                                <Select.Trigger
+                                                    id="default_role"
+                                                    class="w-full"
+                                                    aria-invalid={!!errors.default_role}
+                                                >
+                                                    <Select.Value placeholder="Select a role" />
+                                                </Select.Trigger>
+                                                <Select.Content>
+                                                    <Select.Group>
+                                                        {#each defaultRoleOptions as role (role.slug)}
+                                                            <Select.Item
+                                                                value={role.slug}
+                                                                label={role.name}
+                                                                >{role.name}</Select.Item
+                                                            >
+                                                        {/each}
+                                                    </Select.Group>
+                                                </Select.Content>
+                                            </Select.Root>
                                             {#if errors.default_role}<Field.Error
                                                     >{errors.default_role}</Field.Error
                                                 >{/if}

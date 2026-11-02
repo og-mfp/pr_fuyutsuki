@@ -1,4 +1,3 @@
-
 name = "code_reviewer"
 description = "Reviews code for correctness, regressions and maintainability."
 

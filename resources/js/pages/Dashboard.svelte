@@ -13,7 +13,7 @@
 
 <AppHead title="Dashboard" />
 <main class="space-y-6 p-4 md:p-6">
-    <PageHeader title="Dashboard" description={`Welcome, ${page.props.auth.user.name}.`} />
+    <PageHeader title={`Welcome, ${page.props.auth.user.name}.`} description="pr_fuyutsuki" />
     <div class="grid gap-4 md:grid-cols-2">
         <Card.Root><Card.Header><Card.Title>Your account</Card.Title><Card.Description>Manage your profile and account settings.</Card.Description></Card.Header><Card.Content><Link class="underline" href="/settings/profile">Open profile settings</Link></Card.Content></Card.Root>
         {#if can(page.props.auth.user.permissions, 'admin.access')}

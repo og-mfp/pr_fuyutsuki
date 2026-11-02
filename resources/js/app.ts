@@ -16,9 +16,7 @@ async function resolve(name: string) {
         throw new Error(`Page not found: ${name}`);
     }
 
-    if (name === 'Welcome') {
-        layouts.set(name, []);
-    } else if (name.startsWith('auth/') || name.startsWith('setup/')) {
+    if (name.startsWith('auth/') || name.startsWith('setup/')) {
         layouts.set(name, [
             (await import('@/layouts/AuthLayout.svelte')).default,
         ]);
