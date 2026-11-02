@@ -26,6 +26,8 @@ class MaintenanceWindowController extends Controller
                 'end_local' => $window->scheduled_end_at->timezone($timezone)->format('Y-m-d\\TH:i'),
                 'scheduled_display' => $window->scheduled_start_at->timezone($timezone)->format($dateTimeFormat).' – '.$window->scheduled_end_at->timezone($timezone)->format($dateTimeFormat),
                 'actual_display' => ($window->started_at?->timezone($timezone)->format($dateTimeFormat) ?? '—').' – '.($window->ended_at?->timezone($timezone)->format($dateTimeFormat) ?? '—'),
+                'recovery_display' => $window->recovery_observed_at?->timezone($timezone)->format($dateTimeFormat),
+                'closed_display' => $window->closed_at?->timezone($timezone)->format($dateTimeFormat),
             ];
         });
         $mode = app(ApplicationHealthService::class)->maintenanceStatus();
@@ -45,6 +47,9 @@ class MaintenanceWindowController extends Controller
             'maintenanceState' => $state['state'],
             'maintenanceConsistent' => $state['consistent'],
             'maintenanceAcknowledged' => $state['acknowledged'],
+            'unresolvedIncidents' => $state['unresolved_incidents'],
+            'incompleteOperations' => $state['registered_operation_ids'],
+            'nextIncident' => $state['incident'] ? ['command' => $state['incident']->command, 'observed_at' => $state['incident']->observed_at->timezone($timezone)->format($dateTimeFormat)] : null,
             'lastNativeEvent' => $nativeEvent ? [
                 'command' => $nativeEvent->command,
                 'exit_code' => $nativeEvent->exit_code,

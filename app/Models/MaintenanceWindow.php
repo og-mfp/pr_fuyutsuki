@@ -13,12 +13,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $started_at
  * @property CarbonImmutable|null $ended_at
  */
-#[Fillable(['title', 'type', 'reason', 'public_message', 'scheduled_start_at', 'scheduled_end_at', 'status', 'created_by', 'started_by', 'completed_by', 'deployment_ref', 'operator_notes', 'published', 'started_at', 'ended_at'])]
+#[Fillable(['title', 'type', 'reason', 'public_message', 'scheduled_start_at', 'scheduled_end_at', 'status', 'created_by', 'started_by', 'completed_by', 'deployment_ref', 'operator_notes', 'published', 'started_at', 'ended_at', 'recovery_observed_at', 'closed_at'])]
 class MaintenanceWindow extends Model
 {
     protected function casts(): array
     {
-        return ['scheduled_start_at' => 'immutable_datetime', 'scheduled_end_at' => 'immutable_datetime', 'started_at' => 'immutable_datetime', 'ended_at' => 'immutable_datetime', 'published' => 'boolean'];
+        return ['scheduled_start_at' => 'immutable_datetime', 'scheduled_end_at' => 'immutable_datetime', 'started_at' => 'immutable_datetime', 'ended_at' => 'immutable_datetime', 'recovery_observed_at' => 'immutable_datetime', 'closed_at' => 'immutable_datetime', 'published' => 'boolean'];
     }
 
     /** @return BelongsTo<User, $this> */

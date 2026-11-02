@@ -7,7 +7,7 @@ use Illuminate\Console\Command;
 
 class MaintenanceEnd extends Command
 {
-    protected $signature = 'maintenance:end {--summary= : Required completion summary} {--operator= : Operator identifier}';
+    protected $signature = 'maintenance:end {--summary= : Required completion summary} {--operator= : Operator identifier} {--window= : Incomplete operation ID to recover}';
 
     protected $description = 'Restore normal application availability';
 
@@ -16,7 +16,11 @@ class MaintenanceEnd extends Command
         try {
             $summary = $this->option('summary');
             $operator = $this->option('operator');
-            $service->end($summary, $operator);
+            $window = $this->option('window');
+            if ($window !== null && (! ctype_digit((string) $window) || (int) $window < 1)) {
+                throw new \InvalidArgumentException('Window must be a positive operation ID.');
+            }
+            $service->end($summary, $operator, $window === null ? null : (int) $window);
             $this->info('Maintenance ended.');
 
             return self::SUCCESS;

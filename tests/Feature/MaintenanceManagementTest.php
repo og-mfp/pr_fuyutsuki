@@ -3,10 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\MaintenanceReconciliation;
+use App\Models\MaintenanceNativeEvent;
 use App\Models\MaintenanceWindow;
 use App\Models\User;
 use App\Services\MaintenanceManagementService;
 use Illuminate\Console\Events\CommandFinished;
+use Illuminate\Foundation\Events\MaintenanceModeDisabled;
+use Illuminate\Foundation\Events\MaintenanceModeEnabled;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
@@ -16,6 +19,7 @@ use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\ActivityLogger;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
 class MaintenanceManagementTest extends TestCase
@@ -88,6 +92,99 @@ class MaintenanceManagementTest extends TestCase
         $this->assertFalse(app()->maintenanceMode()->active());
         $this->assertDatabaseHas('maintenance_windows', ['type' => 'emergency', 'status' => 'completed']);
         $this->artisan('maintenance:end', ['--summary' => 'Retry'])->assertExitCode(1);
+    }
+
+    public function test_status_exit_codes_distinguish_unknown_from_reviewable_inconsistency(): void
+    {
+        config(['app.maintenance.driver' => 'array']);
+        $this->artisan('maintenance:status')->expectsOutputToContain('consistent')->assertExitCode(0);
+        app()->maintenanceMode()->activate([]);
+        $this->artisan('maintenance:status')->expectsOutputToContain('needs review')->assertExitCode(0);
+        Schema::drop('maintenance_native_events');
+        $this->artisan('maintenance:status')->expectsOutputToContain('status unavailable')->assertExitCode(1);
+    }
+
+    public function test_unknown_inspection_is_passed_to_admin_without_reconciliation(): void
+    {
+        config(['app.maintenance.driver' => 'array']);
+        $owner = $this->installationOwner();
+        Schema::drop('maintenance_native_events');
+        $this->actingAs($owner)->get(route('admin.maintenance.index'))->assertOk()
+            ->assertInertia(fn ($page) => $page->where('maintenanceState', 'unknown')->where('maintenanceConsistent', false));
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Maintenance state is unknown');
+        app(MaintenanceManagementService::class)->reconcile('Cannot safely reconcile');
+    }
+
+    public function test_managed_commands_run_laravels_maintenance_lifecycle(): void
+    {
+        config(['app.maintenance.driver' => 'array']);
+        Event::fake([MaintenanceModeEnabled::class, MaintenanceModeDisabled::class]);
+        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Lifecycle check'])->assertExitCode(0);
+        $data = app()->maintenanceMode()->data();
+        $this->assertSame('Lifecycle check', $data['reason']);
+        $this->assertNotNull($data['operation_id']);
+        $this->assertNotEmpty($data['template']);
+        $this->assertFileExists(storage_path('framework/maintenance.php'));
+        Event::assertDispatched(MaintenanceModeEnabled::class);
+        $this->assertDatabaseCount('maintenance_native_events', 0);
+
+        $this->artisan('maintenance:end', ['--summary' => 'Verified'])->assertExitCode(0);
+        $this->assertFileDoesNotExist(storage_path('framework/maintenance.php'));
+        Event::assertDispatched(MaintenanceModeDisabled::class);
+        $this->assertDatabaseCount('maintenance_native_events', 0);
+    }
+
+    public function test_internal_lifecycle_commands_cannot_bypass_managed_operations(): void
+    {
+        config(['app.maintenance.driver' => 'array']);
+        $this->artisan('maintenance:managed-down')->assertExitCode(1);
+        $this->assertFalse(app()->maintenanceMode()->active());
+        app()->maintenanceMode()->activate([]);
+        $this->artisan('maintenance:managed-up')->assertExitCode(1);
+        $this->assertTrue(app()->maintenanceMode()->active());
+    }
+
+    public function test_failed_native_lifecycle_after_activation_keeps_operation_recoverable(): void
+    {
+        config(['app.maintenance.driver' => 'array']);
+        Event::listen(MaintenanceModeEnabled::class, fn () => throw new \RuntimeException('Listener failed'));
+        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Lifecycle failure'])->assertExitCode(1);
+        $this->assertTrue(app()->maintenanceMode()->active());
+        $this->assertDatabaseHas('maintenance_windows', ['reason' => 'Lifecycle failure', 'status' => 'in_progress']);
+        $this->artisan('maintenance:end', ['--summary' => 'Recovered'])->assertExitCode(0);
+    }
+
+    public function test_failed_native_lifecycle_after_deactivation_leaves_record_recoverable(): void
+    {
+        config(['app.maintenance.driver' => 'array']);
+        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Recovery failure'])->assertExitCode(0);
+        Event::listen(MaintenanceModeDisabled::class, fn () => throw new \RuntimeException('Listener failed'));
+        $this->artisan('maintenance:end', ['--summary' => 'Recovered'])->assertExitCode(1);
+        $this->assertFalse(app()->maintenanceMode()->active());
+        $this->assertDatabaseHas('maintenance_windows', ['reason' => 'Recovery failure', 'status' => 'in_progress']);
+        $this->artisan('maintenance:end', ['--summary' => 'Recovery verified'])->assertExitCode(0);
+        $this->assertDatabaseHas('maintenance_windows', ['reason' => 'Recovery failure', 'status' => 'completed']);
+    }
+
+    public function test_managed_file_mode_serves_the_snapshot_before_application_bootstrap(): void
+    {
+        config(['app.maintenance.driver' => 'file']);
+        $this->assertFileDoesNotExist(storage_path('framework/down'));
+        try {
+            $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Bootstrap check'])->assertExitCode(0);
+            $process = new Process([PHP_BINARY, '-r', '$_SERVER["REQUEST_URI"] = "/"; require $argv[1]; echo "APPLICATION_BOOTSTRAPPED";', storage_path('framework/maintenance.php')]);
+            $process->mustRun();
+            $this->assertStringContainsString('We are performing emergency maintenance', $process->getOutput());
+            $this->assertStringNotContainsString('APPLICATION_BOOTSTRAPPED', $process->getOutput());
+            $this->artisan('maintenance:end', ['--summary' => 'Verified'])->assertExitCode(0);
+            $this->assertFileDoesNotExist(storage_path('framework/maintenance.php'));
+        } finally {
+            app()->maintenanceMode()->deactivate();
+            if (is_file(storage_path('framework/maintenance.php'))) {
+                unlink(storage_path('framework/maintenance.php'));
+            }
+        }
     }
 
     public function test_begin_reports_missing_window_with_actionable_guidance(): void
@@ -209,7 +306,8 @@ class MaintenanceManagementTest extends TestCase
         $this->assertFalse(app()->maintenanceMode()->active());
         Event::dispatch(new CommandFinished('up', new ArrayInput([]), new BufferedOutput, 0));
         Log::shouldHaveReceived('notice')->with('Native Artisan maintenance command finished', \Mockery::on(fn (array $context) => $context['command'] === 'up' && $context['actual_active'] === false))->once();
-        $this->assertSame('untracked_completion', app(MaintenanceManagementService::class)->inspect()['state']);
+        $this->assertTrue(app(MaintenanceManagementService::class)->inspect()['consistent']);
+        $this->assertSame(2, app(MaintenanceManagementService::class)->inspect()['unresolved_incidents']);
 
         $window = MaintenanceWindow::create([
             'title' => 'External operation', 'type' => 'other', 'reason' => 'Recorded plan', 'public_message' => 'Notice',
@@ -236,6 +334,78 @@ class MaintenanceManagementTest extends TestCase
         $this->assertSame('INC-9', $record->operator_identifier);
         $this->assertTrue(app()->maintenanceMode()->active());
         $this->assertTrue(app(MaintenanceManagementService::class)->inspect()['acknowledged']);
+    }
+
+    public function test_native_incidents_survive_repeated_and_failed_commands_and_are_acknowledged_individually(): void
+    {
+        config(['app.maintenance.driver' => 'array']);
+        $service = app(MaintenanceManagementService::class);
+        app()->maintenanceMode()->activate([]);
+        $service->recordNativeCommand('down', 0);
+        $first = MaintenanceNativeEvent::latest('id')->firstOrFail();
+        $service->recordNativeCommand('down', 0);
+        app()->maintenanceMode()->deactivate();
+        $service->recordNativeCommand('up', 1);
+        $service->recordNativeCommand('up', 0);
+        $completion = MaintenanceNativeEvent::latest('id')->firstOrFail();
+        $service->recordNativeCommand('up', 0);
+
+        $this->assertSame(5, MaintenanceNativeEvent::count());
+        $this->assertTrue($service->inspect()['consistent']);
+        $this->assertSame(2, $service->inspect()['unresolved_incidents']);
+        $this->assertSame($first->id, $service->reconcile('Investigated activation')->native_event_id);
+        $this->assertSame($completion->id, $service->inspect()['incident']->id);
+        $this->assertSame($completion->id, $service->reconcile('Investigated recovery')->native_event_id);
+        $this->assertSame(0, $service->inspect()['unresolved_incidents']);
+        app()->maintenanceMode()->activate([]);
+        $service->recordNativeCommand('down', 0);
+        $this->assertSame(1, $service->inspect()['unresolved_incidents']);
+    }
+
+    public function test_stale_recovery_requires_selection_and_preserves_observed_times(): void
+    {
+        config(['app.maintenance.driver' => 'array']);
+        $this->travelTo(now()->startOfSecond());
+        $window = MaintenanceWindow::create([
+            'title' => 'Stale operation', 'type' => 'other', 'reason' => 'Original reason', 'public_message' => 'Notice',
+            'scheduled_start_at' => now()->subHour(), 'scheduled_end_at' => now()->addHour(), 'started_at' => now()->subMinutes(30),
+            'status' => 'in_progress', 'published' => false,
+        ]);
+        $other = $window->replicate();
+        $other->save();
+        $service = app(MaintenanceManagementService::class);
+        $service->recordNativeCommand('up', 0);
+        $observed = now();
+        $this->travel(10)->minutes();
+        $this->artisan('maintenance:end', ['--summary' => 'Restored'])->assertExitCode(1);
+        $this->artisan('maintenance:end', ['--window' => $window->id])->assertExitCode(1);
+        $this->artisan('maintenance:end', ['--window' => $window->id, '--summary' => 'Restored'])->assertExitCode(0);
+        $window->refresh();
+        $this->assertSame('Original reason', $window->reason);
+        $this->assertSame('Restored', $window->operator_notes);
+        $this->assertNull($window->ended_at);
+        $this->assertTrue($window->recovery_observed_at->equalTo($observed));
+        $this->assertTrue($window->closed_at->equalTo(now()));
+        $this->assertSame('in_progress', $other->fresh()->status);
+        $this->artisan('maintenance:end', ['--window' => $other->id, '--summary' => 'Also restored'])->assertExitCode(0);
+        $this->assertTrue($service->inspect()['consistent']);
+        $this->assertSame(1, $service->inspect()['unresolved_incidents']);
+        $service->reconcile('Investigated native recovery');
+        $this->assertSame(0, $service->inspect()['unresolved_incidents']);
+    }
+
+    public function test_stale_recovery_without_observed_event_does_not_invent_recovery_time(): void
+    {
+        config(['app.maintenance.driver' => 'array']);
+        $window = MaintenanceWindow::create([
+            'title' => 'Stale operation', 'type' => 'other', 'reason' => 'Original', 'public_message' => 'Notice',
+            'scheduled_start_at' => now()->subHour(), 'scheduled_end_at' => now()->addHour(), 'started_at' => now()->subMinutes(30),
+            'status' => 'in_progress', 'published' => false,
+        ]);
+        $this->artisan('maintenance:end', ['--summary' => 'Verified'])->assertExitCode(0);
+        $this->assertNull($window->fresh()->ended_at);
+        $this->assertNull($window->fresh()->recovery_observed_at);
+        $this->assertNotNull($window->fresh()->closed_at);
     }
 
     public function test_reconciliation_row_survives_activity_audit_failure(): void

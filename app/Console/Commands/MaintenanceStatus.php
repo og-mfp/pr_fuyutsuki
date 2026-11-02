@@ -16,11 +16,18 @@ class MaintenanceStatus extends Command
         try {
             try {
                 $state = app(MaintenanceManagementService::class)->inspect();
+                if ($state['integrity_state'] === 'unknown') {
+                    $this->error('Maintenance status unavailable: inspection failed.');
+
+                    return self::FAILURE;
+                }
                 $reconciliation = $state['reconciliation'];
                 $nativeEvent = $state['native_event'];
                 $this->table(['Property', 'Value'], [
                     ['Actual Laravel state', $state['actual_active'] === null ? 'unknown' : ($state['actual_active'] ? 'active' : 'inactive')],
                     ['Reconciliation state', $state['state']],
+                    ['Unresolved native incidents', $state['unresolved_incidents']],
+                    ['Next native incident', $state['incident'] ? $state['incident']->command.' at '.$state['incident']->observed_at.' (event #'.$state['incident']->id.')' : 'none'],
                     ['Acknowledged', $state['acknowledged'] ? 'yes' : 'no'],
                     ['Native operation ID', $state['native_operation_id'] ?? 'unknown'],
                     ['Native reason', $state['native_reason'] ?? 'unknown'],
@@ -34,6 +41,9 @@ class MaintenanceStatus extends Command
                     ['Driver', config('app.maintenance.driver')],
                     ['Store', config('app.maintenance.store') ?: config('cache.default')],
                 ]);
+                if ($state['integrity_state'] === 'inconsistent' || $state['unresolved_incidents'] > 0) {
+                    $this->warn('Maintenance evidence needs review.');
+                }
             } catch (\Throwable $e) {
                 $active = app()->maintenanceMode()->active();
                 $this->table(['Property', 'Value'], [['Actual Laravel state', $active ? 'active' : 'inactive'], ['Registry', 'unavailable'], ['Consistency', 'unknown']]);

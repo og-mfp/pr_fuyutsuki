@@ -7,6 +7,7 @@ use App\Models\MaintenanceReconciliation;
 use App\Models\MaintenanceWindow;
 use App\Models\User;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -26,7 +27,10 @@ class MaintenanceManagementService
      *     integrity_state: 'healthy'|'inconsistent'|'unknown',
      *     acknowledged: bool,
      *     reconciliation: MaintenanceReconciliation|null,
-     *     native_event: MaintenanceNativeEvent|null
+     *     native_event: MaintenanceNativeEvent|null,
+     *     incident: MaintenanceNativeEvent|null,
+     *     unresolved_incidents: int,
+     *     transition_event: MaintenanceNativeEvent|null
      * }
      */
     public function inspect(): array
@@ -37,32 +41,45 @@ class MaintenanceManagementService
         $data = $active ? $mode->data() : [];
         $operationId = filter_var($data['operation_id'] ?? null, FILTER_VALIDATE_INT) ?: null;
         $registeredIds = array_values(MaintenanceWindow::where('status', 'in_progress')->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all());
-        $nativeEvents = MaintenanceNativeEvent::latest('observed_at')->orderByDesc('id')->limit(2)->get();
-        $nativeEvent = $nativeEvents->first();
-        $previousNativeEvent = $nativeEvents->get(1);
-        $lastCompletedAt = MaintenanceWindow::where('status', 'completed')->max('ended_at');
-        $untrackedNativeCompletion = ! $active
-            && $registeredIds === []
-            && $nativeEvent?->command === 'up'
-            && $nativeEvent->actual_active === false
-            && $previousNativeEvent?->command === 'down'
-            && $previousNativeEvent->actual_active === true
-            && $previousNativeEvent->registered_operation_ids === []
-            && $nativeEvent->registered_operation_ids === []
-            && ($lastCompletedAt === null || $nativeEvent->observed_at->greaterThan($lastCompletedAt));
+        $nativeEvent = MaintenanceNativeEvent::orderByDesc('id')->first();
+        $acknowledgedEventIds = MaintenanceReconciliation::whereNotNull('native_event_id')->pluck('native_event_id')->all();
+        $incidents = [];
+        $previous = null;
+        $transition = null;
+        foreach (MaintenanceNativeEvent::where('exit_code', 0)->orderBy('id')->cursor() as $event) {
+            if ($event->actual_active === null || $event->registered_operation_ids === null
+                || ($event->command === 'down' && ! $event->actual_active)
+                || ($event->command === 'up' && $event->actual_active)) {
+                continue;
+            }
+            $changed = $previous === null || $previous->actual_active !== $event->actual_active;
+            $mismatch = $event->actual_active
+                ? count($event->registered_operation_ids) !== 1 || $event->native_operation_id !== $event->registered_operation_ids[0]
+                : $event->registered_operation_ids !== [];
+            $changedEvidence = $changed || $previous->registered_operation_ids !== $event->registered_operation_ids || $previous->native_operation_id !== $event->native_operation_id;
+            if ($changed || ($mismatch && $changedEvidence)) {
+                $transition = $event;
+            }
+            if (($mismatch && $changedEvidence)
+                || ($changed && $event->command === 'up' && $previous?->command === 'down'
+                    && $previous->registered_operation_ids === [] && $event->registered_operation_ids === [])) {
+                if (! in_array($event->id, $acknowledgedEventIds)) {
+                    $incidents[] = $event;
+                }
+            }
+            $previous = $event;
+        }
         $consistent = $active
             ? count($registeredIds) === 1 && $operationId === $registeredIds[0]
-            : $registeredIds === [] && ! $untrackedNativeCompletion;
+            : $registeredIds === [];
         $state = $consistent ? 'consistent' : ($active ? ($registeredIds ? 'conflicting_records' : 'untracked_activation') : 'untracked_completion');
         $operation = $operationId ? MaintenanceWindow::find($operationId) : MaintenanceWindow::find($registeredIds[0] ?? 0);
         $nativeReason = is_string($data['reason'] ?? null) ? $data['reason'] : null;
-        $last = MaintenanceReconciliation::latest('observed_at')->first();
-        $acknowledged = $last !== null
-            && $last->actual_active === $active
-            && $last->native_operation_id === $operationId
-            && $last->native_event_id === $nativeEvent?->id
-            && $last->native_reason === $nativeReason
-            && $last->registered_operation_ids === $registeredIds;
+        $last = MaintenanceReconciliation::orderByDesc('id')->first();
+        $acknowledged = MaintenanceReconciliation::where('actual_active', $active)
+            ->where('native_operation_id', $operationId)->where('native_reason', $nativeReason)
+            ->where('native_event_id', $transition?->id)->get()
+            ->contains(fn ($record) => $record->registered_operation_ids === $registeredIds);
 
         return [
             'actual_active' => $active,
@@ -76,6 +93,9 @@ class MaintenanceManagementService
             'acknowledged' => $acknowledged,
             'reconciliation' => $last,
             'native_event' => $nativeEvent,
+            'incident' => $incidents[0] ?? null,
+            'unresolved_incidents' => count($incidents),
+            'transition_event' => $transition,
         ];
         } catch (Throwable $e) {
             Log::warning('Maintenance integrity inspection unavailable', ['exception' => $e]);
@@ -92,6 +112,9 @@ class MaintenanceManagementService
                 'acknowledged' => false,
                 'reconciliation' => null,
                 'native_event' => null,
+                'incident' => null,
+                'unresolved_incidents' => 0,
+                'transition_event' => null,
             ];
         }
     }
@@ -146,13 +169,13 @@ class MaintenanceManagementService
         if ($state['integrity_state'] === 'unknown') {
             throw new \RuntimeException('Maintenance state is unknown; inspection dependencies are unavailable.');
         }
-        if ($state['consistent']) {
+        if ($state['consistent'] && ! $state['incident']) {
             throw new \RuntimeException('Maintenance state is already consistent; no reconciliation was recorded.');
         }
         $record = MaintenanceReconciliation::create([
             'actual_active' => $state['actual_active'],
             'native_operation_id' => $state['native_operation_id'],
-            'native_event_id' => $state['native_event']?->id,
+            'native_event_id' => $state['incident']?->id ?? $state['transition_event']?->id,
             'native_reason' => $state['native_reason'],
             'registered_operation_ids' => $state['registered_operation_ids'],
             'explanation' => trim($explanation),
@@ -290,13 +313,23 @@ class MaintenanceManagementService
                 } Log::error('Emergency maintenance activation continuing without history update', ['exception' => $e]);
             }
             try {
-                $mode->activate(['status' => 503, 'retry' => $retry > 0 ? $retry : null, 'template' => $html, 'reason' => $reason, 'operation_id' => $window?->id, 'operator' => $operator]);
+                app()->instance('maintenance.managed-payload', ['status' => 503, 'retry' => $retry > 0 ? $retry : null, 'template' => $html, 'reason' => $reason, 'operation_id' => $window?->id, 'operator' => $operator]);
+                try {
+                    $exitCode = Artisan::call('maintenance:managed-down');
+                } finally {
+                    app()->forgetInstance('maintenance.managed-payload');
+                }
+                if ($exitCode !== 0) {
+                    throw new \RuntimeException('Laravel maintenance activation command failed: '.trim(Artisan::output()));
+                }
                 if (! $mode->active()) {
                     throw new \RuntimeException('Laravel did not enter maintenance mode.');
                 }
             } catch (Throwable $e) {
                 try {
-                    $window?->update(['status' => 'failed']);
+                    if (! $mode->active()) {
+                        $window?->update(['status' => 'failed']);
+                    }
                 } catch (Throwable) {
                 }
                 $this->audit('maintenance activation failed', $window, null, $reason);
@@ -306,18 +339,28 @@ class MaintenanceManagementService
         });
     }
 
-    public function end(string $summary, ?string $operator = null): void
+    public function end(string $summary, ?string $operator = null, ?int $windowId = null): void
     {
         if (trim($summary) === '') {
             throw new \InvalidArgumentException('Completion summary is required.');
         }
-        $this->withLock(function () use ($summary, $operator) {
+        $this->withLock(function () use ($summary, $operator, $windowId) {
             $mode = app()->maintenanceMode();
             $active = $mode->active();
             $id = $active ? (filter_var($mode->data()['operation_id'] ?? null, FILTER_VALIDATE_INT) ?: null) : null;
             try {
-                $window = $id ? MaintenanceWindow::find($id) : ($active ? null : MaintenanceWindow::where('status', 'in_progress')->first());
+                if ($active && $windowId !== null && $windowId !== $id) {
+                    throw new \InvalidArgumentException('The selected window does not match the active maintenance operation.');
+                }
+                $candidates = ! $active && $windowId === null ? MaintenanceWindow::where('status', 'in_progress')->limit(2)->get() : collect();
+                if ($candidates->count() > 1) {
+                    throw new \InvalidArgumentException('Multiple incomplete operations exist; select one with --window.');
+                }
+                $window = $id || $windowId ? MaintenanceWindow::find($id ?? $windowId) : $candidates->first();
             } catch (Throwable $e) {
+                if ($e instanceof \InvalidArgumentException) {
+                    throw $e;
+                }
                 $window = null;
                 if ($active) {
                     Log::error('Maintenance record unavailable during recovery; restoring Laravel first', ['operation_id' => $id, 'exception' => $e]);
@@ -329,14 +372,25 @@ class MaintenanceManagementService
                 throw new \RuntimeException('Laravel maintenance mode is not active and no incomplete operation needs recovery.');
             }
             if ($active) {
-                $mode->deactivate();
+                app()->instance('maintenance.managed-payload', []);
+                try {
+                    $exitCode = Artisan::call('maintenance:managed-up');
+                } finally {
+                    app()->forgetInstance('maintenance.managed-payload');
+                }
+                if ($exitCode !== 0) {
+                    throw new \RuntimeException('Laravel maintenance recovery command failed: '.trim(Artisan::output()));
+                }
                 if ($mode->active()) {
                     throw new \RuntimeException('Laravel remained in maintenance mode after recovery.');
                 }
             }
             try {
                 if ($window && $window->status === 'in_progress') {
-                    $window->update(['status' => 'completed', 'ended_at' => now()->utc(), 'completed_by' => null, 'operator_notes' => trim(($window->operator_notes ? $window->operator_notes."\n" : '').$summary)]);
+                    $observedRecovery = $active ? now()->utc() : ($window->started_at ? MaintenanceNativeEvent::where('command', 'up')->where('exit_code', 0)
+                        ->where('actual_active', false)->where('observed_at', '>=', $window->started_at)
+                        ->orderBy('id')->get()->first(fn ($event) => in_array($window->id, $event->registered_operation_ids ?? []))?->observed_at : null);
+                    $window->update(['status' => 'completed', 'ended_at' => $active ? $observedRecovery : null, 'recovery_observed_at' => $observedRecovery, 'closed_at' => now()->utc(), 'completed_by' => null, 'operator_notes' => trim(($window->operator_notes ? $window->operator_notes."\n" : '').$summary)]);
                 }
                 $this->audit('maintenance completed', $window, null, $summary, $operator);
             } catch (Throwable $e) {
