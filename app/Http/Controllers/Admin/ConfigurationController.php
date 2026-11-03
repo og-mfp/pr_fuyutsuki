@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -176,9 +177,16 @@ class ConfigurationController extends Controller
     {
         Gate::authorize('manage-system-settings');
         $data = $request->validate(['email' => ['required', 'email', 'max:255']]);
-        Mail::raw($settings->get('notifications.template_body'), function ($message) use ($data, $settings) {
-            $message->to($data['email'])->subject($settings->get('notifications.template_subject'));
-        });
+        try {
+            Mail::raw($settings->get('notifications.template_body'), function ($message) use ($data, $settings) {
+                $message->to($data['email'])->subject($settings->get('notifications.template_subject'));
+            });
+        } catch (\Throwable $exception) {
+            Log::error('Test email delivery failed.', ['exception' => $exception]);
+            Inertia::flash('toast', ['type' => 'error', 'message' => 'Test email could not be sent. Check the mail configuration and try again.']);
+
+            return back();
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Test notification sent.']);
 

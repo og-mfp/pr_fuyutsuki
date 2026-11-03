@@ -12,6 +12,73 @@ async function login(page: Page) {
 
 test.beforeEach(async ({ page }) => login(page));
 
+test('admin authorization failures show a Sonner error toast', async ({
+    page,
+}) => {
+    const allowed = await page.evaluate(() =>
+        document.dispatchEvent(
+            new CustomEvent('inertia:httpException', {
+                cancelable: true,
+                detail: { response: { status: 403 } },
+            }),
+        ),
+    );
+
+    expect(allowed).toBe(false);
+    await expect(
+        page.getByText('You are not authorized to perform this action.'),
+    ).toBeVisible();
+});
+
+test('unfreeze requires confirmation and stays open when RBAC denies it', async ({
+    page,
+}) => {
+    const email = `unfreeze-${Date.now()}@example.test`;
+    await page.goto('/admin/users');
+    await page.getByRole('button', { name: 'Create user' }).click();
+    await page.getByLabel('Name', { exact: true }).fill('Unfreeze test');
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await page
+        .getByLabel('Password', { exact: true })
+        .fill('test-password-123');
+    await page
+        .getByLabel('Confirm password', { exact: true })
+        .fill('test-password-123');
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+
+    const row = page.getByRole('row').filter({ hasText: email });
+    await expect(row).toBeVisible();
+    await row.getByRole('button', { name: 'Action' }).click();
+    await page.getByRole('menuitem', { name: 'Freeze' }).click();
+    await page.getByRole('button', { name: 'Freeze account' }).click();
+    await expect(page.getByText('Account frozen.')).toBeVisible();
+
+    await row.getByRole('button', { name: 'Action' }).click();
+    await page.getByRole('menuitem', { name: 'Unfreeze' }).click();
+    await expect(
+        page.getByRole('heading', { name: 'Unfreeze Unfreeze test?' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(row.getByText('Frozen')).toBeVisible();
+
+    await row.getByRole('button', { name: 'Action' }).click();
+    await page.getByRole('menuitem', { name: 'Unfreeze' }).click();
+    await page.route('**/admin/users/*/freeze**', (route) =>
+        route.fulfill({
+            status: 403,
+            contentType: 'text/html',
+            body: 'Forbidden',
+        }),
+    );
+    await page.getByRole('button', { name: 'Unfreeze account' }).click();
+    await expect(
+        page.getByText('You are not authorized to perform this action.'),
+    ).toBeVisible();
+    await expect(
+        page.getByRole('heading', { name: 'Unfreeze Unfreeze test?' }),
+    ).toBeVisible();
+});
+
 test('accordion supports controlled single, default multiple, disabled items and rich content', async ({
     page,
 }) => {
