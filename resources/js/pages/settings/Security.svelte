@@ -17,13 +17,16 @@
         page,
         router,
     } from '@inertiajs/svelte';
+    import LockKeyhole from '@lucide/svelte/icons/lock-keyhole';
     import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
     import AppHead from '@/components/AppHead.svelte';
     import Heading from '@/components/Heading.svelte';
     import InputError from '@/components/InputError.svelte';
     import PasswordInput from '@/components/PasswordInput.svelte';
     import { Button } from '@/components/ui/button';
+    import * as Dialog from '@/components/ui/dialog';
     import { Label } from '@/components/ui/label';
+    import { store as confirmPassword } from '@/routes/password/confirm';
     import ManageTwoFactor from '@/components/ManageTwoFactor.svelte';
     import ManagePasskeys from '@/components/ManagePasskeys.svelte';
     import type { Props as ManagePasskeysProps } from '@/components/ManagePasskeys.svelte';
@@ -33,6 +36,11 @@
     );
     const twoFactorEnabled = $derived(Boolean(page.props.twoFactorEnabled));
     const canManagePasskeys = $derived(Boolean(page.props.canManagePasskeys));
+    const passwordConfirmed = $derived(Boolean(page.props.passwordConfirmed));
+    let confirmationOpen = $state(true);
+    $effect(() => {
+        confirmationOpen = !passwordConfirmed;
+    });
     const passkeys = $derived(
         (Array.isArray(page.props.passkeys)
             ? page.props.passkeys
@@ -46,6 +54,50 @@
 
 <AppHead title="Security settings" />
 
+<Dialog.Root
+    bind:open={confirmationOpen}
+>
+    <Dialog.Content showCloseButton={false}>
+        <Dialog.Header>
+            <Dialog.Title>Password Required</Dialog.Title>
+            <Dialog.Description>
+                Enter your password to open this section.
+            </Dialog.Description>
+        </Dialog.Header>
+        {#if confirmationOpen}
+            <Form
+                {...confirmPassword.form()}
+                resetOnSuccess
+                resetOnError={['password']}
+            >
+                {#snippet children({ errors, processing })}
+                    <div class="grid gap-2 pb-4">
+                        <Label for="confirmation_password">Password</Label>
+                        <PasswordInput
+                            id="confirmation_password"
+                            name="password"
+                            autocomplete="current-password"
+                            required
+                        />
+                        <InputError message={errors.password} />
+                    </div>
+                    <Dialog.Footer>
+                        <Dialog.Close>
+                            {#snippet child({ props })}
+                                <Button {...props} variant="outline">Cancel</Button>
+                            {/snippet}
+                        </Dialog.Close>
+                        <Button type="submit" disabled={processing}>
+                            Confirm password
+                        </Button>
+                    </Dialog.Footer>
+                {/snippet}
+            </Form>
+        {/if}
+    </Dialog.Content>
+</Dialog.Root>
+
+{#if passwordConfirmed}
 <h1 class="sr-only">Security settings</h1>
 
 <div class="space-y-6">
@@ -146,3 +198,11 @@
         <p class="text-sm text-muted-foreground">No trusted devices yet.</p>
     {/if}
 </section>
+{:else}
+<section class="flex flex-col items-center gap-4 py-10 text-center" aria-labelledby="security-locked-heading">
+    <LockKeyhole aria-hidden="true" class="size-8 text-muted-foreground" />
+    <h1 id="security-locked-heading" class="text-lg font-semibold">Security settings locked</h1>
+    <p class="max-w-sm text-sm text-muted-foreground">Confirm your password to view and manage your security settings.</p>
+    <Button type="button" onclick={() => (confirmationOpen = true)}>Unlock security settings</Button>
+</section>
+{/if}

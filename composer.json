@@ -62,7 +62,8 @@
             "Composer\\Config::disableProcessTimeout",
             "pnpm run check",
             "pnpm run types:check",
-            "@test"
+            "@test",
+            "pnpm run build"
         ],
         "types:check": [
             "phpstan analyse"

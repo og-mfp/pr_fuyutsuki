@@ -21,7 +21,20 @@ class SecurityController extends Controller
      */
     public function edit(TwoFactorAuthenticationRequest $request): Response
     {
+        $confirmedAt = (int) $request->session()->get('auth.password_confirmed_at', 0);
+        $passwordConfirmed = $confirmedAt >= time() - config('auth.password_timeout');
+
+        if (! $passwordConfirmed) {
+            $request->session()->put('url.intended', route('security.edit'));
+
+            return Inertia::render('settings/Security', [
+                'passwordConfirmed' => false,
+                'passwordRules' => Password::defaults()->toPasswordRulesString(),
+            ]);
+        }
+
         $props = [
+            'passwordConfirmed' => $passwordConfirmed,
             'canManageTwoFactor' => Features::canManageTwoFactorAuthentication()
                 && app(SettingsService::class)->get('authentication.mfa_enabled'),
             'canManagePasskeys' => Features::canManagePasskeys(),

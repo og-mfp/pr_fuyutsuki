@@ -28,7 +28,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware(RequirePassword::class)->name('security.trusted-devices.destroy-all');
 
     Route::put('settings/password', [SecurityController::class, 'update'])
-        ->middleware('throttle:6,1')
+        ->middleware(['throttle:6,1', RequirePassword::class])
         ->name('user-password.update');
 
     Route::inertia('settings/appearance', 'settings/Appearance')->name('appearance.edit');

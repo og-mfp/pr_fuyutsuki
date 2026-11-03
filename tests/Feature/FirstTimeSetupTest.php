@@ -16,12 +16,6 @@ class FirstTimeSetupTest extends TestCase
 {
     use RefreshDatabase;
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $this->isolateInstallationStorage();
-    }
-
     public function test_first_time_setup_creates_the_only_superuser(): void
     {
         $this->assertSame(InstallationStatus::NotInstalled, app(InstallationService::class)->status());

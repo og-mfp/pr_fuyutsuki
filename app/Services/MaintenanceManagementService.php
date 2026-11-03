@@ -404,25 +404,8 @@ class MaintenanceManagementService
 
     private function withLock(callable $callback): void
     {
-        try {
-            $lock = Cache::lock('maintenance-operation', 30);
-            $acquired = $lock->get();
-        } catch (Throwable $e) {
-            Log::warning('Shared maintenance lock unavailable; using container-local recovery lock', ['exception' => $e]);
-            $path = storage_path('framework/maintenance-operation.lock');
-            $handle = fopen($path, 'c');
-            if ($handle === false || ! flock($handle, LOCK_EX)) {
-                throw new \RuntimeException('Unable to acquire maintenance operation lock.', previous: $e);
-            }
-            try {
-                $callback();
-            } finally {
-                flock($handle, LOCK_UN);
-                fclose($handle);
-            }
-
-            return;
-        }
+        $lock = Cache::lock('maintenance-operation', 30);
+        $acquired = $lock->get();
         if (! $acquired) {
             throw new \RuntimeException('Another maintenance operation is running.');
         }

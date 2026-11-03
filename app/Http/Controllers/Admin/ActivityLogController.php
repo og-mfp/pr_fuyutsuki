@@ -109,6 +109,8 @@ class ActivityLogController extends Controller
     {
         Gate::authorize('audit.export');
         $query = $this->query($this->filters($request));
+        $maxId = (clone $query)->max('id');
+        $query->where('id', '<=', $maxId ?? 0);
 
         return response()->streamDownload(function () use ($query) {
             $output = fopen('php://output', 'w');
@@ -116,7 +118,7 @@ class ActivityLogController extends Controller
                 throw new \RuntimeException('Could not open CSV output.');
             }
             fputcsv($output, ['Timestamp', 'Actor ID', 'Actor', 'Event', 'Category', 'Subject', 'Subject ID', 'IP', 'Before', 'After']);
-            foreach ($query->lazy(500)->take(10000) as $activity) {
+            foreach ($query->lazyByIdDesc(500, 'id', 'id') as $activity) {
                 $row = $this->safe($activity);
                 $actor = $row['actor']['name'] ?? '';
                 if (preg_match('/^[=+@\-\t\r]/', $actor)) {

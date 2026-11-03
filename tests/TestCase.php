@@ -11,6 +11,13 @@ use Laravel\Fortify\Features;
 
 abstract class TestCase extends BaseTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['cache.default' => 'array']);
+        $this->isolateInstallationStorage();
+    }
+
     protected function installationOwner(): User
     {
         $user = User::factory()->create();
@@ -34,8 +41,10 @@ abstract class TestCase extends BaseTestCase
     {
         $path = storage_path('framework/testing');
         $this->app->useStoragePath($path);
-        if (! is_dir($path.'/app/private')) {
-            mkdir($path.'/app/private', 0777, true);
+        foreach (['app/private', 'framework'] as $directory) {
+            if (! is_dir($path.'/'.$directory)) {
+                mkdir($path.'/'.$directory, 0777, true);
+            }
         }
     }
 

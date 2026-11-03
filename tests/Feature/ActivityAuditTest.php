@@ -115,6 +115,30 @@ class ActivityAuditTest extends TestCase
             ->assertJsonMissing(['token' => 'secret'])->assertJsonPath('risk_score', 82);
     }
 
+    public function test_audit_export_includes_more_than_ten_thousand_matching_records(): void
+    {
+        $admin = User::factory()->create();
+        $group = Group::create(['name' => 'Auditors', 'slug' => 'auditors']);
+        $group->permissions()->attach(Permission::whereIn('slug', ['admin.access', 'audit.export'])->pluck('id'));
+        $admin->groups()->attach($group);
+        $timestamp = now();
+        foreach (array_chunk(array_fill(0, 10001, [
+            'log_name' => 'security',
+            'description' => 'Export limit check',
+            'event' => 'audit.export.check',
+            'properties' => '{}',
+            'created_at' => $timestamp,
+            'updated_at' => $timestamp,
+        ]), 100) as $rows) {
+            DB::table('activity_log')->insert($rows);
+        }
+
+        $csv = $this->actingAs($admin)->get('/admin/activity-logs/export?event=audit.export.check')
+            ->assertOk()->streamedContent();
+
+        $this->assertSame(10002, substr_count($csv, "\n"));
+    }
+
     public function test_user_directory_shows_latest_security_event_for_investigation(): void
     {
         $admin = User::factory()->create();

@@ -40,7 +40,7 @@ class SecurityTest extends TestCase
             );
     }
 
-    public function test_security_page_requires_password_confirmation_when_enabled()
+    public function test_security_page_renders_before_password_confirmation()
     {
         $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
 
@@ -54,7 +54,14 @@ class SecurityTest extends TestCase
         $response = $this->actingAs($user)
             ->get(route('security.edit'));
 
-        $response->assertRedirect(route('password.confirm'));
+        $response->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('settings/Security')
+            ->where('passwordConfirmed', false)
+            ->missing('passkeys')
+            ->missing('trustedDevices')
+            ->missing('twoFactorEnabled')
+            ->missing('canManagePasskeys'),
+        );
     }
 
     public function test_security_page_renders_without_two_factor_when_feature_is_disabled()
@@ -88,6 +95,7 @@ class SecurityTest extends TestCase
 
         $response = $this
             ->actingAs($user)
+            ->withSession(['auth.password_confirmed_at' => time()])
             ->from(route('security.edit'))
             ->put(route('user-password.update'), [
                 'current_password' => 'password',
@@ -104,12 +112,48 @@ class SecurityTest extends TestCase
         $this->assertDatabaseMissing('sessions', ['id' => 'previous-login']);
     }
 
+    public function test_password_cannot_be_updated_without_password_confirmation(): void
+    {
+        $user = User::factory()->create();
+        $oldPassword = $user->password;
+
+        $this->actingAs($user)
+            ->from(route('security.edit'))
+            ->put(route('user-password.update'), [
+                'current_password' => 'password',
+                'password' => 'new-password',
+                'password_confirmation' => 'new-password',
+            ])
+            ->assertRedirect(route('password.confirm'));
+
+        $this->assertSame($oldPassword, $user->fresh()->password);
+    }
+
+    public function test_trusted_device_cannot_be_revoked_without_password_confirmation(): void
+    {
+        $user = User::factory()->create();
+        $device = $user->trustedDevices()->create([
+            'token_hash' => hash('sha256', 'secret-token'),
+            'name' => 'Browser',
+            'first_seen_at' => now(),
+            'last_seen_at' => now(),
+            'expires_at' => now()->addDay(),
+        ]);
+
+        $this->actingAs($user)
+            ->delete(route('security.trusted-devices.destroy', $device))
+            ->assertRedirect(route('password.confirm'));
+
+        $this->assertNull($device->fresh()->revoked_at);
+    }
+
     public function test_correct_password_must_be_provided_to_update_password()
     {
         $user = User::factory()->create();
 
         $response = $this
             ->actingAs($user)
+            ->withSession(['auth.password_confirmed_at' => time()])
             ->from(route('security.edit'))
             ->put(route('user-password.update'), [
                 'current_password' => 'wrong-password',

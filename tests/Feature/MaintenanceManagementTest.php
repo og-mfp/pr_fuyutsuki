@@ -12,6 +12,7 @@ use Illuminate\Foundation\Events\MaintenanceModeDisabled;
 use Illuminate\Foundation\Events\MaintenanceModeEnabled;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -92,6 +93,18 @@ class MaintenanceManagementTest extends TestCase
         $this->assertFalse(app()->maintenanceMode()->active());
         $this->assertDatabaseHas('maintenance_windows', ['type' => 'emergency', 'status' => 'completed']);
         $this->artisan('maintenance:end', ['--summary' => 'Retry'])->assertExitCode(1);
+    }
+
+    public function test_emergency_maintenance_fails_closed_when_shared_lock_is_unavailable(): void
+    {
+        config(['app.maintenance.driver' => 'array']);
+        Cache::shouldReceive('lock')->once()->andThrow(new \RuntimeException('Cache unavailable.'));
+
+        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Incident'])
+            ->assertExitCode(1);
+
+        $this->assertFalse(app()->maintenanceMode()->active());
+        $this->assertDatabaseEmpty('maintenance_windows');
     }
 
     public function test_status_exit_codes_distinguish_unknown_from_reviewable_inconsistency(): void
@@ -271,6 +284,7 @@ class MaintenanceManagementTest extends TestCase
 
     public function test_published_upcoming_announcement_is_shared_without_internal_reason(): void
     {
+        $this->installationOwner();
         MaintenanceWindow::create([
             'title' => 'Database upgrade', 'type' => 'database', 'reason' => 'Private migration details',
             'public_message' => 'Database maintenance is planned.', 'scheduled_start_at' => now()->addHours(2),

@@ -161,6 +161,25 @@ class AuthenticationRiskTest extends TestCase
         $this->assertDatabaseHas('activity_log', ['event' => 'login.risk.restricted']);
     }
 
+    public function test_risk_enforcement_still_applies_when_mfa_is_disabled(): void
+    {
+        $user = User::factory()->create();
+        app(SettingsService::class)->update('authentication', [
+            'mfa_enabled' => false,
+            'risk_mode' => 'enforce',
+            'risk_step_up' => true,
+        ], $user);
+        $request = Request::create('/login', 'POST', ['email' => $user->email], server: ['REMOTE_ADDR' => '127.0.0.1']);
+        for ($i = 0; $i < 10; $i++) {
+            app(RiskCounterService::class)->recordFailure($request);
+        }
+
+        $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
+        $this->assertDatabaseHas('activity_log', ['event' => 'login.risk.restricted']);
+    }
+
     public function test_device_revoke_is_scoped_to_owner_and_audited(): void
     {
         $owner = User::factory()->create();

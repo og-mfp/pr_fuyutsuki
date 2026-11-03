@@ -30,4 +30,17 @@ class PasswordConfirmationTest extends TestCase
 
         $response->assertRedirect(route('login'));
     }
+
+    public function test_fortify_password_confirmation_sets_the_server_session_timestamp()
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('security.edit'))
+            ->assertOk();
+
+        $this->post(route('password.confirm.store'), ['password' => 'password'])
+            ->assertRedirect(route('security.edit'))
+            ->assertSessionHas('auth.password_confirmed_at');
+    }
 }

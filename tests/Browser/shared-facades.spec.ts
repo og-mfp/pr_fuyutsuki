@@ -12,6 +12,42 @@ async function login(page: Page) {
 
 test.beforeEach(async ({ page }) => login(page));
 
+test('security settings stay locked until password confirmation', async ({
+    page,
+}) => {
+    await page.goto('/settings/profile');
+    await page.getByRole('link', { name: 'Security' }).click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(
+        page.getByRole('heading', { name: 'Security settings locked' }),
+    ).toBeVisible();
+    await expect(
+        page.getByRole('heading', { name: 'Update password' }),
+    ).toHaveCount(0);
+
+    await dialog.getByLabel('Password', { exact: true }).fill('discard-me');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(
+        page.getByRole('heading', { name: 'Security settings locked' }),
+    ).toBeVisible();
+
+    await page
+        .getByRole('button', { name: 'Unlock security settings' })
+        .click();
+    const password = page.getByLabel('Password', { exact: true });
+    await expect(password).toHaveValue('');
+    await password.fill('catalog-test-password');
+    await page.getByRole('button', { name: 'Confirm password' }).click();
+
+    await expect(
+        page.getByRole('heading', { name: 'Update password' }),
+    ).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+});
+
 test('admin authorization failures show a Sonner error toast', async ({
     page,
 }) => {
