@@ -7,6 +7,7 @@
 </script>
 
 <script lang="ts">
+    import { untrack } from 'svelte';
     import { Form } from '@inertiajs/svelte';
     import AppHead from '@/components/AppHead.svelte';
     import Heading from '@/components/Heading.svelte';
@@ -24,7 +25,10 @@
         '1.234,56': { thousands: '.', decimal: ',' },
         '1 234,56': { thousands: ' ', decimal: ',' },
     } as const;
-    const currentNumberFormat = numberFormats[localization.number_format as keyof typeof numberFormats] ?? numberFormats['1,234.56'];
+    function getNumberFormat(format: string) {
+        return numberFormats[format as keyof typeof numberFormats] ?? numberFormats['1,234.56'];
+    }
+    const currentNumberFormat = untrack(() => getNumberFormat(localization.number_format));
     let thousandsSymbol = $state(currentNumberFormat.thousands);
     let decimalSymbol = $state(currentNumberFormat.decimal);
     const numberFormat = $derived(thousandsSymbol === ',' && decimalSymbol === '.' ? '1,234.56' : thousandsSymbol === '.' && decimalSymbol === ',' ? '1.234,56' : '1 234,56');
@@ -37,6 +41,7 @@
     const timezoneOptions = $derived(timezones.map((timezone) => ({ value: timezone, label: timezone })));
 
     function setThousandsSymbol(value: string) {
+        if (value !== ',' && value !== '.' && value !== ' ') return;
         thousandsSymbol = value;
         decimalSymbol = value === ',' ? '.' : ',';
     }

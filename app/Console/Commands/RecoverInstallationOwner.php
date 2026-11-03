@@ -18,7 +18,7 @@ class RecoverInstallationOwner extends Command
     public function handle(): int
     {
         $ownerId = DB::table('installation_metadata')->where('id', 1)->value('owner_id');
-        $owner = $ownerId ? User::find($ownerId) : null;
+        $owner = $ownerId ? User::query()->whereKey($ownerId)->first() : null;
         if (! $owner || ! hash_equals($owner->email, (string) $this->argument('email'))) {
             $this->error('That email does not identify the installation owner.');
 

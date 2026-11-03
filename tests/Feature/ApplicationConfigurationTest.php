@@ -8,8 +8,11 @@ use App\Services\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Tests\TestCase;
@@ -17,6 +20,45 @@ use Tests\TestCase;
 class ApplicationConfigurationTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_unexpected_production_errors_render_a_generic_inertia_page(): void
+    {
+        config(['app.debug' => false]);
+        Route::get('/test-failing-request', fn () => throw new \RuntimeException('private exception detail'));
+
+        $this->get('/test-failing-request')
+            ->assertStatus(500)
+            ->assertInertia(fn ($page) => $page->component('errors/500'))
+            ->assertDontSee('private exception detail');
+    }
+
+    public function test_unexpected_errors_keep_local_debug_details(): void
+    {
+        config(['app.debug' => true]);
+        Route::get('/test-failing-request', fn () => throw new \RuntimeException('local exception detail'));
+
+        $this->get('/test-failing-request')
+            ->assertStatus(500)
+            ->assertSee('local exception detail');
+    }
+
+    public function test_failed_test_email_is_logged_and_shows_a_generic_flash_message(): void
+    {
+        $this->actingAs($this->installationOwner());
+        $exception = new \RuntimeException('SMTP password or host detail');
+        Mail::shouldReceive('raw')->once()->andThrow($exception);
+        Log::spy();
+
+        $this->post(route('admin.configuration.test-notification'), ['email' => 'recipient@example.com'])
+            ->assertRedirect()
+            ->assertInertiaFlash('toast.type', 'error')
+            ->assertInertiaFlash('toast.message', 'Test email could not be sent. Check the mail configuration and try again.')
+            ->assertDontSee('SMTP password or host detail');
+
+        Log::shouldHaveReceived('error')->once()->with('Test email delivery failed.', \Mockery::on(
+            fn (array $context) => $context['exception'] === $exception,
+        ));
+    }
 
     public function test_smtp_settings_are_protected_and_applied_to_mail(): void
     {

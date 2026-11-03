@@ -13,4 +13,15 @@ export function initializeFlashToast(): void {
 
         toast[data.type](data.message);
     });
+
+    router.on('httpException', (event) => {
+        const response = (event as CustomEvent).detail?.response;
+
+        if (response?.status !== 403) {
+            return;
+        }
+
+        toast.error('You are not authorized to perform this action.');
+        event.preventDefault();
+    });
 }

@@ -96,6 +96,7 @@
     let editOpen = $state(false);
     let resetOpen = $state(false);
     let freezeOpen = $state(false);
+    let unfreezeOpen = $state(false);
     let deleteOpen = $state(false);
     const features = tableFeatures({
         columnFilteringFeature,
@@ -153,12 +154,13 @@
     });
     function openDialog(
         user: User,
-        dialog: "edit" | "reset" | "freeze" | "delete",
+        dialog: "edit" | "reset" | "freeze" | "unfreeze" | "delete",
     ) {
         selectedUser = user;
         if (dialog === "edit") editOpen = true;
         if (dialog === "reset") resetOpen = true;
         if (dialog === "freeze") freezeOpen = true;
+        if (dialog === "unfreeze") unfreezeOpen = true;
         if (dialog === "delete") deleteOpen = true;
     }
 </script>
@@ -304,14 +306,11 @@
                                     >Reset</DropdownMenuItem
                                 >
                                 {#if user.frozen_at}
-                                    <Form {...unfreeze.form(user.id)}>
-                                        {#snippet children({ processing })}
-                                            <DropdownMenuItem
-                                                disabled={processing}
-                                                >Unfreeze</DropdownMenuItem
-                                            >
-                                        {/snippet}
-                                    </Form>
+                                    <DropdownMenuItem
+                                        onclick={() =>
+                                            openDialog(user, "unfreeze")}
+                                        >Unfreeze</DropdownMenuItem
+                                    >
                                 {:else if user.id !== page.props.auth.user.id}
                                     <DropdownMenuItem
                                         onclick={() =>
@@ -523,6 +522,36 @@
                                     >{/snippet}</DialogClose
                             ><Button type="submit" disabled={processing}
                                 >Freeze account</Button
+                            ></DialogFooter
+                        >
+                    {/snippet}
+                </Form>
+            {/if}
+        </DialogContent>
+    </Dialog>
+
+    <Dialog bind:open={unfreezeOpen}>
+        <DialogContent>
+            {#if selectedUser}
+                <DialogHeader
+                    ><DialogTitle>Unfreeze {selectedUser.name}?</DialogTitle
+                    ><DialogDescription
+                        >The account will be able to sign in again.</DialogDescription
+                    ></DialogHeader
+                >
+                <Form
+                    {...unfreeze.form(selectedUser.id)}
+                    onSuccess={() => (unfreezeOpen = false)}
+                >
+                    {#snippet children({ processing })}
+                        <DialogFooter
+                            ><DialogClose
+                                >{#snippet child({ props })}<Button
+                                        {...props}
+                                        variant="outline">Cancel</Button
+                                    >{/snippet}</DialogClose
+                            ><Button type="submit" disabled={processing}
+                                >Unfreeze account</Button
                             ></DialogFooter
                         >
                     {/snippet}

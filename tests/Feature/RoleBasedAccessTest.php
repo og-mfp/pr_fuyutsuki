@@ -6,11 +6,12 @@ use App\Actions\Fortify\ResetUserPassword;
 use App\Models\Group;
 use App\Models\Permission;
 use App\Models\User;
-use App\Services\InstallationIntegrityService;
 use App\Services\AdminAccessGuard;
+use App\Services\InstallationIntegrityService;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
@@ -32,6 +33,18 @@ class RoleBasedAccessTest extends TestCase
     {
         $this->get(route('admin.users.index'))->assertRedirect(route('login'));
         $this->actingAs(User::factory()->create())->get(route('admin.users.index'))->assertForbidden();
+    }
+
+    public function test_admin_rbac_denials_are_logged_and_remain_forbidden(): void
+    {
+        $user = User::factory()->create();
+        Log::spy();
+
+        $this->actingAs($user)->get(route('admin.users.index'))->assertForbidden();
+
+        Log::shouldHaveReceived('warning')->once()->with('Admin RBAC denial.', \Mockery::on(
+            fn (array $context) => $context['user_id'] === $user->id && $context['route'] === 'admin.users.index',
+        ));
     }
 
     public function test_user_actions_follow_policy_permissions(): void
@@ -80,6 +93,22 @@ class RoleBasedAccessTest extends TestCase
         $this->delete(route('admin.users.unfreeze', $target))->assertForbidden();
         $this->assertNotNull($target->fresh()->frozen_at);
         $this->assertSame([], $target->fresh()->permissionSlugs());
+    }
+
+    public function test_freeze_and_unfreeze_flash_account_status_toasts(): void
+    {
+        $manager = $this->admin(['users.update']);
+        $target = User::factory()->create();
+        $this->actingAs($manager);
+
+        $this->put(route('admin.users.freeze', $target))
+            ->assertRedirect()
+            ->assertInertiaFlash('toast.type', 'success')
+            ->assertInertiaFlash('toast.message', 'Account frozen.');
+        $this->delete(route('admin.users.unfreeze', $target))
+            ->assertRedirect()
+            ->assertInertiaFlash('toast.type', 'success')
+            ->assertInertiaFlash('toast.message', 'Account unfrozen.');
     }
 
     public function test_account_actions_recheck_privileges_after_locking(): void
@@ -176,12 +205,12 @@ class RoleBasedAccessTest extends TestCase
 
         $this->actingAs($this->admin(['groups.view']))->get(route('admin.groups.index'))
             ->assertOk()->assertInertia(fn ($page) => $page
-                ->component('admin/Groups')->where('groups.0.id', $group->id)->missing('groups.0.users'));
+            ->component('admin/Groups')->where('groups.0.id', $group->id)->missing('groups.0.users'));
 
         $this->actingAs($this->admin(['groups.view', 'users.view']))->get(route('admin.groups.index'))
             ->assertOk()->assertInertia(fn ($page) => $page
-                ->where('groups.0.id', $group->id)->where('groups.0.users.0.name', $member->name)
-                ->missing('groups.0.users.0.email'));
+            ->where('groups.0.id', $group->id)->where('groups.0.users.0.name', $member->name)
+            ->missing('groups.0.users.0.email'));
     }
 
     public function test_group_deletion_respects_policy_and_protects_administrator_group(): void

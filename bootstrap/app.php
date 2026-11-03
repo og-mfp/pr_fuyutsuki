@@ -14,6 +14,8 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\AuthenticateSession;
+use Illuminate\Support\Facades\Log;
+use Inertia\Inertia;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -40,4 +42,18 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+        $exceptions->respond(function ($response, Throwable $exception, Request $request) {
+            if ($response->getStatusCode() === 403 && $request->is('admin/*')) {
+                Log::warning('Admin RBAC denial.', [
+                    'user_id' => $request->user()?->id,
+                    'route' => $request->route()?->getName(),
+                ]);
+            }
+
+            if (! config('app.debug') && ! $request->is('api/*') && ! $request->expectsJson() && $response->getStatusCode() === 500) {
+                return Inertia::render('errors/500')->toResponse($request)->setStatusCode(500);
+            }
+
+            return $response;
+        });
     })->create();

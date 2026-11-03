@@ -187,6 +187,8 @@ class UserController extends Controller
             }
         });
 
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Account frozen.']);
+
         return back();
     }
 
@@ -203,6 +205,8 @@ class UserController extends Controller
             Gate::authorize('unfreeze', $user);
             $user->forceFill(['frozen_at' => null])->save();
         });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Account unfrozen.']);
 
         return back();
     }

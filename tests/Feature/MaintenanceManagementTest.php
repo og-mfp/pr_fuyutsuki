@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Models\MaintenanceReconciliation;
 use App\Models\MaintenanceNativeEvent;
+use App\Models\MaintenanceReconciliation;
 use App\Models\MaintenanceWindow;
 use App\Models\User;
 use App\Services\MaintenanceManagementService;
@@ -41,11 +41,11 @@ class MaintenanceManagementTest extends TestCase
 
         $this->actingAs($owner)->get(route('admin.maintenance.index'))
             ->assertOk()->assertInertia(fn ($page) => $page
-                ->component('admin/Maintenance')
-                ->has('health.database')
-                ->has('health.queue.worker_status')
-                ->has('settings.heading')
-                ->has('windows.data'));
+            ->component('admin/Maintenance')
+            ->has('health.database')
+            ->has('health.queue.worker_status')
+            ->has('settings.heading')
+            ->has('windows.data'));
 
         $this->get(route('admin.configuration.index'))->assertInertia(fn ($page) => $page
             ->missing('health')->missing('settings.health_maintenance'));

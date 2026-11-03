@@ -21,6 +21,7 @@
 </script>
 
 <div bind:this={ref} data-slot="scroll-area" class={cn('relative', className)} {...restProps}>
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<div
 		bind:this={viewportRef}
 		data-slot="scroll-area-viewport"

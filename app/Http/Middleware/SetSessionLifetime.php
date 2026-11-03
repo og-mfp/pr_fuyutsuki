@@ -2,9 +2,9 @@
 
 namespace App\Http\Middleware;
 
-use App\Services\SettingsService;
-use App\Services\InstallationService;
 use App\Enums\InstallationStatus;
+use App\Services\InstallationService;
+use App\Services\SettingsService;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;

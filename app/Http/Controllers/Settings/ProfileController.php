@@ -11,6 +11,7 @@ use App\Services\SettingsService;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -33,7 +34,7 @@ class ProfileController extends Controller
             'status' => $request->session()->get('status'),
             'personalInformation' => [
                 'full_name' => $user->full_name ?? '',
-                'date_of_birth' => $user->date_of_birth?->toDateString() ?? '',
+                'date_of_birth' => $user->date_of_birth ? Carbon::parse($user->date_of_birth)->toDateString() : '',
                 'address' => $user->address ?? '',
                 'primary_phone' => $user->primary_phone ?? '',
                 'secondary_phone' => $user->secondary_phone ?? '',
