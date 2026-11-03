@@ -3,10 +3,10 @@
 namespace App\Http\Middleware;
 
 use App\Models\MaintenanceWindow;
-use App\Services\ApplicationHealthService;
-use App\Services\SettingsService;
 use App\Services\AdminAccessGuard;
+use App\Services\ApplicationHealthService;
 use App\Services\MaintenanceManagementService;
+use App\Services\SettingsService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 use Throwable;

@@ -18,6 +18,7 @@ Route::get('/', function (InstallationService $installation) {
         return redirect()->route('setup.create');
     }
     abort_if($status !== InstallationStatus::Installed, 503, 'Installation status cannot be verified.');
+
     return redirect()->route('login');
 })->name('home');
 

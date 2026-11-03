@@ -36,67 +36,67 @@ class MaintenanceManagementService
     public function inspect(): array
     {
         try {
-        $mode = app()->maintenanceMode();
-        $active = $mode->active();
-        $data = $active ? $mode->data() : [];
-        $operationId = filter_var($data['operation_id'] ?? null, FILTER_VALIDATE_INT) ?: null;
-        $registeredIds = array_values(MaintenanceWindow::where('status', 'in_progress')->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all());
-        $nativeEvent = MaintenanceNativeEvent::orderByDesc('id')->first();
-        $acknowledgedEventIds = MaintenanceReconciliation::whereNotNull('native_event_id')->pluck('native_event_id')->all();
-        $incidents = [];
-        $previous = null;
-        $transition = null;
-        foreach (MaintenanceNativeEvent::where('exit_code', 0)->orderBy('id')->cursor() as $event) {
-            if ($event->actual_active === null || $event->registered_operation_ids === null
-                || ($event->command === 'down' && ! $event->actual_active)
-                || ($event->command === 'up' && $event->actual_active)) {
-                continue;
-            }
-            $changed = $previous === null || $previous->actual_active !== $event->actual_active;
-            $mismatch = $event->actual_active
-                ? count($event->registered_operation_ids) !== 1 || $event->native_operation_id !== $event->registered_operation_ids[0]
-                : $event->registered_operation_ids !== [];
-            $changedEvidence = $changed || $previous->registered_operation_ids !== $event->registered_operation_ids || $previous->native_operation_id !== $event->native_operation_id;
-            if ($changed || ($mismatch && $changedEvidence)) {
-                $transition = $event;
-            }
-            if (($mismatch && $changedEvidence)
-                || ($changed && $event->command === 'up' && $previous?->command === 'down'
-                    && $previous->registered_operation_ids === [] && $event->registered_operation_ids === [])) {
-                if (! in_array($event->id, $acknowledgedEventIds)) {
-                    $incidents[] = $event;
+            $mode = app()->maintenanceMode();
+            $active = $mode->active();
+            $data = $active ? $mode->data() : [];
+            $operationId = filter_var($data['operation_id'] ?? null, FILTER_VALIDATE_INT) ?: null;
+            $registeredIds = array_values(MaintenanceWindow::where('status', 'in_progress')->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all());
+            $nativeEvent = MaintenanceNativeEvent::orderByDesc('id')->first();
+            $acknowledgedEventIds = MaintenanceReconciliation::whereNotNull('native_event_id')->pluck('native_event_id')->all();
+            $incidents = [];
+            $previous = null;
+            $transition = null;
+            foreach (MaintenanceNativeEvent::where('exit_code', 0)->orderBy('id')->cursor() as $event) {
+                if ($event->actual_active === null || $event->registered_operation_ids === null
+                    || ($event->command === 'down' && ! $event->actual_active)
+                    || ($event->command === 'up' && $event->actual_active)) {
+                    continue;
                 }
+                $changed = $previous === null || $previous->actual_active !== $event->actual_active;
+                $mismatch = $event->actual_active
+                    ? count($event->registered_operation_ids) !== 1 || $event->native_operation_id !== $event->registered_operation_ids[0]
+                    : $event->registered_operation_ids !== [];
+                $changedEvidence = $changed || $previous->registered_operation_ids !== $event->registered_operation_ids || $previous->native_operation_id !== $event->native_operation_id;
+                if ($changed || ($mismatch && $changedEvidence)) {
+                    $transition = $event;
+                }
+                if (($mismatch && $changedEvidence)
+                    || ($changed && $event->command === 'up' && $previous?->command === 'down'
+                        && $previous->registered_operation_ids === [] && $event->registered_operation_ids === [])) {
+                    if (! in_array($event->id, $acknowledgedEventIds)) {
+                        $incidents[] = $event;
+                    }
+                }
+                $previous = $event;
             }
-            $previous = $event;
-        }
-        $consistent = $active
-            ? count($registeredIds) === 1 && $operationId === $registeredIds[0]
-            : $registeredIds === [];
-        $state = $consistent ? 'consistent' : ($active ? ($registeredIds ? 'conflicting_records' : 'untracked_activation') : 'untracked_completion');
-        $operation = $operationId ? MaintenanceWindow::find($operationId) : MaintenanceWindow::find($registeredIds[0] ?? 0);
-        $nativeReason = is_string($data['reason'] ?? null) ? $data['reason'] : null;
-        $last = MaintenanceReconciliation::orderByDesc('id')->first();
-        $acknowledged = MaintenanceReconciliation::where('actual_active', $active)
-            ->where('native_operation_id', $operationId)->where('native_reason', $nativeReason)
-            ->where('native_event_id', $transition?->id)->get()
-            ->contains(fn ($record) => $record->registered_operation_ids === $registeredIds);
+            $consistent = $active
+                ? count($registeredIds) === 1 && $operationId === $registeredIds[0]
+                : $registeredIds === [];
+            $state = $consistent ? 'consistent' : ($active ? ($registeredIds ? 'conflicting_records' : 'untracked_activation') : 'untracked_completion');
+            $operation = $operationId ? MaintenanceWindow::find($operationId) : MaintenanceWindow::find($registeredIds[0] ?? 0);
+            $nativeReason = is_string($data['reason'] ?? null) ? $data['reason'] : null;
+            $last = MaintenanceReconciliation::orderByDesc('id')->first();
+            $acknowledged = MaintenanceReconciliation::where('actual_active', $active)
+                ->where('native_operation_id', $operationId)->where('native_reason', $nativeReason)
+                ->where('native_event_id', $transition?->id)->get()
+                ->contains(fn ($record) => $record->registered_operation_ids === $registeredIds);
 
-        return [
-            'actual_active' => $active,
-            'native_operation_id' => $operationId,
-            'native_reason' => $nativeReason,
-            'operation' => $operation,
-            'registered_operation_ids' => $registeredIds,
-            'consistent' => $consistent,
-            'state' => $state,
-            'integrity_state' => $consistent ? 'healthy' : 'inconsistent',
-            'acknowledged' => $acknowledged,
-            'reconciliation' => $last,
-            'native_event' => $nativeEvent,
-            'incident' => $incidents[0] ?? null,
-            'unresolved_incidents' => count($incidents),
-            'transition_event' => $transition,
-        ];
+            return [
+                'actual_active' => $active,
+                'native_operation_id' => $operationId,
+                'native_reason' => $nativeReason,
+                'operation' => $operation,
+                'registered_operation_ids' => $registeredIds,
+                'consistent' => $consistent,
+                'state' => $state,
+                'integrity_state' => $consistent ? 'healthy' : 'inconsistent',
+                'acknowledged' => $acknowledged,
+                'reconciliation' => $last,
+                'native_event' => $nativeEvent,
+                'incident' => $incidents[0] ?? null,
+                'unresolved_incidents' => count($incidents),
+                'transition_event' => $transition,
+            ];
         } catch (Throwable $e) {
             Log::warning('Maintenance integrity inspection unavailable', ['exception' => $e]);
 
@@ -175,7 +175,7 @@ class MaintenanceManagementService
         $record = MaintenanceReconciliation::create([
             'actual_active' => $state['actual_active'],
             'native_operation_id' => $state['native_operation_id'],
-            'native_event_id' => $state['incident']?->id ?? $state['transition_event']?->id,
+            'native_event_id' => $state['incident']->id ?? $state['transition_event']?->id,
             'native_reason' => $state['native_reason'],
             'registered_operation_ids' => $state['registered_operation_ids'],
             'explanation' => trim($explanation),
@@ -322,11 +322,13 @@ class MaintenanceManagementService
                 if ($exitCode !== 0) {
                     throw new \RuntimeException('Laravel maintenance activation command failed: '.trim(Artisan::output()));
                 }
+                $mode = app()->maintenanceMode();
                 if (! $mode->active()) {
                     throw new \RuntimeException('Laravel did not enter maintenance mode.');
                 }
             } catch (Throwable $e) {
                 try {
+                    $mode = app()->maintenanceMode();
                     if (! $mode->active()) {
                         $window?->update(['status' => 'failed']);
                     }

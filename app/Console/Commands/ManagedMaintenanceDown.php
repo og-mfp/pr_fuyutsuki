@@ -10,6 +10,7 @@ class ManagedMaintenanceDown extends DownCommand
 
     protected $hidden = true;
 
+    /** @return array<string, mixed> */
     protected function getDownFilePayload()
     {
         if (! app()->bound('maintenance.managed-payload')) {

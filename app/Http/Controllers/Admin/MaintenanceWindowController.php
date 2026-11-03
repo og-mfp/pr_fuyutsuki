@@ -7,6 +7,7 @@ use App\Models\MaintenanceWindow;
 use App\Services\ApplicationHealthService;
 use App\Services\MaintenanceManagementService;
 use App\Services\SettingsService;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -22,9 +23,9 @@ class MaintenanceWindowController extends Controller
         $dateTimeFormat = $request->user()->date_format.' '.$request->user()->time_format.' T';
         $windows = MaintenanceWindow::with(['creator:id,name', 'starter:id,name', 'completer:id,name'])->latest('scheduled_start_at')->paginate(15)->through(function (MaintenanceWindow $window) use ($timezone, $dateTimeFormat) {
             return [...$window->toArray(),
-                'start_local' => $window->scheduled_start_at->timezone($timezone)->format('Y-m-d\\TH:i'),
-                'end_local' => $window->scheduled_end_at->timezone($timezone)->format('Y-m-d\\TH:i'),
-                'scheduled_display' => $window->scheduled_start_at->timezone($timezone)->format($dateTimeFormat).' – '.$window->scheduled_end_at->timezone($timezone)->format($dateTimeFormat),
+                'start_local' => CarbonImmutable::parse($window->scheduled_start_at)->timezone($timezone)->format('Y-m-d\\TH:i'),
+                'end_local' => CarbonImmutable::parse($window->scheduled_end_at)->timezone($timezone)->format('Y-m-d\\TH:i'),
+                'scheduled_display' => CarbonImmutable::parse($window->scheduled_start_at)->timezone($timezone)->format($dateTimeFormat).' – '.CarbonImmutable::parse($window->scheduled_end_at)->timezone($timezone)->format($dateTimeFormat),
                 'actual_display' => ($window->started_at?->timezone($timezone)->format($dateTimeFormat) ?? '—').' – '.($window->ended_at?->timezone($timezone)->format($dateTimeFormat) ?? '—'),
                 'recovery_display' => $window->recovery_observed_at?->timezone($timezone)->format($dateTimeFormat),
                 'closed_display' => $window->closed_at?->timezone($timezone)->format($dateTimeFormat),

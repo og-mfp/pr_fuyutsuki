@@ -23,6 +23,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property int $id
  * @property string $name
  * @property string $email
+ * @property Carbon|null $date_of_birth
  * @property Carbon|null $email_verified_at
  * @property CarbonInterface|null $frozen_at
  * @property string $password

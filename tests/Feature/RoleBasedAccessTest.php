@@ -6,8 +6,8 @@ use App\Actions\Fortify\ResetUserPassword;
 use App\Models\Group;
 use App\Models\Permission;
 use App\Models\User;
-use App\Services\InstallationIntegrityService;
 use App\Services\AdminAccessGuard;
+use App\Services\InstallationIntegrityService;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -205,12 +205,12 @@ class RoleBasedAccessTest extends TestCase
 
         $this->actingAs($this->admin(['groups.view']))->get(route('admin.groups.index'))
             ->assertOk()->assertInertia(fn ($page) => $page
-                ->component('admin/Groups')->where('groups.0.id', $group->id)->missing('groups.0.users'));
+            ->component('admin/Groups')->where('groups.0.id', $group->id)->missing('groups.0.users'));
 
         $this->actingAs($this->admin(['groups.view', 'users.view']))->get(route('admin.groups.index'))
             ->assertOk()->assertInertia(fn ($page) => $page
-                ->where('groups.0.id', $group->id)->where('groups.0.users.0.name', $member->name)
-                ->missing('groups.0.users.0.email'));
+            ->where('groups.0.id', $group->id)->where('groups.0.users.0.name', $member->name)
+            ->missing('groups.0.users.0.email'));
     }
 
     public function test_group_deletion_respects_policy_and_protects_administrator_group(): void
