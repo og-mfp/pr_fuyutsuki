@@ -48,6 +48,9 @@
         {#snippet children({ errors, processing })}
             <FormField name="name" label="Name" value={user.name} required autocomplete="name" placeholder="Full name" error={errors.name} />
             <FormField name="email" label="Email address" type="email" value={user.email} required autocomplete="username" placeholder="Email address" error={errors.email} />
+            <p class="-mt-4 text-sm text-muted-foreground">
+                Email address {user.email_verified_at ? 'verified' : 'unverified'}.
+            </p>
             <FormField name="current_password" label="Current password (required to change email)" type="password" autocomplete="current-password" error={errors.current_password} />
 
             {#if Boolean(page.props.mustVerifyEmail) && !user.email_verified_at}

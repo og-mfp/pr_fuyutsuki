@@ -174,6 +174,7 @@ test('form field links validation and submits native form data; migrated pages r
     await expect(
         page.getByRole('textbox', { name: 'Email address' }),
     ).toBeVisible();
+    await expect(page.getByText('Email address verified.')).toBeVisible();
     await page.goto('/admin/groups');
     await expect(
         page.getByRole('heading', { name: 'Groups', level: 1 }),
