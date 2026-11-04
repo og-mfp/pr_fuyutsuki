@@ -36,6 +36,8 @@
         filterColumn,
         filterLabel,
         filterPlaceholder,
+        server,
+        filterControls: renderFilters,
     }: {
         table: SvelteTable<TFeatures, TData>;
         emptyMessage: string;
@@ -47,7 +49,26 @@
         filterColumn?: string;
         filterLabel?: string;
         filterPlaceholder?: string;
+        server?: {
+            currentPage: number;
+            lastPage: number;
+            perPage: number;
+            total: number;
+            search: string;
+            sort: string;
+            direction: 'asc' | 'desc';
+            sortableColumns: string[];
+            onSearch: (value: string) => void;
+            onPageChange: (page: number) => void;
+            onSort: (column: string) => void;
+        };
+        filterControls?: Snippet;
     } = $props();
+    let searchText = $state('');
+    let searchTimeout: ReturnType<typeof setTimeout>;
+    $effect(() => {
+        searchText = server?.search ?? '';
+    });
     const page = () =>
         ((
             table.atoms as { pagination?: { get: () => PaginationState } }
@@ -65,18 +86,23 @@
                     </Label>
                     <Input
                         id={`table-filter-${filterColumn}`}
-                        value={String(column.getFilterValue() ?? '')}
+                        value={server ? searchText : String(column.getFilterValue() ?? '')}
                         placeholder={filterPlaceholder}
                         oninput={(event) => {
-                            column.setFilterValue(
-                                event.currentTarget.value,
-                            );
-                            if ('firstPage' in table) table.firstPage();
+                            if (server) {
+                                searchText = event.currentTarget.value;
+                                clearTimeout(searchTimeout);
+                                searchTimeout = setTimeout(() => server.onSearch(searchText), 300);
+                            } else {
+                                column.setFilterValue(event.currentTarget.value);
+                                if ('firstPage' in table) table.firstPage();
+                            }
                         }}
                     />
                 </div>
             {/if}
         {/if}
+        {@render renderFilters?.()}
         <DropdownMenu>
             <DropdownMenuTrigger>
                 {#snippet child({ props })}<Button
@@ -116,7 +142,11 @@
                         <Table.Head
                             colspan={header.colSpan}
                             class={headClass?.(header.column.id)}
-                            aria-sort={'getIsSorted' in header.column
+                            aria-sort={server
+                                ? server.sort === header.column.id
+                                    ? server.direction === 'asc' ? 'ascending' : 'descending'
+                                    : 'none'
+                                : 'getIsSorted' in header.column
                                 ? header.column.getIsSorted() === 'asc'
                                     ? 'ascending'
                                     : header.column.getIsSorted() === 'desc'
@@ -125,18 +155,18 @@
                                 : undefined}
                         >
                             {#if !header.isPlaceholder}
-                                {#if 'getCanSort' in header.column && 'getToggleSortingHandler' in header.column && 'getIsSorted' in header.column && header.column.getCanSort()}
+                                {#if server ? server.sortableColumns.includes(header.column.id) : 'getCanSort' in header.column && 'getToggleSortingHandler' in header.column && 'getIsSorted' in header.column && header.column.getCanSort()}
                                     <span class="inline-flex items-center gap-1">
                                         {@render renderHeader(header)}
                                         <Button
                                         variant="ghost"
                                         size="icon-sm"
-                                        onclick={header.column.getToggleSortingHandler()}
+                                        onclick={server ? () => server.onSort(header.column.id) : 'getToggleSortingHandler' in header.column ? header.column.getToggleSortingHandler() : undefined}
                                         aria-label={`Sort by ${typeof header.column.columnDef.header === 'string' ? header.column.columnDef.header : header.column.id}`}
                                     >
-                                        {#if header.column.getIsSorted() === 'asc'}
+                                        {#if server ? server.sort === header.column.id && server.direction === 'asc' : 'getIsSorted' in header.column && header.column.getIsSorted() === 'asc'}
                                             <ArrowUpIcon />
-                                        {:else if header.column.getIsSorted() === 'desc'}
+                                        {:else if server ? server.sort === header.column.id && server.direction === 'desc' : 'getIsSorted' in header.column && header.column.getIsSorted() === 'desc'}
                                             <ArrowDownIcon />
                                         {:else}
                                             <ArrowDownUpIcon />
@@ -177,7 +207,15 @@
         </Table.Body>
     </Table.Root>
 </Card>
-{#if 'getCanPreviousPage' in table && 'getCanNextPage' in table && 'getPageCount' in table && 'previousPage' in table && 'nextPage' in table && 'getRowCount' in table}
+{#if server}
+    <div class="flex flex-wrap items-center justify-between gap-3 text-sm">
+        <p>{server.total} rows · Page {server.currentPage} of {Math.max(1, server.lastPage)}</p>
+        <div class="flex gap-2">
+            <Button variant="outline" size="sm" disabled={server.currentPage <= 1} onclick={() => server.onPageChange(server.currentPage - 1)}>Previous</Button>
+            <Button variant="outline" size="sm" disabled={server.currentPage >= server.lastPage} onclick={() => server.onPageChange(server.currentPage + 1)}>Next</Button>
+        </div>
+    </div>
+{:else if 'getCanPreviousPage' in table && 'getCanNextPage' in table && 'getPageCount' in table && 'previousPage' in table && 'nextPage' in table && 'getRowCount' in table}
     <div
         class="flex flex-wrap items-center justify-between gap-3 text-sm"
     >

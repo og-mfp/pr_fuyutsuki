@@ -167,16 +167,46 @@ class RoleBasedAccessTest extends TestCase
         $this->assertNull($target->fresh()->email_verified_at);
     }
 
-    public function test_user_table_receives_all_users_for_client_side_controls(): void
+    public function test_user_table_is_paginated_with_server_metadata(): void
     {
         $viewer = $this->admin(['users.view']);
         User::factory()->count(21)->create();
 
-        $this->actingAs($viewer)->get(route('admin.users.index'))
+        $this->actingAs($viewer)->get(route('admin.users.index', ['per_page' => 10]))
             ->assertInertia(fn ($page) => $page
                 ->component('admin/Users')
-                ->has('users', 22)
-                ->has('users.0.groups'));
+                ->has('users.data', 10)
+                ->where('users.total', 22)
+                ->where('users.current_page', 1)
+                ->where('users.last_page', 3)
+                ->has('users.data.0.groups'));
+    }
+
+    public function test_user_table_search_filters_and_paginates_on_the_server(): void
+    {
+        $viewer = $this->admin(['users.view']);
+        $group = Group::create(['name' => 'Reviewers', 'slug' => 'reviewers']);
+        $target = User::factory()->create(['name' => 'Findable Person', 'email' => 'unique-find@example.com', 'email_verified_at' => now()]);
+        $target->groups()->attach($group);
+        $target->forceFill(['frozen_at' => now()])->save();
+        User::factory()->count(12)->create();
+
+        $this->actingAs($viewer)->get(route('admin.users.index', [
+            'search' => 'unique-find', 'group_id' => $group->id, 'frozen' => 'frozen',
+            'verification' => 'verified', 'per_page' => 10,
+        ]))->assertInertia(fn ($page) => $page
+            ->where('users.total', 1)
+            ->where('users.data.0.id', $target->id)
+            ->where('filters.search', 'unique-find'));
+
+        $this->get(route('admin.users.index', ['per_page' => 10, 'sort' => 'email', 'direction' => 'desc']))
+            ->assertInertia(fn ($page) => $page
+                ->where('users.per_page', 10)
+                ->where('users.last_page', 2)
+                ->where('filters.sort', 'email'));
+
+        $this->get(route('admin.users.index', ['sort' => 'password']))->assertSessionHasErrors('sort');
+        $this->get(route('admin.users.index', ['per_page' => 1000]))->assertSessionHasErrors('per_page');
     }
 
     public function test_admin_cannot_delete_self_or_final_administrator(): void

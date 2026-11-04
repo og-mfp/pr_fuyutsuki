@@ -5,6 +5,7 @@
     import * as Card from '@/components/ui/card';
     import * as Field from '@/components/ui/field';
     import { Input } from '@/components/ui/input';
+    import { Button } from '@/components/ui/button';
     import type { CatalogEntry } from '@/lib/ui-catalog';
 
     let { components }: { components: CatalogEntry[] } = $props();
@@ -45,6 +46,19 @@
             {matches.length} of {components.length} components
         </Field.Description>
     </Field.Field>
+    {#if import.meta.env.DEV}
+        <section aria-labelledby="error-preview-title" class="space-y-3">
+            <div>
+                <h2 id="error-preview-title" class="text-lg font-medium">Error page previews</h2>
+                <p class="text-sm text-muted-foreground">Open an HTTP error page to check its appearance.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                {#each [403, 404, 419, 429, 500, 503] as status}
+                    <Button href={`/admin/ui/error-preview/${status}`} variant="outline">{status}</Button>
+                {/each}
+            </div>
+        </section>
+    {/if}
     {#each categories as category}
         {@const items = matches.filter((item) => item.category === category)}
         {#if items.length}

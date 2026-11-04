@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\AppSetting;
 use App\Models\User;
+use App\Services\SettingsRegistry;
 use App\Services\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -20,6 +22,43 @@ use Tests\TestCase;
 class ApplicationConfigurationTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_settings_bulk_load_once_and_reuse_values_within_a_request(): void
+    {
+        $queries = 0;
+        DB::listen(function ($query) use (&$queries) {
+            if (str_contains(strtolower($query->sql), 'from "app_settings"')) {
+                $queries++;
+            }
+        });
+
+        $settings = app(SettingsService::class);
+        $general = $settings->category('general');
+        $this->assertSame($general['display_name'], $settings->get('general.display_name'));
+        $this->assertSame(1, $queries);
+    }
+
+    public function test_security_setting_reads_ignore_stale_persistent_cache(): void
+    {
+        AppSetting::updateOrCreate(['key' => 'authentication.authentication_lockdown'], ['value' => true]);
+        Cache::put('app-setting:authentication.authentication_lockdown', false);
+
+        $this->assertTrue(app(SettingsService::class)->get('authentication.authentication_lockdown'));
+    }
+
+    public function test_session_settings_failure_returns_service_unavailable(): void
+    {
+        Route::middleware('web')->get('/test-settings-failure', fn () => 'unreachable');
+        $this->mock(SettingsService::class)->shouldReceive('get')->andReturnUsing(function (string $key) {
+            if ($key === 'authentication.session_idle_timeout_minutes') {
+                throw new \RuntimeException('settings unavailable');
+            }
+
+            return app(SettingsRegistry::class)->definition($key)['default'];
+        });
+
+        $this->get('/test-settings-failure')->assertServiceUnavailable();
+    }
 
     public function test_unexpected_production_errors_render_a_generic_inertia_page(): void
     {

@@ -15,6 +15,20 @@ if (isSvelteCheck) {
 }
 
 export default defineConfig({
+    build: {
+        rolldownOptions: {
+            output: {
+                codeSplitting: {
+                    groups: [
+                        {
+                            name: 'app-icons',
+                            test: /[\\/]node_modules[\\/]@lucide[\\/]svelte[\\/]dist[\\/]icons[\\/]/,
+                        },
+                    ],
+                },
+            },
+        },
+    },
     plugins: lazyPlugins(() => [
         laravel({
             input: ['resources/css/app.css', 'resources/js/app.ts'],

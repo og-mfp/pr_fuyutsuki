@@ -75,14 +75,16 @@ test('catalog search, dark mode and mobile navigation', async ({ page }) => {
     ).toBe(true);
 });
 
-test('icon search reaches icons beyond the initial set', async ({ page }) => {
+test('icon search filters the curated app icons', async ({ page }) => {
     await page.goto('/admin/ui/icon-library');
     await expect(page.locator('section[aria-label="Icons"] > div')).toHaveCount(
-        72,
+        34,
     );
-    await page.getByRole('searchbox', { name: 'Search icons' }).fill('zoom-in');
+    await page
+        .getByRole('searchbox', { name: 'Search icons' })
+        .fill('shield-check');
     await expect(page.locator('section[aria-label="Icons"] code')).toHaveText(
-        'zoom-in',
+        'shield-check',
     );
 });
 

@@ -41,7 +41,9 @@ class SetSessionLifetime
         try {
             config(['session.lifetime' => app(SettingsService::class)->get('authentication.session_idle_timeout_minutes')]);
         } catch (Throwable) {
-            // Setup routes must reach their safe installation-state guard during a database outage.
+            if (! $request->attributes->get('setup_database_unavailable')) {
+                abort(503, 'Authentication settings cannot be verified.');
+            }
         }
 
         return $next($request);

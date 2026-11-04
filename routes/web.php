@@ -52,6 +52,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
             return Inertia::render($entry['page'], ['component' => $entry]);
         })->name('ui.show');
+        Route::get('ui/error-preview/{status}', function (int $status) {
+            abort_unless(app()->isLocal() && in_array($status, [403, 404, 419, 429, 500, 503], true), 404);
+            abort($status);
+        })->name('ui.error-preview');
         Route::inertia('/', 'admin/Index')->name('index');
         Route::get('configuration', [ConfigurationController::class, 'index'])->middleware('can:manage-system-settings')->name('configuration.index');
         Route::put('configuration/{category}', [ConfigurationController::class, 'update'])->middleware(['can:manage-system-settings', 'throttle:6,1'])->name('configuration.update');

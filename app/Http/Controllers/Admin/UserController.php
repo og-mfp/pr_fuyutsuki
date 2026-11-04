@@ -30,18 +30,45 @@ class UserController extends Controller
     public function index(Request $request): Response
     {
         Gate::authorize('viewAny', User::class);
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'group_id' => ['nullable', 'integer', Rule::exists('groups', 'id')],
+            'frozen' => ['nullable', Rule::in(['all', 'frozen', 'active'])],
+            'verification' => ['nullable', Rule::in(['all', 'verified', 'unverified'])],
+            'sort' => ['nullable', Rule::in(['name', 'email', 'created_at'])],
+            'direction' => ['nullable', Rule::in(['asc', 'desc'])],
+            'per_page' => ['nullable', 'integer', 'between:1,100'],
+        ]);
+        $filters = [
+            'search' => trim($filters['search'] ?? ''),
+            'group_id' => $filters['group_id'] ?? '',
+            'frozen' => $filters['frozen'] ?? 'all',
+            'verification' => $filters['verification'] ?? 'all',
+            'sort' => $filters['sort'] ?? 'name',
+            'direction' => $filters['direction'] ?? 'asc',
+            'per_page' => (int) ($filters['per_page'] ?? 25),
+        ];
 
-        // shortcut: load the full user directory for instant table controls; restore server paging when it grows large.
         return Inertia::render('admin/Users', [
             'users' => fn () => User::select(['id', 'name', 'email', 'email_verified_at', 'frozen_at', 'created_at'])
                 ->with('groups:id,name,slug')
+                ->when($filters['search'] !== '', fn ($query) => $query->where(fn ($query) => $query
+                    ->where('name', 'like', '%'.$filters['search'].'%')
+                    ->orWhere('email', 'like', '%'.$filters['search'].'%')))
+                ->when($filters['group_id'] !== '', fn ($query) => $query->whereHas('groups', fn ($groups) => $groups->whereKey($filters['group_id'])))
+                ->when($filters['frozen'] === 'frozen', fn ($query) => $query->whereNotNull('frozen_at'))
+                ->when($filters['frozen'] === 'active', fn ($query) => $query->whereNull('frozen_at'))
+                ->when($filters['verification'] === 'verified', fn ($query) => $query->whereNotNull('email_verified_at'))
+                ->when($filters['verification'] === 'unverified', fn ($query) => $query->whereNull('email_verified_at'))
                 ->addSelect([
                     'latest_security_event' => Activity::select('event')->whereColumn('subject_id', 'users.id')
                         ->where('subject_type', User::class)->where('log_name', 'security')->orderByDesc('id')->limit(1),
                     'latest_security_at' => Activity::select('created_at')->whereColumn('subject_id', 'users.id')
                         ->where('subject_type', User::class)->where('log_name', 'security')->orderByDesc('id')->limit(1),
                 ])
-                ->orderBy('name')->get(),
+                ->orderBy($filters['sort'], $filters['direction'])
+                ->paginate($filters['per_page'])->withQueryString(),
+            'filters' => $filters,
             'groups' => function () use ($request) {
                 $actorPermissions = $request->user()->permissionSlugs();
 

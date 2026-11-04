@@ -15,13 +15,8 @@ import { Form, Link, page, router } from "@inertiajs/svelte";
     import {
         columnFilteringFeature,
         columnVisibilityFeature,
-        createFilteredRowModel,
-        createPaginatedRowModel,
-        createSortedRowModel,
         createTable,
         FlexRender,
-        rowPaginationFeature,
-        rowSortingFeature,
         tableFeatures,
         type ColumnDef,
     } from "@tanstack/svelte-table";
@@ -53,9 +48,11 @@ import { Form, Link, page, router } from "@inertiajs/svelte";
         DropdownMenuSeparator,
     } from "@/components/ui/dropdown-menu";
     import { Label } from "@/components/ui/label";
+    import * as Select from "@/components/ui/select";
     import * as ScrollArea from "@/components/ui/scroll-area";
     import { can } from "@/lib/can";
     import {
+        index as usersIndex,
         store,
         update,
         destroy,
@@ -86,10 +83,12 @@ import { Form, Link, page, router } from "@inertiajs/svelte";
         users,
         groups,
         passwordRules,
+        filters,
     }: {
-        users: User[];
+        users: { data: User[]; current_page: number; last_page: number; per_page: number; total: number };
         groups: Group[];
         passwordRules: string;
+        filters: { search: string; group_id: number | string; frozen: string; verification: string; sort: string; direction: "asc" | "desc"; per_page: number };
     } = $props();
     const permissions = $derived(page.props.auth.user.permissions);
     let createOpen = $state(false);
@@ -99,14 +98,27 @@ import { Form, Link, page, router } from "@inertiajs/svelte";
     let freezeOpen = $state(false);
     let unfreezeOpen = $state(false);
     let deleteOpen = $state(false);
+    function visit(changes: Record<string, string | number>, keepPage = false) {
+        const query = {
+            search: filters.search,
+            group_id: filters.group_id,
+            frozen: filters.frozen,
+            verification: filters.verification,
+            sort: filters.sort,
+            direction: filters.direction,
+            per_page: filters.per_page,
+            ...(!keepPage ? { page: 1 } : {}),
+            ...changes,
+        };
+        router.get(usersIndex.url(), Object.fromEntries(Object.entries(query).filter(([, value]) => value !== '' && value !== 'all')) as Record<string, string | number>, {
+            replace: true,
+            preserveState: true,
+            preserveScroll: true,
+        });
+    }
     const features = tableFeatures({
         columnFilteringFeature,
-        filteredRowModel: createFilteredRowModel(),
         columnVisibilityFeature,
-        rowSortingFeature,
-        sortedRowModel: createSortedRowModel(),
-        rowPaginationFeature,
-        paginatedRowModel: createPaginatedRowModel(),
     });
     const columns: ColumnDef<typeof features, User>[] = [
         {
@@ -134,24 +146,19 @@ import { Form, Link, page, router } from "@inertiajs/svelte";
         {
             id: "security",
             header: "Recent security activity",
-            enableSorting: false,
             enableHiding: false,
         },
         {
             id: "actions",
             header: "Actions",
-            enableSorting: false,
             enableHiding: false,
         },
     ];
     const table = createTable({
         features,
         columns,
-        get data() {
-            return users;
-        },
+        get data() { return users.data; },
         getRowId: (user) => String(user.id),
-        initialState: { pagination: { pageIndex: 0, pageSize: 10 } },
     });
     function openDialog(
         user: User,
@@ -276,9 +283,41 @@ import { Form, Link, page, router } from "@inertiajs/svelte";
         filterColumn="name"
         filterLabel="Search users"
         filterPlaceholder="Name or email"
+        server={{
+            currentPage: users.current_page,
+            lastPage: users.last_page,
+            perPage: users.per_page,
+            total: users.total,
+            search: filters.search,
+            sort: filters.sort,
+            direction: filters.direction,
+            sortableColumns: ["name", "email", "created_at"],
+            onSearch: (search) => visit({ search }),
+            onPageChange: (page) => visit({ page }, true),
+            onSort: (sort) => visit({ sort, direction: filters.sort === sort && filters.direction === "asc" ? "desc" : "asc" }),
+        }}
         headClass={(id) => (id === "actions" ? "text-right" : "")}
         cellClass={(id) => (id === "name" ? "font-medium" : "")}
     >
+        {#snippet filterControls()}
+            <div class="flex flex-wrap gap-3">
+                <div class="grid gap-1"><Label for="user-group-filter">Group</Label>
+                    <Select.Root type="single" items={[{ value: "all", label: "All groups" }, ...groups.map((group) => ({ value: String(group.id), label: group.name }))]} value={filters.group_id ? String(filters.group_id) : "all"} onValueChange={(value) => visit({ group_id: value === "all" ? "" : value })}>
+                        <Select.Trigger id="user-group-filter" class="w-40"><Select.Value /></Select.Trigger><Select.Content><Select.Group>{#each groups as group (group.id)}<Select.Item value={String(group.id)} label={group.name}>{group.name}</Select.Item>{/each}</Select.Group></Select.Content>
+                    </Select.Root>
+                </div>
+                <div class="grid gap-1"><Label for="user-frozen-filter">Account status</Label>
+                    <Select.Root type="single" items={[{ value: "all", label: "All" }, { value: "active", label: "Active" }, { value: "frozen", label: "Frozen" }]} value={filters.frozen} onValueChange={(value) => visit({ frozen: value })}>
+                        <Select.Trigger id="user-frozen-filter" class="w-40"><Select.Value /></Select.Trigger><Select.Content><Select.Group><Select.Item value="all">All</Select.Item><Select.Item value="active">Active</Select.Item><Select.Item value="frozen">Frozen</Select.Item></Select.Group></Select.Content>
+                    </Select.Root>
+                </div>
+                <div class="grid gap-1"><Label for="user-verification-filter">Verification</Label>
+                    <Select.Root type="single" items={[{ value: "all", label: "All" }, { value: "verified", label: "Verified" }, { value: "unverified", label: "Unverified" }]} value={filters.verification} onValueChange={(value) => visit({ verification: value })}>
+                        <Select.Trigger id="user-verification-filter" class="w-40"><Select.Value /></Select.Trigger><Select.Content><Select.Group><Select.Item value="all">All</Select.Item><Select.Item value="verified">Verified</Select.Item><Select.Item value="unverified">Unverified</Select.Item></Select.Group></Select.Content>
+                    </Select.Root>
+                </div>
+            </div>
+        {/snippet}
         {#snippet header(header)}<FlexRender {header} />{/snippet}
         {#snippet cell(cell)}
             {@const user = cell.row.original}

@@ -233,7 +233,7 @@
     {
         "slug": "icon-library",
         "name": "Icon Library",
-        "description": "Browse and search the Lucide icon library.",
+        "description": "Browse and search a selection of app icons.",
         "category": "Assets",
         "page": "ui/components/IconLibrary"
     },
