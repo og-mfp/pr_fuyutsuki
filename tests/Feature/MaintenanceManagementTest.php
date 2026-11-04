@@ -8,11 +8,14 @@ use App\Models\MaintenanceWindow;
 use App\Models\User;
 use App\Services\MaintenanceManagementService;
 use Illuminate\Console\Events\CommandFinished;
+use Illuminate\Foundation\CacheBasedMaintenanceMode;
 use Illuminate\Foundation\Events\MaintenanceModeDisabled;
 use Illuminate\Foundation\Events\MaintenanceModeEnabled;
+use Illuminate\Foundation\Http\MaintenanceModeBypassCookie;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -105,6 +108,62 @@ class MaintenanceManagementTest extends TestCase
 
         $this->assertFalse(app()->maintenanceMode()->active());
         $this->assertDatabaseEmpty('maintenance_windows');
+    }
+
+    public function test_optional_secret_bypasses_maintenance_but_not_authorization_and_rotates(): void
+    {
+        config(['app.maintenance.driver' => 'array']);
+        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Release'])->assertExitCode(0);
+        $this->assertNull(app()->maintenanceMode()->data()['secret']);
+        $this->get('/')->assertStatus(503);
+        $this->get('/up')->assertOk();
+        $this->artisan('maintenance:end', ['--summary' => 'Done'])->assertExitCode(0);
+
+        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Release', '--with-secret' => true])
+            ->expectsOutputToContain('Bypass URL:')->assertExitCode(0);
+        $secret = app()->maintenanceMode()->data()['secret'];
+        $this->assertNotEmpty($secret);
+        $this->get('/wrong-secret')->assertStatus(503);
+        $cookie = $this->get('/'.$secret)->assertRedirect()->getCookie('laravel_maintenance', false);
+        $this->assertNotNull($cookie);
+        $this->assertTrue(MaintenanceModeBypassCookie::isValid($cookie->getValue(), $secret));
+        $this->withUnencryptedCookie('laravel_maintenance', $cookie->getValue())
+            ->get(route('admin.configuration.index'))->assertRedirect(route('login'));
+        $this->assertStringNotContainsString($secret, DB::table('activity_log')->get()->toJson());
+        $this->artisan('maintenance:end', ['--summary' => 'Done'])->assertExitCode(0);
+        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Next release', '--with-secret' => true])->assertExitCode(0);
+        $this->assertNotSame($secret, app()->maintenanceMode()->data()['secret']);
+        $this->withUnencryptedCookie('laravel_maintenance', $cookie->getValue())->get('/')->assertStatus(503);
+    }
+
+    public function test_redis_maintenance_state_and_lock_are_shared(): void
+    {
+        if (getenv('MAINTENANCE_REDIS_TEST') !== '1') {
+            $this->markTestSkipped('Redis integration is enabled in CI.');
+        }
+        config(['app.maintenance.driver' => 'cache', 'app.maintenance.store' => 'redis']);
+        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Shared state'])->assertExitCode(0);
+        $repository = new CacheBasedMaintenanceMode(app('cache'), 'redis', 'illuminate:foundation:down');
+        $this->assertTrue($repository->active());
+        $lock = Cache::store('redis')->lock('maintenance-operation', 30);
+        $this->assertTrue($lock->get());
+        try {
+            $this->artisan('maintenance:end', ['--summary' => 'Blocked'])->assertExitCode(1);
+            $this->assertTrue($repository->active());
+        } finally {
+            $lock->release();
+        }
+        $this->artisan('maintenance:end', ['--summary' => 'Done'])->assertExitCode(0);
+        $this->assertFalse($repository->active());
+        DB::setDefaultConnection('missing');
+        try {
+            $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Database outage'])->assertExitCode(0);
+            $this->assertTrue($repository->active());
+            $this->artisan('maintenance:end', ['--summary' => 'Restored'])->assertExitCode(0);
+            $this->assertFalse($repository->active());
+        } finally {
+            DB::setDefaultConnection('sqlite');
+        }
     }
 
     public function test_status_exit_codes_distinguish_unknown_from_reviewable_inconsistency(): void

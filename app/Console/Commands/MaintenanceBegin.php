@@ -8,7 +8,7 @@ use Illuminate\Console\Command;
 
 class MaintenanceBegin extends Command
 {
-    protected $signature = 'maintenance:begin {--window= : Scheduled maintenance window ID} {--emergency : Create emergency operation} {--reason= : Required internal reason} {--override : Confirm early or late planned execution} {--operator= : Operator identifier}';
+    protected $signature = 'maintenance:begin {--window= : Scheduled maintenance window ID} {--emergency : Create emergency operation} {--reason= : Required internal reason} {--override : Confirm early or late planned execution} {--operator= : Operator identifier} {--with-secret : Generate a maintenance bypass URL}';
 
     protected $description = 'Activate Laravel maintenance mode for a registered operation';
 
@@ -33,8 +33,12 @@ class MaintenanceBegin extends Command
             }
             $reason = $this->option('reason');
             $operator = $this->option('operator');
-            $service->begin($window, (is_string($reason) ? $reason : '') ?: ($window->reason ?? ''), $emergency, $operator, (bool) $this->option('override'));
+            $withSecret = (bool) $this->option('with-secret');
+            $service->begin($window, (is_string($reason) ? $reason : '') ?: ($window->reason ?? ''), $emergency, $operator, (bool) $this->option('override'), $withSecret);
             $this->info('Maintenance mode activated.');
+            if ($withSecret) {
+                $this->line('Bypass URL: '.rtrim(config('app.url'), '/').'/'.app()->maintenanceMode()->data()['secret']);
+            }
 
             return self::SUCCESS;
         } catch (\Throwable $e) {

@@ -50,6 +50,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 ]);
             }
 
+            if (config('app.debug')) {
+                return $response;
+            }
+
             $status = $response->getStatusCode();
             if (! $request->is('api/*') && ! $request->expectsJson() && $status >= 400) {
                 return Inertia::render('errors/Index', ['status' => $status])->toResponse($request)->setStatusCode($status);

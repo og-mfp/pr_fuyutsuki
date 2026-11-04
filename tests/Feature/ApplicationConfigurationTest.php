@@ -67,7 +67,7 @@ class ApplicationConfigurationTest extends TestCase
 
         $this->get('/test-failing-request')
             ->assertStatus(500)
-            ->assertInertia(fn ($page) => $page->component('errors/500'))
+            ->assertInertia(fn ($page) => $page->component('errors/Index')->where('status', 500))
             ->assertDontSee('private exception detail');
     }
 

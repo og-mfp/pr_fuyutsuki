@@ -152,7 +152,7 @@ class ActivityAuditTest extends TestCase
             ->withProperties(['level' => 'high', 'score' => 90])->log('login.risk.high');
 
         $this->actingAs($admin)->get('/admin/users')->assertOk()->assertInertia(fn ($page) => $page
-            ->where('users', fn ($users) => collect($users)->contains(fn ($user) => $user['id'] === $target->id
+            ->where('users.data', fn ($users) => collect($users)->contains(fn ($user) => $user['id'] === $target->id
                 && $user['latest_security_event'] === 'login.risk.high' && $user['latest_security_at'] !== null)));
     }
 

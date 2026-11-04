@@ -27,7 +27,9 @@ php artisan maintenance:end --summary="Patch deployed and sign-in verified" --op
 
 `--emergency` tells the command to create an emergency operation instead of selecting a planned window. `--reason` is required and kept in internal maintenance history; state the incident or work being done, without secrets or personal data. `--operator` is optional and records a non-secret staff name or incident/ticket ID for later accountability. `--override` applies only to planned windows and confirms early or late execution. These are Artisan options, not `.env` variables.
 
-Emergency activation blocks normal application HTTP requests with Laravel's HTTP 503 response. It does not offer limited app access. It does not stop queue workers or scheduled jobs, and it does not guarantee every proxy or infrastructure endpoint is blocked. Coordinate worker/scheduler controls and proxy behavior separately when incident requires it. `/up` is a liveness endpoint and may remain reachable.
+Emergency activation blocks normal application HTTP requests with Laravel's HTTP 503 response. It does not stop queue workers or scheduled jobs, and it does not guarantee every proxy or infrastructure endpoint is blocked. Coordinate worker/scheduler controls and proxy behavior separately when incident requires it. `/up` is a liveness endpoint and remains reachable through Laravel; it does not indicate readiness for user traffic.
+
+For operator browser access, optionally add `--with-secret` to `maintenance:begin`. The command prints a bypass URL; treat it as a credential and share it only through a secure channel. Laravel sets a bypass cookie when the URL is visited. Authentication and authorization still apply. Ending maintenance invalidates the bypass, and a later operation generates a new secret. Do not include the URL in logs or tickets. Proxy and server access logs may capture its path; restrict access to those logs or redact the path.
 
 The public emergency page uses a fixed message, “We are performing emergency maintenance. Please try again shortly.” When a database record is available, its estimated end is one hour after activation. The page uses `health_maintenance.heading`, `health_maintenance.support_contact`, `general.display_name`, and `health_maintenance.retry_after`; fallback values are used if settings cannot load. `retry_after` is seconds for the HTTP `Retry-After` header; zero omits that header. The public message and one-hour estimate are not incident-specific, so communicate a more accurate status through an established status channel when needed. Do not put internal reason or sensitive details on the public page.
 
@@ -57,10 +59,10 @@ Laravel defaults to the file driver. It writes `storage/framework/down` inside o
 
 ```dotenv
 APP_MAINTENANCE_DRIVER=cache
-APP_MAINTENANCE_STORE=database
+APP_MAINTENANCE_STORE=redis
 ```
 
-Use an existing shared cache store configured in `config/cache.php`; maintenance does not require adding Redis. All replicas must use the same store and application cache namespace. A cache connectivity or maintenance repository error is shown as unavailable in the admin overview, not operational. `/up` remains Laravel's infrastructure liveness endpoint; it does not establish database/cache readiness and may remain reachable during maintenance depending on the proxy and Laravel version.
+Redis is optional; installations without it continue to use their existing configured drivers. For shared state and recovery during a PostgreSQL outage, use an available shared non-PostgreSQL cache store such as Redis. All replicas must use the same maintenance store and cache namespace; the managed operation lock uses that store too. A configured but unavailable store prevents managed transitions rather than falling back to a different lock. A cache connectivity or maintenance repository error is shown as unavailable in the admin overview, not operational. `/up` is a liveness endpoint, not a database or cache readiness check; proxy behavior must be verified separately.
 
 ## Break-glass recovery
 

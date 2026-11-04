@@ -7,6 +7,7 @@ use App\Models\MaintenanceReconciliation;
 use App\Models\MaintenanceWindow;
 use App\Models\User;
 use Carbon\CarbonInterface;
+use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -238,9 +239,9 @@ class MaintenanceManagementService
         $this->audit('maintenance schedule cancelled', $window, $actor, $window->reason);
     }
 
-    public function begin(?MaintenanceWindow $window, string $reason, bool $emergency = false, ?string $operator = null, bool $override = false): void
+    public function begin(?MaintenanceWindow $window, string $reason, bool $emergency = false, ?string $operator = null, bool $override = false, bool $withSecret = false): void
     {
-        $this->withLock(function () use ($window, $reason, $emergency, $operator, $override) {
+        $this->withLock(function () use ($window, $reason, $emergency, $operator, $override, $withSecret) {
             $mode = app()->maintenanceMode();
             if ($mode->active()) {
                 throw new \RuntimeException('Laravel maintenance mode is already active.');
@@ -315,7 +316,7 @@ class MaintenanceManagementService
             try {
                 app()->instance('maintenance.managed-payload', ['status' => 503, 'retry' => $retry > 0 ? $retry : null, 'template' => $html, 'reason' => $reason, 'operation_id' => $window?->id, 'operator' => $operator]);
                 try {
-                    $exitCode = Artisan::call('maintenance:managed-down');
+                    $exitCode = Artisan::call('maintenance:managed-down', ['--with-secret' => $withSecret]);
                 } finally {
                     app()->forgetInstance('maintenance.managed-payload');
                 }
@@ -404,7 +405,15 @@ class MaintenanceManagementService
 
     private function withLock(callable $callback): void
     {
-        $lock = Cache::lock('maintenance-operation', 30);
+        if (config('app.maintenance.driver') === 'cache') {
+            $store = Cache::store(config('app.maintenance.store'))->getStore();
+            if (! $store instanceof LockProvider) {
+                throw new \RuntimeException('The maintenance cache store does not support locks.');
+            }
+            $lock = $store->lock('maintenance-operation', 30);
+        } else {
+            $lock = Cache::lock('maintenance-operation', 30);
+        }
         $acquired = $lock->get();
         if (! $acquired) {
             throw new \RuntimeException('Another maintenance operation is running.');

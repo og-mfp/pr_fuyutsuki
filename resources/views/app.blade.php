@@ -1,7 +1,13 @@
 @php
-    $setting = fn ($key) => request()->attributes->get('setup_database_unavailable')
-        ? app(\App\Services\SettingsRegistry::class)->definition($key)['default']
-        : app(\App\Services\SettingsService::class)->get($key);
+    $setting = function ($key) {
+        try {
+            return request()->attributes->get('setup_database_unavailable')
+                ? app(\App\Services\SettingsRegistry::class)->definition($key)['default']
+                : app(\App\Services\SettingsService::class)->get($key);
+        } catch (\Throwable) {
+            return app(\App\Services\SettingsRegistry::class)->definition($key)['default'];
+        }
+    };
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-default-theme="{{ $setting('general.admin_theme') }}" @class(['dark' => ($appearance ?? $setting('general.admin_theme')) == 'dark'])>
