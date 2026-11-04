@@ -48,28 +48,27 @@
         {#snippet children({ errors, processing })}
             <FormField name="name" label="Name" value={user.name} required autocomplete="name" placeholder="Full name" error={errors.name} />
             <FormField name="email" label="Email address" type="email" value={user.email} required autocomplete="username" placeholder="Email address" error={errors.email} />
-            <p class="-mt-4 text-sm text-muted-foreground">
-                Email address {user.email_verified_at ? 'verified' : 'unverified'}.
-            </p>
+            {#if user.email_verified_at}
+                <p class="-mt-4 text-sm text-muted-foreground">
+                    Email address is verified.
+                </p>
+            {:else}
+                <p class="-mt-4 text-sm text-muted-foreground">
+                    Email address is unverified.
+                    <TextLink href={send()} as="button">
+                        Click here to re-send the verification email.
+                    </TextLink>
+                </p>
+
+                {#if page.props.status === 'verification-link-sent'}
+                    <div class="mt-2 text-sm font-medium text-green-600">
+                        A new verification link has been sent to your email
+                        address.
+                    </div>
+                {/if}
+            {/if}
             <FormField name="current_password" label="Current password (required to change email)" type="password" autocomplete="current-password" error={errors.current_password} />
 
-            {#if Boolean(page.props.mustVerifyEmail) && !user.email_verified_at}
-                <div>
-                    <p class="-mt-4 text-sm text-muted-foreground">
-                        Your email address is unverified.
-                        <TextLink href={send()} as="button">
-                            Click here to re-send the verification email.
-                        </TextLink>
-                    </p>
-
-                    {#if page.props.status === 'verification-link-sent'}
-                        <div class="mt-2 text-sm font-medium text-green-600">
-                            A new verification link has been sent to your email
-                            address.
-                        </div>
-                    {/if}
-                </div>
-            {/if}
 
             <div class="flex items-center gap-4">
                 <Button

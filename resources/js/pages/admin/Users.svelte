@@ -11,7 +11,7 @@
 </script>
 
 <script lang="ts">
-    import { Form, Link, page } from "@inertiajs/svelte";
+import { Form, Link, page, router } from "@inertiajs/svelte";
     import {
         columnFilteringFeature,
         columnVisibilityFeature,
@@ -60,6 +60,7 @@
         update,
         destroy,
         passwordReset,
+        verifyEmail,
         freeze,
         unfreeze,
     } from "@/routes/admin/users";
@@ -297,6 +298,13 @@
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                             {#if !user.groups.some((group) => group.slug === "owner") && can(permissions, "users.update")}
+                                {#if !user.email_verified_at}
+                                    <DropdownMenuItem
+                                        onclick={() =>
+                                            router.post(verifyEmail.url(user.id))}
+                                        >Resend verification email</DropdownMenuItem
+                                    >
+                                {/if}
                                 <DropdownMenuItem
                                     onclick={() => openDialog(user, "edit")}
                                     >Edit</DropdownMenuItem
@@ -425,7 +433,7 @@
                                 <fieldset>
                                     <legend class="font-medium">Groups</legend>
                                     <div class="flex flex-wrap gap-3">
-                                        {#each groups as group}<label
+                                        {#each groups.filter((group) => group.slug !== "owner") as group}<label
                                                 class="flex items-center gap-2"
                                                 ><Checkbox
                                                     name="groups[]"

@@ -161,6 +161,18 @@ class UserController extends Controller
         return back();
     }
 
+    public function sendVerificationEmail(User $user, AdminAccessGuard $guard): RedirectResponse
+    {
+        $guard->ensureNotOwner($user);
+        Gate::authorize('update', $user);
+        abort_if($user->hasVerifiedEmail(), 409);
+        $user->sendEmailVerificationNotification();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Verification email sent.']);
+
+        return back();
+    }
+
     public function freeze(User $user, AdminAccessGuard $guard): RedirectResponse
     {
         $guard->ensureNotOwner($user);

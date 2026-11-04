@@ -67,6 +67,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::post('users/{user}/password-reset', [UserController::class, 'sendPasswordReset'])
             ->middleware('throttle:6,1')->name('users.password-reset');
+        Route::post('users/{user}/verify-email', [UserController::class, 'sendVerificationEmail'])
+            ->middleware('throttle:6,1')->name('users.verify-email');
         Route::put('users/{user}/freeze', [UserController::class, 'freeze'])->name('users.freeze');
         Route::delete('users/{user}/freeze', [UserController::class, 'unfreeze'])->name('users.unfreeze');
         Route::resource('groups', GroupController::class)->only(['index', 'store', 'update', 'destroy']);

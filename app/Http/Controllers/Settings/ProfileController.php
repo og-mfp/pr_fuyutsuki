@@ -7,8 +7,6 @@ use App\Http\Requests\Settings\PersonalInformationUpdateRequest;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
 use App\Services\AdminAccessGuard;
-use App\Services\SettingsService;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -29,8 +27,6 @@ class ProfileController extends Controller
         $user = $request->user();
 
         return Inertia::render('settings/Profile', [
-            'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail
-                && app(SettingsService::class)->get('users.email_confirmation_required'),
             'status' => $request->session()->get('status'),
             'personalInformation' => [
                 'full_name' => $user->full_name ?? '',
