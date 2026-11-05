@@ -1,19 +1,17 @@
 <script lang="ts">
-    import { Form, Link } from "@inertiajs/svelte";
+import { Form, Link, router } from "@inertiajs/svelte";
     import {
         columnFilteringFeature,
         columnVisibilityFeature,
-        createFilteredRowModel,
-        createSortedRowModel,
         createTable,
         FlexRender,
-        rowSortingFeature,
         tableFeatures,
         type ColumnDef,
     } from "@tanstack/svelte-table";
     import AppHead from "@/components/AppHead.svelte";
     import InputError from "@/components/InputError.svelte";
     import DataTable from "@/components/shared/DataTable.svelte";
+    import FormField from "@/components/shared/FormField.svelte";
     import PageHeader from "@/components/shared/PageHeader.svelte";
     import { Button, buttonVariants } from "@/components/ui/button";
     import * as Card from "@/components/ui/card";
@@ -22,8 +20,8 @@
     import { Input } from "@/components/ui/input";
     import { Textarea } from "@/components/ui/textarea";
 
-    type Window = { id: number; title: string; type: string; reason: string; public_message: string; scheduled_start_at: string; scheduled_end_at: string; start_local: string; end_local: string; scheduled_display: string; actual_display: string; recovery_display: string | null; closed_display: string | null; status: string; deployment_ref?: string; operator_notes?: string; published: boolean; creator?: { name: string }; starter?: { name: string }; completer?: { name: string } };
-    let { health, settings, windows, upcoming, active, activeReason, next, lastCompleted, historyCount, maintenanceState, maintenanceConsistent, maintenanceAcknowledged, unresolvedIncidents, incompleteOperations, nextIncident, lastReconciliation, lastNativeEvent }: { health: { application: string; database: string; cache: string; queue: { driver: string; backend_status: string; worker_status: string }; installation_owner: string; maintenance: { driver: string; store: string } }; settings: { heading: string; description: string; support_contact: string; scheduled_window: string; retry_after: number; announcement_lead_hours: number }; windows: { data: Window[]; links: { url: string | null; label: string; active: boolean }[] }; upcoming: number; active: boolean | null; activeReason: string | null; next: { title: string; scheduled_start_at: string } | null; lastCompleted: string | null; historyCount: number; maintenanceState: string; maintenanceConsistent: boolean; maintenanceAcknowledged: boolean; unresolvedIncidents: number; incompleteOperations: number[]; nextIncident: { command: string; observed_at: string } | null; lastReconciliation: { explanation: string; observed_at: string; operator: string } | null; lastNativeEvent: { command: string; exit_code: number; actual_active: boolean | null; observed_at: string } | null } = $props();
+    type Window = { id: number; title: string; type: string; reason: string; public_message: string; scheduled_start_at: string; scheduled_end_at: string; start_local: string; end_local: string; scheduled_display: string; actual_display: string; recovery_display: string | null; closed_display: string | null; status: string; started_by_operator?: string | null; completed_by_operator?: string | null; deployment_ref?: string; operator_notes?: string; published: boolean; creator?: { name: string }; starter?: { name: string }; completer?: { name: string } };
+    let { health, settings, windows, filters, upcoming, active, activeReason, next, lastCompleted, historyCount, maintenanceState, maintenanceConsistent, maintenanceAcknowledged, unresolvedIncidents, incompleteOperations, nextIncident, lastReconciliation, lastNativeEvent }: { health: { application: string; database: string; cache: string; queue: { driver: string; backend_status: string; worker_status: string }; installation_owner: string; maintenance: { driver: string; store: string } }; settings: { heading: string; description: string; support_contact: string; scheduled_window: string; retry_after: number; announcement_lead_hours: number }; windows: { data: Window[]; current_page: number; last_page: number; per_page: number; total: number }; filters: { search: string; sort: string; direction: "asc" | "desc" }; upcoming: number; active: boolean | null; activeReason: string | null; next: { title: string; scheduled_start_at: string } | null; lastCompleted: string | null; historyCount: number; maintenanceState: string; maintenanceConsistent: boolean; maintenanceAcknowledged: boolean; unresolvedIncidents: number; incompleteOperations: number[]; nextIncident: { command: string; observed_at: string } | null; lastReconciliation: { explanation: string; observed_at: string; operator: string } | null; lastNativeEvent: { command: string; exit_code: number; actual_active: boolean | null; observed_at: string } | null } = $props();
     let createOpen = $state(false);
     let createConfirmOpen = $state(false);
     let settingsConfirmOpen = $state(false);
@@ -34,10 +32,7 @@
 
     const features = tableFeatures({
         columnFilteringFeature,
-        filteredRowModel: createFilteredRowModel(),
         columnVisibilityFeature,
-        rowSortingFeature,
-        sortedRowModel: createSortedRowModel(),
     });
     const columns: ColumnDef<typeof features, Window>[] = [
         { accessorKey: "id", header: "ID" },
@@ -71,7 +66,6 @@
         {
             id: "actions",
             header: "Actions",
-            enableSorting: false,
             enableHiding: false,
         },
     ];
@@ -84,10 +78,21 @@
         getRowId: (row) => String(row.id),
     });
 
+    function visit(changes: Record<string, string | number>) {
+        router.get("/admin/maintenance", { search: filters.search, sort: filters.sort, direction: filters.direction, ...changes }, { replace: true, preserveState: true, preserveScroll: true });
+    }
+
     function open(row: Window, dialog: "edit" | "cancel") {
         selected = row;
         if (dialog === "edit") editOpen = true;
         else cancelOpen = true;
+    }
+
+    function confirmCreate(form: HTMLFormElement) {
+        const start = form.elements.namedItem("scheduled_start_at") as HTMLInputElement;
+        const end = form.elements.namedItem("scheduled_end_at") as HTMLInputElement;
+        end.setCustomValidity(start.value && end.value && end.value <= start.value ? "Estimated completion must be after the scheduled start." : "");
+        if (form.reportValidity()) createConfirmOpen = true;
     }
 </script>
 
@@ -164,17 +169,7 @@
                     >
                         {#snippet children({ errors, processing })}
                             <div class="grid gap-4 md:grid-cols-2">
-                                <Field.Field
-                                    ><Field.Label for="title">Title</Field.Label
-                                    ><Input
-                                        id="title"
-                                        name="title"
-                                        required
-                                        maxlength={160}
-                                    /><InputError
-                                        message={errors.title}
-                                    /></Field.Field
-                                >
+                                <FormField id="title" name="title" label="Title" required maxlength={160} error={errors.title} />
                                 <Field.Field
                                     ><Field.Label for="type">Type</Field.Label
                                     ><select
@@ -219,41 +214,9 @@
                                         message={errors.public_message}
                                     /></Field.Field
                                 >
-                                <Field.Field
-                                    ><Field.Label for="scheduled_start_at"
-                                        >Scheduled start</Field.Label
-                                    ><Input
-                                        id="scheduled_start_at"
-                                        type="datetime-local"
-                                        name="scheduled_start_at"
-                                        required
-                                    /><InputError
-                                        message={errors.scheduled_start_at}
-                                    /></Field.Field
-                                >
-                                <Field.Field
-                                    ><Field.Label for="scheduled_end_at"
-                                        >Estimated completion</Field.Label
-                                    ><Input
-                                        id="scheduled_end_at"
-                                        type="datetime-local"
-                                        name="scheduled_end_at"
-                                        required
-                                    /><InputError
-                                        message={errors.scheduled_end_at}
-                                    /></Field.Field
-                                >
-                                <Field.Field
-                                    ><Field.Label for="deployment_ref"
-                                        >Deployment reference</Field.Label
-                                    ><Input
-                                        id="deployment_ref"
-                                        name="deployment_ref"
-                                        maxlength={160}
-                                    /><InputError
-                                        message={errors.deployment_ref}
-                                    /></Field.Field
-                                >
+                                <FormField id="scheduled_start_at" name="scheduled_start_at" label="Scheduled start" type="datetime-local" required error={errors.scheduled_start_at} />
+                                <FormField id="scheduled_end_at" name="scheduled_end_at" label="Estimated completion" type="datetime-local" required error={errors.scheduled_end_at} />
+                                <FormField id="deployment_ref" name="deployment_ref" label="Deployment reference" maxlength={160} error={errors.deployment_ref} />
                                 <Field.Field
                                     ><Field.Label for="operator_notes"
                                         >Operator notes</Field.Label
@@ -275,7 +238,7 @@
                                     /> Publish announcement</label
                                 >
                             </div>
-                            <Dialog.Root bind:open={createConfirmOpen}>
+                            {#if createConfirmOpen}<Dialog.Root bind:open={createConfirmOpen}>
                                 <Dialog.Content>
                                     <Dialog.Header
                                         ><Dialog.Title
@@ -314,7 +277,7 @@
                                         ></Dialog.Footer
                                     >
                                 </Dialog.Content>
-                            </Dialog.Root>
+                            </Dialog.Root>{/if}
                         {/snippet}
                     </Form>
                 </div>
@@ -324,7 +287,7 @@
                         >Close</Dialog.Close
                     ><Button
                         type="button"
-                        onclick={() => (createConfirmOpen = true)}
+                        onclick={() => confirmCreate(document.getElementById("maintenance-create-form") as HTMLFormElement)}
                         >Schedule</Button
                     ></Dialog.Footer
                 >
@@ -333,20 +296,19 @@
     </section>
 
     <Card.Root><Card.Header><Card.Title>Maintenance history</Card.Title></Card.Header><Card.Content class="space-y-4">
-        <DataTable {table} emptyMessage="No maintenance windows found." filterColumn="title" filterLabel="Search schedules" filterPlaceholder="Title, type, reason, or status" cellClass={(id) => id === 'title' ? 'font-medium' : id === 'reason' ? 'max-w-64 truncate' : ''} cellTitle={(cell) => cell.column.id === 'reason' ? String(cell.getValue()) : undefined}>
+        <DataTable {table} emptyMessage="No maintenance windows found." filterColumn="title" filterLabel="Search schedules" filterPlaceholder="Title, type, reason, or status" server={{ currentPage: windows.current_page, lastPage: windows.last_page, perPage: windows.per_page, total: windows.total, search: filters.search, sort: filters.sort, direction: filters.direction, sortableColumns: ["id", "title", "reason", "schedule", "status", "reference"], onSearch: (search) => visit({ search, page: 1 }), onPageChange: (page) => visit({ page }), onSort: (sort) => visit({ sort, direction: filters.sort === sort && filters.direction === "asc" ? "desc" : "asc", page: 1 })}} headClass={(id) => id === 'actions' ? 'text-right' : ''} cellClass={(id) => id === 'title' ? 'font-medium' : id === 'reason' ? 'max-w-64 truncate' : ''} cellTitle={(cell) => cell.column.id === 'reason' ? String(cell.getValue()) : undefined}>
             {#snippet header(header)}<FlexRender {header} />{/snippet}
             {#snippet cell(cell)}
                 {@const row = cell.row.original}
                 {#if cell.column.id === 'id'}{row.id}
                 {:else if cell.column.id === 'title'}{row.title}<br /><span class="text-muted-foreground">{row.type}</span>
                 {:else if cell.column.id === 'schedule'}{row.scheduled_display}<br /><span class="text-muted-foreground">Actual: {row.actual_display}{#if row.recovery_display}<br />Recovery observed: {row.recovery_display}{/if}{#if row.closed_display}<br />Record closed: {row.closed_display}{/if}</span>
-                {:else if cell.column.id === 'created_by'}{row.creator?.name ?? 'CLI / deleted user'}<br /><span class="text-muted-foreground">Started: {row.starter?.name ?? '—'} · Completed: {row.completer?.name ?? '—'}</span>
+                {:else if cell.column.id === 'created_by'}{row.creator?.name ?? 'CLI / deleted user'}<br /><span class="text-muted-foreground">Started: {row.starter?.name ?? row.started_by_operator ?? '—'} · Completed: {row.completer?.name ?? row.completed_by_operator ?? '—'}</span>
                 {:else if cell.column.id === 'actions'}
-                    {#if row.status === 'scheduled'}<div class="flex gap-2"><Button variant="outline" size="sm" onclick={() => open(row, 'edit')}>Edit</Button><Button variant="destructive" size="sm" onclick={() => open(row, 'cancel')}>Cancel</Button></div>{:else}—{/if}
+                    <div class="flex gap-2"><Button variant="outline" size="sm" disabled={row.status !== 'scheduled'} onclick={() => open(row, 'edit')}>Edit</Button><Button variant="destructive" size="sm" disabled={row.status !== 'scheduled'} onclick={() => open(row, 'cancel')}>Cancel</Button></div>
                 {:else}{cell.getValue()}{/if}
             {/snippet}
         </DataTable>
-        <nav aria-label="Maintenance history pages" class="flex gap-2">{#each windows.links as link}<Link href={link.url ?? '#'} class="rounded border px-2 py-1" aria-current={link.active ? 'page' : undefined}>{link.label.replace(/&laquo;|&raquo;/g, '') || '…'}</Link>{/each}</nav>
     </Card.Content></Card.Root>
 
     <Dialog.Root bind:open={editOpen}>

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\ProfileAvatarController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Controllers\Settings\TrustedDeviceController;
@@ -11,6 +12,9 @@ Route::middleware(['auth'])->group(function () {
     Route::any('settings', fn () => redirect('/settings/profile'));
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::get('settings/profile/avatar', [ProfileAvatarController::class, 'show'])->name('profile.avatar.show');
+    Route::post('settings/profile/avatar', [ProfileAvatarController::class, 'store'])->middleware('throttle:5,1')->name('profile.avatar.store');
+    Route::delete('settings/profile/avatar', [ProfileAvatarController::class, 'destroy'])->middleware('throttle:5,1')->name('profile.avatar.destroy');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->middleware('throttle:6,1')->name('profile.update');
     Route::get('settings/localization', [ProfileController::class, 'editLocalization'])->name('localization.edit');
     Route::patch('settings/localization', [ProfileController::class, 'updateLocalization'])->name('localization.update');

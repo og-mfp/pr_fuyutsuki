@@ -21,16 +21,24 @@ class MaintenanceWindowController extends Controller
         Gate::authorize('manage-system-settings');
         $timezone = $request->user()->timezone;
         $dateTimeFormat = $request->user()->date_format.' '.$request->user()->time_format.' T';
-        $windows = MaintenanceWindow::with(['creator:id,name', 'starter:id,name', 'completer:id,name'])->latest('scheduled_start_at')->paginate(15)->through(function (MaintenanceWindow $window) use ($timezone, $dateTimeFormat) {
-            return [...$window->toArray(),
-                'start_local' => CarbonImmutable::parse($window->scheduled_start_at)->timezone($timezone)->format('Y-m-d\\TH:i'),
-                'end_local' => CarbonImmutable::parse($window->scheduled_end_at)->timezone($timezone)->format('Y-m-d\\TH:i'),
-                'scheduled_display' => CarbonImmutable::parse($window->scheduled_start_at)->timezone($timezone)->format($dateTimeFormat).' – '.CarbonImmutable::parse($window->scheduled_end_at)->timezone($timezone)->format($dateTimeFormat),
-                'actual_display' => ($window->started_at?->timezone($timezone)->format($dateTimeFormat) ?? '—').' – '.($window->ended_at?->timezone($timezone)->format($dateTimeFormat) ?? '—'),
-                'recovery_display' => $window->recovery_observed_at?->timezone($timezone)->format($dateTimeFormat),
-                'closed_display' => $window->closed_at?->timezone($timezone)->format($dateTimeFormat),
-            ];
-        });
+        $search = $request->string('search')->toString();
+        $sort = $request->query('sort', 'schedule');
+        $direction = $request->query('direction', 'desc');
+        $sortable = ['id' => 'id', 'title' => 'title', 'reason' => 'reason', 'schedule' => 'scheduled_start_at', 'status' => 'status', 'reference' => 'deployment_ref'];
+        $sort = is_string($sort) && isset($sortable[$sort]) ? $sort : 'schedule';
+        $direction = $direction === 'asc' ? 'asc' : 'desc';
+        $windows = MaintenanceWindow::with(['creator:id,name', 'starter:id,name', 'completer:id,name'])
+            ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query->where('title', 'ilike', "%{$search}%")->orWhere('type', 'ilike', "%{$search}%")->orWhere('reason', 'ilike', "%{$search}%")->orWhere('status', 'ilike', "%{$search}%")))
+            ->orderBy($sortable[$sort], $direction)->paginate(15)->withQueryString()->through(function (MaintenanceWindow $window) use ($timezone, $dateTimeFormat) {
+                return [...$window->toArray(),
+                    'start_local' => CarbonImmutable::parse($window->scheduled_start_at)->timezone($timezone)->format('Y-m-d\\TH:i'),
+                    'end_local' => CarbonImmutable::parse($window->scheduled_end_at)->timezone($timezone)->format('Y-m-d\\TH:i'),
+                    'scheduled_display' => CarbonImmutable::parse($window->scheduled_start_at)->timezone($timezone)->format($dateTimeFormat).' – '.CarbonImmutable::parse($window->scheduled_end_at)->timezone($timezone)->format($dateTimeFormat),
+                    'actual_display' => ($window->started_at?->timezone($timezone)->format($dateTimeFormat) ?? '—').' – '.($window->ended_at?->timezone($timezone)->format($dateTimeFormat) ?? '—'),
+                    'recovery_display' => $window->recovery_observed_at?->timezone($timezone)->format($dateTimeFormat),
+                    'closed_display' => $window->closed_at?->timezone($timezone)->format($dateTimeFormat),
+                ];
+            });
         $mode = app(ApplicationHealthService::class)->maintenanceStatus();
         $state = app(MaintenanceManagementService::class)->inspect();
         $reconciliation = $state['reconciliation'];
@@ -42,6 +50,7 @@ class MaintenanceWindowController extends Controller
             'health' => app(ApplicationHealthService::class)->snapshot(),
             'settings' => app(SettingsService::class)->category('health_maintenance'),
             'windows' => $windows,
+            'filters' => ['search' => $search, 'sort' => $sort, 'direction' => $direction],
             'upcoming' => MaintenanceWindow::where('status', 'scheduled')->where('scheduled_start_at', '>', now())->count(),
             'active' => $mode['active'],
             'activeReason' => $activeReason,

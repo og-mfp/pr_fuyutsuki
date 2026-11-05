@@ -4,6 +4,7 @@ use App\Http\Middleware\ExpireRiskChallenge;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RejectFrozenSession;
+use App\Http\Middleware\RejectRevokedMaintenanceSession;
 use App\Http\Middleware\RequireConfiguredEmailVerification;
 use App\Http\Middleware\RestrictConcurrentSessions;
 use App\Http\Middleware\SetSessionLifetime;
@@ -29,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(prepend: [SetSessionLifetime::class], append: [
             AuthenticateSession::class,
+            RejectRevokedMaintenanceSession::class,
             ExpireRiskChallenge::class,
             RejectFrozenSession::class,
             RestrictConcurrentSessions::class,

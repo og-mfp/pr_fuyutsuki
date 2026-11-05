@@ -8,6 +8,7 @@ use App\Models\MaintenanceWindow;
 use App\Models\User;
 use App\Services\MaintenanceManagementService;
 use Illuminate\Console\Events\CommandFinished;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Foundation\CacheBasedMaintenanceMode;
 use Illuminate\Foundation\Events\MaintenanceModeDisabled;
 use Illuminate\Foundation\Events\MaintenanceModeEnabled;
@@ -100,10 +101,35 @@ class MaintenanceManagementTest extends TestCase
         $this->assertFalse(app()->maintenanceMode()->active());
         $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Security patch', '--operator' => 'cli-test'])->assertExitCode(0);
         $this->assertTrue(app()->maintenanceMode()->active());
-        $this->artisan('maintenance:end', ['--summary' => 'Patch verified'])->assertExitCode(0);
+        $this->artisan('maintenance:end', ['--summary' => 'Patch verified', '--operator' => 'toni'])->assertExitCode(0);
         $this->assertFalse(app()->maintenanceMode()->active());
-        $this->assertDatabaseHas('maintenance_windows', ['type' => 'emergency', 'status' => 'completed']);
+        $this->assertDatabaseHas('maintenance_windows', ['type' => 'emergency', 'status' => 'completed', 'started_by_operator' => 'cli-test', 'completed_by_operator' => 'toni']);
         $this->artisan('maintenance:end', ['--summary' => 'Retry'])->assertExitCode(1);
+    }
+
+    public function test_maintenance_completion_revokes_all_user_sessions_including_bypass_logins(): void
+    {
+        config(['app.maintenance.driver' => 'array']);
+        $existingLogin = User::factory()->create();
+        $bypassLogin = User::factory()->create();
+        DB::table('users')->whereIn('id', [$existingLogin->id, $bypassLogin->id])->update(['remember_token' => 'remember-me']);
+
+        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Release', '--operator' => 'cli-test'])->assertExitCode(0);
+        $this->artisan('maintenance:end', ['--summary' => 'Release complete'])->assertExitCode(0);
+
+        $this->assertDatabaseHas('users', ['id' => $existingLogin->id, 'maintenance_session_version' => 1, 'remember_token' => null]);
+        $this->assertDatabaseHas('users', ['id' => $bypassLogin->id, 'maintenance_session_version' => 1, 'remember_token' => null]);
+    }
+
+    public function test_session_from_before_maintenance_is_rejected_after_session_version_changes(): void
+    {
+        $user = User::factory()->create();
+        $user->forceFill(['maintenance_session_version' => 1]);
+
+        $this->actingAs($user)->withSession(['auth.maintenance_session_version' => 0])
+            ->get(route('dashboard'))->assertRedirect(route('login'));
+
+        $this->assertGuest();
     }
 
     public function test_emergency_maintenance_fails_closed_when_shared_lock_is_unavailable(): void
@@ -175,8 +201,15 @@ class MaintenanceManagementTest extends TestCase
         $this->assertTrue(MaintenanceModeBypassCookie::isValid($cookie->getValue(), $secret));
         $this->withUnencryptedCookie('laravel_maintenance', $cookie->getValue())
             ->get(route('admin.configuration.index'))->assertRedirect(route('login'));
+        $bypassUser = User::factory()->create();
+        $this->actingAs($bypassUser)->withSession(['auth.maintenance_session_version' => 0])
+            ->withUnencryptedCookie('laravel_maintenance', $cookie->getValue())
+            ->get(route('dashboard'))->assertOk();
         $this->assertStringNotContainsString($secret, DB::table('activity_log')->get()->toJson());
         $this->artisan('maintenance:end', ['--summary' => 'Done'])->assertExitCode(0);
+        $this->actingAs($bypassUser->fresh());
+        $this->get(route('dashboard'))->assertRedirect(route('login'));
+        $this->assertGuest();
         $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Next release', '--operator' => 'cli-test', '--with-secret' => true])->assertExitCode(0);
         $this->assertNotSame($secret, app()->maintenanceMode()->data()['secret']);
         $this->withUnencryptedCookie('laravel_maintenance', $cookie->getValue())->get('/')->assertStatus(503);
@@ -415,12 +448,15 @@ class MaintenanceManagementTest extends TestCase
     {
         config(['app.maintenance.driver' => 'array']);
         Log::spy();
+        $user = User::factory()->create();
         $this->artisan('down', ['--retry' => 30])->assertExitCode(0);
         $this->assertTrue(app()->maintenanceMode()->active());
         Event::dispatch(new CommandFinished('down', new ArrayInput([]), new BufferedOutput, 0));
         Log::shouldHaveReceived('notice')->with('Native Artisan maintenance command finished', \Mockery::on(fn (array $context) => $context['command'] === 'down' && $context['actual_active'] === true))->once();
         $this->assertSame('untracked_activation', app(MaintenanceManagementService::class)->inspect()['state']);
         $this->artisan('maintenance:status')->expectsOutputToContain('untracked_activation')->assertExitCode(0);
+        Event::dispatch(new CommandStarting('up', new ArrayInput([]), new BufferedOutput));
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'maintenance_session_version' => 1, 'remember_token' => null]);
         $this->artisan('up')->assertExitCode(0);
         $this->assertFalse(app()->maintenanceMode()->active());
         Event::dispatch(new CommandFinished('up', new ArrayInput([]), new BufferedOutput, 0));

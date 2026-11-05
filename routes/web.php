@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\MaintenanceWindowController;
 use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\FirstTimeSetupController;
+use Laravel\Fortify\Http\Controllers\EmailVerificationNotificationController;
 use App\Services\InstallationService;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -26,6 +27,10 @@ Route::get('setup', [FirstTimeSetupController::class, 'create'])->name('setup.cr
 Route::post('setup', [FirstTimeSetupController::class, 'store'])
     ->middleware('throttle:5,1')
     ->name('setup.store');
+
+Route::post('email/verification-notification', [EmailVerificationNotificationController::class, 'store'])
+    ->middleware('auth')
+    ->name('verification.send');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'Dashboard')->name('dashboard');

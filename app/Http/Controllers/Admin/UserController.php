@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Password as PasswordBroker;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -158,7 +159,8 @@ class UserController extends Controller
     {
         $guard->ensureNotOwner($user);
         Gate::authorize('delete', $user);
-        DB::transaction(function () use ($user, $guard) {
+        $avatarPath = null;
+        DB::transaction(function () use ($user, $guard, &$avatarPath) {
             $guard->lockAssignments();
             Auth::user()->refresh();
             $user->refresh();
@@ -168,8 +170,13 @@ class UserController extends Controller
             if ($user->hasPermission('admin.access')) {
                 $guard->ensureAnotherAdministrator($user);
             }
+            $avatarPath = $user->avatar_path;
             $user->delete();
         });
+
+        if ($avatarPath) {
+            Storage::disk('local')->delete($avatarPath);
+        }
 
         return back();
     }

@@ -34,6 +34,7 @@ class AuthenticationTest extends TestCase
 
         $this->assertAuthenticated();
         $this->assertNotSame($sessionId, session()->getId());
+        $response->assertSessionHas('auth.maintenance_session_version', 0);
         $response->assertRedirect(route('dashboard', absolute: false));
     }
 

@@ -10,6 +10,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -308,7 +309,7 @@ class MaintenanceManagementService
                 $html = '<!doctype html><html><meta charset="utf-8"><title>Maintenance</title><body><main><h1>Scheduled System Maintenance</h1><p>'.e($message).'</p>'.($completion !== '' ? '<p>Estimated completion: '.e($completion).'</p>' : '').'</main></body></html>';
             }
             try {
-                $window?->update(['status' => 'in_progress', 'started_at' => now()->utc(), 'started_by' => null]);
+                $window?->update(['status' => 'in_progress', 'started_at' => now()->utc(), 'started_by' => null, 'started_by_operator' => $operator]);
             } catch (Throwable $e) {
                 if (! $emergency) {
                     throw $e;
@@ -375,6 +376,7 @@ class MaintenanceManagementService
             if (! $active && (! $window || $window->status !== 'in_progress')) {
                 throw new \RuntimeException('Laravel maintenance mode is not active and no incomplete operation needs recovery.');
             }
+            $this->invalidateLoginSessions();
             if ($active) {
                 app()->instance('maintenance.managed-payload', []);
                 try {
@@ -394,7 +396,7 @@ class MaintenanceManagementService
                     $observedRecovery = $active ? now()->utc() : ($window->started_at ? MaintenanceNativeEvent::where('command', 'up')->where('exit_code', 0)
                         ->where('actual_active', false)->where('observed_at', '>=', $window->started_at)
                         ->orderBy('id')->get()->first(fn ($event) => in_array($window->id, $event->registered_operation_ids ?? []))?->observed_at : null);
-                    $window->update(['status' => 'completed', 'ended_at' => $active ? $observedRecovery : null, 'recovery_observed_at' => $observedRecovery, 'closed_at' => now()->utc(), 'completed_by' => null, 'operator_notes' => trim(($window->operator_notes ? $window->operator_notes."\n" : '').$summary)]);
+                    $window->update(['status' => 'completed', 'ended_at' => $active ? $observedRecovery : null, 'recovery_observed_at' => $observedRecovery, 'closed_at' => now()->utc(), 'completed_by' => null, 'completed_by_operator' => $operator, 'operator_notes' => trim(($window->operator_notes ? $window->operator_notes."\n" : '').$summary)]);
                 }
                 $this->audit('maintenance completed', $window, null, $summary, $operator);
             } catch (Throwable $e) {
@@ -424,6 +426,14 @@ class MaintenanceManagementService
         } finally {
             $lock->release();
         }
+    }
+
+    public function invalidateLoginSessions(): void
+    {
+        User::query()->update([
+            'maintenance_session_version' => DB::raw('maintenance_session_version + 1'),
+            'remember_token' => null,
+        ]);
     }
 
     private function assertNoConflict(CarbonInterface $start, CarbonInterface $end, ?int $except = null): void

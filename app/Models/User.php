@@ -23,6 +23,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property int $id
  * @property string $name
  * @property string $email
+ * @property string|null $avatar_path
  * @property Carbon|null $date_of_birth
  * @property Carbon|null $email_verified_at
  * @property CarbonInterface|null $frozen_at
@@ -31,6 +32,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
  * @property string|null $remember_token
+ * @property int $maintenance_session_version
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */

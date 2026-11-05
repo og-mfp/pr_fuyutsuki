@@ -20,6 +20,7 @@ use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Console\Events\CommandFinished;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -82,6 +83,16 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('audit.export', fn (User $user) => $user->hasPermission('audit.export'));
         Gate::define('audit.manage-retention', fn (User $user) => $user->hasPermission('audit.manage-retention'));
         Event::listen(Login::class, RejectFrozenLogin::class);
+        Event::listen(Login::class, function (Login $event): void {
+            if (request()->hasSession() && $event->user instanceof User) {
+                request()->session()->put('auth.maintenance_session_version', (int) $event->user->maintenance_session_version);
+            }
+        });
+        Event::listen(CommandStarting::class, function (CommandStarting $event): void {
+            if ($event->command === 'up' && app()->maintenanceMode()->active()) {
+                app(MaintenanceManagementService::class)->invalidateLoginSessions();
+            }
+        });
         Event::listen(CommandFinished::class, function (CommandFinished $event): void {
             $nativeMaintenanceCommand = in_array($event->command, ['down', 'up'], true);
             if (! $nativeMaintenanceCommand && ! str_starts_with($event->command, 'maintenance:')) {
@@ -95,7 +106,7 @@ class AppServiceProvider extends ServiceProvider
                 $osUser = null;
                 if (function_exists('posix_geteuid') && function_exists('posix_getpwuid')) {
                     $account = posix_getpwuid(posix_geteuid());
-                    $osUser = is_array($account) ? ($account['name'] ?? null) : null;
+                    $osUser = is_array($account) ? $account['name'] : null;
                 }
                 $sshConnection = getenv('SSH_CONNECTION') ?: getenv('SSH_CLIENT');
                 $sourceIp = is_string($sshConnection) ? strtok(trim($sshConnection), ' ') : false;

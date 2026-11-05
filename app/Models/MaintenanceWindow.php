@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $recovery_observed_at
  * @property CarbonImmutable|null $closed_at
  */
-#[Fillable(['title', 'type', 'reason', 'public_message', 'scheduled_start_at', 'scheduled_end_at', 'status', 'created_by', 'started_by', 'completed_by', 'deployment_ref', 'operator_notes', 'published', 'started_at', 'ended_at', 'recovery_observed_at', 'closed_at'])]
+#[Fillable(['title', 'type', 'reason', 'public_message', 'scheduled_start_at', 'scheduled_end_at', 'status', 'created_by', 'started_by', 'completed_by', 'started_by_operator', 'completed_by_operator', 'deployment_ref', 'operator_notes', 'published', 'started_at', 'ended_at', 'recovery_observed_at', 'closed_at'])]
 class MaintenanceWindow extends Model
 {
     protected function casts(): array

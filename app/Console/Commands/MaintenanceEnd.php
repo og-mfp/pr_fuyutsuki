@@ -15,12 +15,15 @@ class MaintenanceEnd extends Command
     {
         try {
             $summary = $this->option('summary');
-            $operator = $this->option('operator');
+            $operator = trim((string) $this->option('operator'));
+            if ($operator !== '' && mb_strlen($operator) > 160) {
+                throw new \InvalidArgumentException('Operator identifier must not exceed 160 characters.');
+            }
             $window = $this->option('window');
             if ($window !== null && (! ctype_digit((string) $window) || (int) $window < 1)) {
                 throw new \InvalidArgumentException('Window must be a positive operation ID.');
             }
-            $service->end($summary, $operator, $window === null ? null : (int) $window);
+            $service->end($summary, $operator !== '' ? $operator : null, $window === null ? null : (int) $window);
             $this->info('Maintenance ended.');
 
             return self::SUCCESS;

@@ -130,6 +130,7 @@ class ProfileUpdateTest extends TestCase
             ->patch(route('profile.update'), [
                 'name' => 'Test User',
                 'email' => $user->email,
+                'current_password' => 'password',
             ]);
 
         $response

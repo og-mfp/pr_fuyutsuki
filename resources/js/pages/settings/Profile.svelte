@@ -12,7 +12,7 @@
 </script>
 
 <script lang="ts">
-    import { Form, page } from '@inertiajs/svelte';
+    import { Form, page, router } from '@inertiajs/svelte';
     import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
     import AppHead from '@/components/AppHead.svelte';
     import DeleteUser from '@/components/DeleteUser.svelte';
@@ -20,13 +20,33 @@
     import InputError from '@/components/InputError.svelte';
     import TextLink from '@/components/TextLink.svelte';
     import { Button } from '@/components/ui/button';
+    import * as Dialog from '@/components/ui/dialog';
     import FormField from '@/components/shared/FormField.svelte';
     import { Label } from '@/components/ui/label';
     import { Textarea } from '@/components/ui/textarea';
+    import AvatarEditor from '@/components/features/AvatarEditor.svelte';
+    import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+    import { getInitials } from '@/lib/initials';
     import { send } from '@/routes/verification';
 
     const user = $derived(page.props.auth.user);
     const personalInformation = $derived(page.props.personalInformation);
+    let passwordDialogOpen = $state(false);
+    let avatarDialogOpen = $state(false);
+
+    function uploadAvatar(blob: Blob): Promise<void> {
+        return new Promise((resolve, reject) => router.post('/settings/profile/avatar', {
+            avatar: new File([blob], 'avatar.webp', { type: 'image/webp' }),
+        }, {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                avatarDialogOpen = false;
+                resolve();
+            },
+            onError: (errors) => reject(new Error(errors.avatar ?? 'The avatar could not be uploaded.')),
+        }));
+    }
 </script>
 
 <AppHead title="Profile settings" />
@@ -40,8 +60,33 @@
         description="Update your name and email address"
     />
 
+    <section class="flex flex-wrap items-center gap-5" aria-label="Profile image">
+        <Avatar class="size-20 overflow-hidden rounded-full">
+            {#if user.avatar}<AvatarImage src={user.avatar} alt={user.name} />{/if}
+            <AvatarFallback class="text-lg font-semibold">{getInitials(user.name)}</AvatarFallback>
+        </Avatar>
+        <div class="flex flex-wrap gap-2">
+            <Dialog.Root bind:open={avatarDialogOpen}>
+                <Dialog.Trigger>
+                    {#snippet child({ props })}<Button {...props} type="button">{user.avatar ? 'Change image' : 'Upload image'}</Button>{/snippet}
+                </Dialog.Trigger>
+                <Dialog.Content class="max-h-[90vh] overflow-y-auto">
+                    <Dialog.Header>
+                        <Dialog.Title>Profile image</Dialog.Title>
+                        <Dialog.Description>Choose and crop a JPEG, PNG, or WebP image. Maximum 2 MB and 1024 × 1024 pixels.</Dialog.Description>
+                    </Dialog.Header>
+                    <AvatarEditor onSave={uploadAvatar} />
+                </Dialog.Content>
+            </Dialog.Root>
+            {#if user.avatar}
+                <Button type="button" variant="outline" onclick={() => router.delete('/settings/profile/avatar', { preserveScroll: true })}>Remove image</Button>
+            {/if}
+        </div>
+    </section>
+
     <Form
         {...ProfileController.update.form()}
+        id="profile-update-form"
         class="space-y-6"
         options={{ preserveScroll: true }}
     >
@@ -67,16 +112,34 @@
                     </div>
                 {/if}
             {/if}
-            <FormField name="current_password" label="Current password (required to change email)" type="password" autocomplete="current-password" error={errors.current_password} />
-
-
             <div class="flex items-center gap-4">
                 <Button
-                    type="submit"
-                    disabled={processing}
+                    type="button"
+                    onclick={() => (passwordDialogOpen = true)}
                     data-test="update-profile-button">Save</Button
                 >
             </div>
+            <Dialog.Root bind:open={passwordDialogOpen}>
+                <Dialog.Content>
+                    <Dialog.Header>
+                        <Dialog.Title>Confirm your password</Dialog.Title>
+                        <Dialog.Description>
+                            Enter your current password to save profile changes.
+                        </Dialog.Description>
+                    </Dialog.Header>
+                    <FormField name="current_password" label="Password" type="password" autocomplete="current-password" form="profile-update-form" required error={errors.current_password} />
+                    <Dialog.Footer>
+                        <Dialog.Close>
+                            {#snippet child({ props })}
+                                <Button {...props} variant="outline">Cancel</Button>
+                            {/snippet}
+                        </Dialog.Close>
+                        <Button type="submit" form="profile-update-form" disabled={processing}>
+                            {processing ? 'Saving…' : 'Confirm and save'}
+                        </Button>
+                    </Dialog.Footer>
+                </Dialog.Content>
+            </Dialog.Root>
         {/snippet}
     </Form>
 

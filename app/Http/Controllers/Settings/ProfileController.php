@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -80,9 +81,7 @@ class ProfileController extends Controller
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
         $data = $request->validated();
-        if ($data['email'] !== $request->user()->email) {
-            $request->validate(['current_password' => ['required', 'current_password']]);
-        }
+        unset($data['current_password']);
         $request->user()->fill($data);
 
         $emailChanged = $request->user()->isDirty('email');
@@ -108,16 +107,23 @@ class ProfileController extends Controller
     public function destroy(ProfileDeleteRequest $request, AdminAccessGuard $guard): RedirectResponse
     {
         $user = $request->user();
+        $avatarPath = null;
 
-        DB::transaction(function () use ($user, $guard) {
+        DB::transaction(function () use ($user, $guard, &$avatarPath) {
             $guard->lockAssignments();
+            $user->refresh();
             $guard->ensureNotOwner($user);
             if ($user->hasPermission('admin.access')) {
                 $guard->ensureAnotherAdministrator($user);
             }
+            $avatarPath = $user->avatar_path;
             Auth::logout();
             $user->delete();
         });
+
+        if ($avatarPath) {
+            Storage::disk('local')->delete($avatarPath);
+        }
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
