@@ -22,6 +22,8 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\ActivityLogger;
 use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Input\InputDefinition;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
@@ -87,10 +89,16 @@ class MaintenanceManagementTest extends TestCase
     public function test_emergency_cli_requires_reason_and_completes_idempotently(): void
     {
         config(['app.maintenance.driver' => 'array']);
-        $this->artisan('maintenance:begin', ['--emergency' => true])->assertExitCode(1);
+        $this->artisan('maintenance:begin', ['--emergency' => true, '--operator' => 'cli-test'])->assertExitCode(1);
         $this->assertFalse(app()->maintenanceMode()->active());
 
-        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Security patch'])->assertExitCode(0);
+        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Security patch'])->assertExitCode(1);
+        $this->assertFalse(app()->maintenanceMode()->active());
+        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Security patch', '--operator' => '   '])->assertExitCode(1);
+        $this->assertFalse(app()->maintenanceMode()->active());
+        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Security patch', '--operator' => str_repeat('x', 161)])->assertExitCode(1);
+        $this->assertFalse(app()->maintenanceMode()->active());
+        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Security patch', '--operator' => 'cli-test'])->assertExitCode(0);
         $this->assertTrue(app()->maintenanceMode()->active());
         $this->artisan('maintenance:end', ['--summary' => 'Patch verified'])->assertExitCode(0);
         $this->assertFalse(app()->maintenanceMode()->active());
@@ -103,23 +111,61 @@ class MaintenanceManagementTest extends TestCase
         config(['app.maintenance.driver' => 'array']);
         Cache::shouldReceive('lock')->once()->andThrow(new \RuntimeException('Cache unavailable.'));
 
-        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Incident'])
+        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Incident', '--operator' => 'cli-test'])
             ->assertExitCode(1);
 
         $this->assertFalse(app()->maintenanceMode()->active());
         $this->assertDatabaseEmpty('maintenance_windows');
     }
 
+    public function test_maintenance_commands_log_exit_and_cli_identity_without_raw_arguments(): void
+    {
+        $previousConnection = getenv('SSH_CONNECTION');
+        $previousClient = getenv('SSH_CLIENT');
+        putenv('SSH_CONNECTION');
+        putenv('SSH_CLIENT');
+        Log::spy();
+
+        try {
+            $this->artisan('maintenance:status')->assertExitCode(0);
+            Event::dispatch(new CommandFinished('maintenance:status', new ArrayInput([]), new BufferedOutput, 0));
+            putenv('SSH_CONNECTION=203.0.113.17 45678 22 22');
+            $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'private reason'])->assertExitCode(1);
+            Event::dispatch(new CommandFinished('maintenance:begin', new ArrayInput([]), new BufferedOutput, 1));
+            Event::dispatch(new CommandFinished('maintenance:begin', new ArrayInput(
+                ['--operator' => 'INC-55'],
+                new InputDefinition([new InputOption('operator', null, InputOption::VALUE_OPTIONAL)]),
+            ), new BufferedOutput, 0));
+        } finally {
+            $previousConnection === false ? putenv('SSH_CONNECTION') : putenv('SSH_CONNECTION='.$previousConnection);
+            $previousClient === false ? putenv('SSH_CLIENT') : putenv('SSH_CLIENT='.$previousClient);
+        }
+
+        $account = function_exists('posix_geteuid') && function_exists('posix_getpwuid')
+            ? (posix_getpwuid(posix_geteuid())['name'] ?? null)
+            : null;
+        Log::shouldHaveReceived('notice')->with('Maintenance Artisan command finished', \Mockery::on(fn (array $context) => $context['command'] === 'maintenance:status'
+            && $context['exit_code'] === 0 && $context['source'] === 'cli' && $context['source_ip'] === null
+            && $context['os_user'] === $account && $context['operator_identifier'] === null))->once();
+        Log::shouldHaveReceived('notice')->with('Maintenance Artisan command finished', \Mockery::on(fn (array $context) => $context['command'] === 'maintenance:begin'
+            && $context['exit_code'] === 1 && $context['source_ip'] === '203.0.113.17'
+            && $context['os_user'] === $account && $context['operator_identifier'] === null
+            && ! array_key_exists('reason', $context)))->once();
+        Log::shouldHaveReceived('notice')->with('Maintenance Artisan command finished', \Mockery::on(fn (array $context) => $context['command'] === 'maintenance:begin'
+            && $context['exit_code'] === 0 && $context['source_ip'] === '203.0.113.17'
+            && $context['operator_identifier'] === 'INC-55'))->once();
+    }
+
     public function test_optional_secret_bypasses_maintenance_but_not_authorization_and_rotates(): void
     {
         config(['app.maintenance.driver' => 'array']);
-        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Release'])->assertExitCode(0);
+        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Release', '--operator' => 'cli-test'])->assertExitCode(0);
         $this->assertNull(app()->maintenanceMode()->data()['secret']);
         $this->get('/')->assertStatus(503);
         $this->get('/up')->assertOk();
         $this->artisan('maintenance:end', ['--summary' => 'Done'])->assertExitCode(0);
 
-        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Release', '--with-secret' => true])
+        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Release', '--operator' => 'cli-test', '--with-secret' => true])
             ->expectsOutputToContain('Bypass URL:')->assertExitCode(0);
         $secret = app()->maintenanceMode()->data()['secret'];
         $this->assertNotEmpty($secret);
@@ -131,7 +177,7 @@ class MaintenanceManagementTest extends TestCase
             ->get(route('admin.configuration.index'))->assertRedirect(route('login'));
         $this->assertStringNotContainsString($secret, DB::table('activity_log')->get()->toJson());
         $this->artisan('maintenance:end', ['--summary' => 'Done'])->assertExitCode(0);
-        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Next release', '--with-secret' => true])->assertExitCode(0);
+        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Next release', '--operator' => 'cli-test', '--with-secret' => true])->assertExitCode(0);
         $this->assertNotSame($secret, app()->maintenanceMode()->data()['secret']);
         $this->withUnencryptedCookie('laravel_maintenance', $cookie->getValue())->get('/')->assertStatus(503);
     }
@@ -142,7 +188,7 @@ class MaintenanceManagementTest extends TestCase
             $this->markTestSkipped('Redis integration is enabled in CI.');
         }
         config(['app.maintenance.driver' => 'cache', 'app.maintenance.store' => 'redis']);
-        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Shared state'])->assertExitCode(0);
+        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Shared state', '--operator' => 'cli-test'])->assertExitCode(0);
         $repository = new CacheBasedMaintenanceMode(app('cache'), 'redis', 'illuminate:foundation:down');
         $this->assertTrue($repository->active());
         $lock = Cache::store('redis')->lock('maintenance-operation', 30);
@@ -157,7 +203,7 @@ class MaintenanceManagementTest extends TestCase
         $this->assertFalse($repository->active());
         DB::setDefaultConnection('missing');
         try {
-            $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Database outage'])->assertExitCode(0);
+            $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Database outage', '--operator' => 'cli-test'])->assertExitCode(0);
             $this->assertTrue($repository->active());
             $this->artisan('maintenance:end', ['--summary' => 'Restored'])->assertExitCode(0);
             $this->assertFalse($repository->active());
@@ -192,7 +238,7 @@ class MaintenanceManagementTest extends TestCase
     {
         config(['app.maintenance.driver' => 'array']);
         Event::fake([MaintenanceModeEnabled::class, MaintenanceModeDisabled::class]);
-        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Lifecycle check'])->assertExitCode(0);
+        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Lifecycle check', '--operator' => 'cli-test'])->assertExitCode(0);
         $data = app()->maintenanceMode()->data();
         $this->assertSame('Lifecycle check', $data['reason']);
         $this->assertNotNull($data['operation_id']);
@@ -221,7 +267,7 @@ class MaintenanceManagementTest extends TestCase
     {
         config(['app.maintenance.driver' => 'array']);
         Event::listen(MaintenanceModeEnabled::class, fn () => throw new \RuntimeException('Listener failed'));
-        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Lifecycle failure'])->assertExitCode(1);
+        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Lifecycle failure', '--operator' => 'cli-test'])->assertExitCode(1);
         $this->assertTrue(app()->maintenanceMode()->active());
         $this->assertDatabaseHas('maintenance_windows', ['reason' => 'Lifecycle failure', 'status' => 'in_progress']);
         $this->artisan('maintenance:end', ['--summary' => 'Recovered'])->assertExitCode(0);
@@ -230,7 +276,7 @@ class MaintenanceManagementTest extends TestCase
     public function test_failed_native_lifecycle_after_deactivation_leaves_record_recoverable(): void
     {
         config(['app.maintenance.driver' => 'array']);
-        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Recovery failure'])->assertExitCode(0);
+        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Recovery failure', '--operator' => 'cli-test'])->assertExitCode(0);
         Event::listen(MaintenanceModeDisabled::class, fn () => throw new \RuntimeException('Listener failed'));
         $this->artisan('maintenance:end', ['--summary' => 'Recovered'])->assertExitCode(1);
         $this->assertFalse(app()->maintenanceMode()->active());
@@ -244,7 +290,7 @@ class MaintenanceManagementTest extends TestCase
         config(['app.maintenance.driver' => 'file']);
         $this->assertFileDoesNotExist(storage_path('framework/down'));
         try {
-            $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Bootstrap check'])->assertExitCode(0);
+            $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Bootstrap check', '--operator' => 'cli-test'])->assertExitCode(0);
             $process = new Process([PHP_BINARY, '-r', '$_SERVER["REQUEST_URI"] = "/"; require $argv[1]; echo "APPLICATION_BOOTSTRAPPED";', storage_path('framework/maintenance.php')]);
             $process->mustRun();
             $this->assertStringContainsString('We are performing emergency maintenance', $process->getOutput());
@@ -261,7 +307,7 @@ class MaintenanceManagementTest extends TestCase
 
     public function test_begin_reports_missing_window_with_actionable_guidance(): void
     {
-        $this->artisan('maintenance:begin', ['--window' => 1])
+        $this->artisan('maintenance:begin', ['--window' => 1, '--operator' => 'cli-test'])
             ->expectsOutputToContain('Maintenance window 1 not found')
             ->assertExitCode(1);
     }
@@ -287,7 +333,7 @@ class MaintenanceManagementTest extends TestCase
 
         config(['app.maintenance.driver' => 'array']);
         $first->update(['scheduled_start_at' => now()->subMinute(), 'scheduled_end_at' => now()->addHour()]);
-        $this->artisan('maintenance:begin', ['--window' => $first->id])->assertExitCode(0);
+        $this->artisan('maintenance:begin', ['--window' => $first->id, '--operator' => 'cli-test'])->assertExitCode(0);
         $this->artisan('maintenance:end', ['--summary' => 'Deployment verified'])->assertExitCode(0);
         $this->assertDatabaseHas('maintenance_windows', ['id' => $first->id, 'status' => 'completed']);
     }
@@ -301,9 +347,9 @@ class MaintenanceManagementTest extends TestCase
             'scheduled_end_at' => now()->subHour(), 'status' => 'scheduled', 'published' => false,
         ]);
 
-        $this->artisan('maintenance:begin', ['--window' => $window->id])->assertExitCode(1);
+        $this->artisan('maintenance:begin', ['--window' => $window->id, '--operator' => 'cli-test'])->assertExitCode(1);
         $this->assertFalse(app()->maintenanceMode()->active());
-        $this->artisan('maintenance:begin', ['--window' => $window->id, '--override' => true])->assertExitCode(0);
+        $this->artisan('maintenance:begin', ['--window' => $window->id, '--override' => true, '--operator' => 'cli-test'])->assertExitCode(0);
         $this->artisan('maintenance:end', ['--summary' => 'Completed'])->assertExitCode(0);
     }
 
@@ -397,7 +443,11 @@ class MaintenanceManagementTest extends TestCase
     {
         config(['app.maintenance.driver' => 'array']);
         $this->artisan('down')->assertExitCode(0);
-        $this->artisan('maintenance:reconcile')->assertExitCode(1);
+        $this->artisan('maintenance:reconcile', ['--operator' => 'cli-test'])->assertExitCode(1);
+        $this->artisan('maintenance:reconcile', ['--explanation' => 'Native down used during incident'])->assertExitCode(1);
+        $this->artisan('maintenance:reconcile', ['--explanation' => 'Native down used during incident', '--operator' => ' '])->assertExitCode(1);
+        $this->artisan('maintenance:reconcile', ['--explanation' => 'Native down used during incident', '--operator' => str_repeat('x', 161)])->assertExitCode(1);
+        $this->assertDatabaseCount('maintenance_reconciliations', 0);
         $this->artisan('maintenance:reconcile', ['--explanation' => 'Native down used during incident', '--operator' => 'INC-9'])->assertExitCode(0);
 
         $record = MaintenanceReconciliation::firstOrFail();
@@ -487,7 +537,7 @@ class MaintenanceManagementTest extends TestCase
         app()->instance(ActivityLogger::class, $this->failingActivityLogger());
         app()->maintenanceMode()->activate(['reason' => 'native operator context']);
 
-        $this->artisan('maintenance:reconcile', ['--explanation' => 'Accepted native state'])->assertExitCode(0);
+        $this->artisan('maintenance:reconcile', ['--explanation' => 'Accepted native state', '--operator' => 'cli-test'])->assertExitCode(0);
         $this->assertDatabaseHas('maintenance_reconciliations', ['explanation' => 'Accepted native state']);
         $this->assertTrue(app()->maintenanceMode()->active());
     }
@@ -497,7 +547,7 @@ class MaintenanceManagementTest extends TestCase
         config(['app.maintenance.driver' => 'array']);
         app()->instance(ActivityLogger::class, $this->failingActivityLogger());
 
-        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Contain outage'])->assertExitCode(0);
+        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Contain outage', '--operator' => 'cli-test'])->assertExitCode(0);
         $this->assertTrue(app()->maintenanceMode()->active());
         $this->artisan('maintenance:end', ['--summary' => 'Recovery verified'])->assertExitCode(0);
         $this->assertFalse(app()->maintenanceMode()->active());
@@ -509,7 +559,7 @@ class MaintenanceManagementTest extends TestCase
         config(['app.maintenance.driver' => 'array']);
         Schema::drop('maintenance_windows');
 
-        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Contain outage'])->assertExitCode(0);
+        $this->artisan('maintenance:begin', ['--emergency' => true, '--reason' => 'Contain outage', '--operator' => 'cli-test'])->assertExitCode(0);
         $this->assertTrue(app()->maintenanceMode()->active());
         $this->artisan('maintenance:end', ['--summary' => 'Service restored'])->assertExitCode(0);
         $this->assertFalse(app()->maintenanceMode()->active());

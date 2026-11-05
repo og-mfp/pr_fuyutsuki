@@ -120,7 +120,8 @@ class MaintenanceManagementService
         }
     }
 
-    public function recordNativeCommand(string $command, int $exitCode): void
+    /** @param array<string, mixed> $commandContext */
+    public function recordNativeCommand(string $command, int $exitCode, array $commandContext = []): void
     {
         $active = null;
         $operationId = null;
@@ -154,10 +155,10 @@ class MaintenanceManagementService
             Log::critical('Native Artisan maintenance event was not persisted', ['command' => $command, 'exit_code' => $exitCode, 'actual_active' => $active, 'exception' => $e]);
         }
         Log::notice('Native Artisan maintenance command finished', [
+            ...$commandContext,
             'command' => $command,
             'exit_code' => $exitCode,
             'actual_active' => $active,
-            'operator_identifier' => null,
         ]);
     }
 

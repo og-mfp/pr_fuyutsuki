@@ -9,14 +9,14 @@ Create and save a schedule before running `maintenance:begin`. Use its database 
 Run commands inside the production application container or release container. In Coolify, open the application's **Terminal/Execute Command** for the running deployment, then run `php artisan maintenance:status` before acting.
 
 ```sh
-php artisan maintenance:begin --window=42
+php artisan maintenance:begin --window=42 --operator="Jane Doe"
 # If outside scheduled window, explicitly confirm:
-php artisan maintenance:begin --window=42 --override
+php artisan maintenance:begin --window=42 --override --operator="Jane Doe"
 php artisan maintenance:status
 php artisan maintenance:end --summary="Release deployed and smoke checks passed"
 ```
 
-For emergency containment, supply a reason. Operator identifier is optional and should be a non-secret human or ticket reference:
+For planned and emergency begins, supply a non-secret human or ticket reference with `--operator`. It is self-declared and does not authenticate the CLI user. The OS account and SSH client IP are also logged when available. Completion keeps `--operator` optional so recovery cannot be blocked when identification is unavailable:
 
 ```sh
 php artisan maintenance:begin --emergency --reason="Critical authentication security patch" --operator="INC-1234"
@@ -25,7 +25,7 @@ php artisan maintenance:end --summary="Patch deployed and sign-in verified" --op
 
 ### Emergency options, settings, and operator responsibilities
 
-`--emergency` tells the command to create an emergency operation instead of selecting a planned window. `--reason` is required and kept in internal maintenance history; state the incident or work being done, without secrets or personal data. `--operator` is optional and records a non-secret staff name or incident/ticket ID for later accountability. `--override` applies only to planned windows and confirms early or late execution. These are Artisan options, not `.env` variables.
+`--emergency` tells the command to create an emergency operation instead of selecting a planned window. `--reason` is required and kept in internal maintenance history; state the incident or work being done, without secrets or personal data. `--operator` is required for `maintenance:begin` and `maintenance:reconcile`, and accepts a non-secret staff name or incident/ticket ID. It is self-declared, not authenticated. For `maintenance:end`, it remains optional to preserve emergency recovery. `--override` applies only to planned windows and confirms early or late execution. These are Artisan options, not `.env` variables.
 
 Emergency activation blocks normal application HTTP requests with Laravel's HTTP 503 response. It does not stop queue workers or scheduled jobs, and it does not guarantee every proxy or infrastructure endpoint is blocked. Coordinate worker/scheduler controls and proxy behavior separately when incident requires it. `/up` is a liveness endpoint and remains reachable through Laravel; it does not indicate readiness for user traffic.
 
@@ -39,11 +39,11 @@ Use emergency maintenance only when blocking normal requests is needed to contai
 
 CLI transitions write Spatie activity events and update schedule history. If PostgreSQL is unavailable during emergency activation, the command logs a critical application event and activates native maintenance without a history row when the configured maintenance driver remains available; completion restores Laravel first, then reports recording failures. `php artisan down` and `php artisan up` remain available for break-glass recovery and bypass custom reason enforcement. Native file state is not shared across replicas. Cache-driver maintenance requires a genuinely shared cache store and namespace; if PostgreSQL backs that cache, it cannot contain an outage caused by PostgreSQL failure. Choose the file driver for database-independent recovery on a single container, or use a separate shared cache backend already operated by the deployment. For a single-container service whose currently running web process already uses file maintenance, emergency command remains usable without PostgreSQL. If every app replica uses a PostgreSQL-backed maintenance cache, use Coolify/server SSH to enable the proxy's static 503 page; changing only the CLI process to file would not block requests on web replicas still using the cache driver. Do not add PostgreSQL as the maintenance state store when PostgreSQL outage is in scope.
 
-`maintenance:status` compares Laravel's actual state with `in_progress` records. It reports untracked activation, native/external completion, and conflicting records. `maintenance:reconcile --explanation="Native up used after rollback and health checks" --operator="INC-1234"` records a timestamped snapshot and mandatory explanation without changing availability or inventing a start/end time, reason, or actor. `--operator` is optional. The Owner can record the same evidence from System Health & Maintenance after password confirmation. Reconciliation acknowledges observed discrepancy; it does not rewrite maintenance history or make the underlying states consistent. The original operation and native state remain visible as separate evidence.
+`maintenance:status` compares Laravel's actual state with `in_progress` records. It reports untracked activation, native/external completion, and conflicting records. `maintenance:reconcile --explanation="Native up used after rollback and health checks" --operator="INC-1234"` records a timestamped snapshot and mandatory explanation without changing availability or inventing a start/end time, reason, or actor. CLI reconciliation requires `--operator`; the Owner can record the same evidence from System Health & Maintenance after password confirmation. Reconciliation acknowledges observed discrepancy; it does not rewrite maintenance history or make the underlying states consistent. The original operation and native state remain visible as separate evidence.
 
 `maintenance:status` exits with code 0 when inspection succeeds, including inconsistent states or unresolved incidents, and prints a warning when review is needed. It exits with code 1 when inspection is unavailable; automation must treat that as unknown, not operational. Managed begin and end run Laravel's maintenance command lifecycle, including the early maintenance bootstrap and framework events.
 
-Laravel command events add a maintenance event row and application log entry for native `down` and `up` when storage is available; this is supplementary evidence only. It can be missed if the process crashes, logging is unavailable, or changes bypass Artisan. Production operators must enable Coolify audit/activity logging for terminal and deployment access, retain VPS SSH authentication logs (`journald`/`auth.log`) and `sudo` records, use named individual accounts, and forward logs off-host with retention and restricted access. Shell history alone is not a sufficient audit trail.
+Maintenance Artisan commands, including `down` and `up`, write a completion entry to Laravel's application log with the command, exit code, CLI source, operator identifier when supplied, OS account when available, and SSH client IP when available. Raw command arguments and secrets are not logged. Missing SSH connection metadata leaves the IP empty. This is supplementary evidence only; logging can be unavailable, and commands outside Artisan are not covered. Production operators must enable Coolify audit/activity logging for terminal and deployment access, retain VPS SSH authentication logs (`journald`/`auth.log`) and `sudo` records, use named individual accounts, and forward logs off-host with retention and restricted access. Shell history alone is not a sufficient audit trail.
 
 When the application or database cannot start, use Coolify's container terminal/release task or server SSH to access a healthy application container. Restore service at infrastructure level if no app container can boot. Configure the reverse proxy/load balancer with a static HTTP 503 maintenance page for complete application, database, or shared-cache outages; application-rendered error pages cannot cover a stopped application container. Scheduler cannot operate after its container stops.
 
@@ -79,7 +79,7 @@ Use native `up` when managed recovery cannot run. With the file driver, recovery
 
 1. Confirm the release image, database connectivity, shared cache, and a tested recovery command.
 2. Announce the maintenance window in Health & Maintenance, then save settings with current-password confirmation.
-3. Run `php artisan maintenance:begin --window=<id>` in the release container. Use `--override` only when operator confirms early or late execution.
+3. Run `php artisan maintenance:begin --window=<id> --operator="<name-or-ticket>"` in the release container. Use `--override` only when operator confirms early or late execution.
 4. Apply the forward PostgreSQL migration with `php artisan migrate --force`. Review migration locks, duration, and compatibility with the currently deployed code before starting. Prefer expand/contract changes when the migration cannot safely run while old code is present.
 5. Deploy the compatible application image, verify database/cache/queue configuration, then run `php artisan maintenance:end --summary="Schema update deployed and verified"`.
 6. Verify `/up`, public pages, sign-in, an authorized admin route, and worker/scheduler operation. Re-enable maintenance through Artisan if checks fail; diagnose and prepare a forward fix. Do not automatically roll back irreversible database migrations.

@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
@@ -82,13 +83,39 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('audit.manage-retention', fn (User $user) => $user->hasPermission('audit.manage-retention'));
         Event::listen(Login::class, RejectFrozenLogin::class);
         Event::listen(CommandFinished::class, function (CommandFinished $event): void {
-            if (! in_array($event->command, ['down', 'up'], true)) {
+            $nativeMaintenanceCommand = in_array($event->command, ['down', 'up'], true);
+            if (! $nativeMaintenanceCommand && ! str_starts_with($event->command, 'maintenance:')) {
                 return;
             }
+
             try {
-                app(MaintenanceManagementService::class)->recordNativeCommand($event->command, $event->exitCode);
+                $options = $event->input->getOptions();
+                $operator = $options['operator'] ?? null;
+                $operator = is_string($operator) && trim($operator) !== '' ? trim($operator) : null;
+                $osUser = null;
+                if (function_exists('posix_geteuid') && function_exists('posix_getpwuid')) {
+                    $account = posix_getpwuid(posix_geteuid());
+                    $osUser = is_array($account) ? ($account['name'] ?? null) : null;
+                }
+                $sshConnection = getenv('SSH_CONNECTION') ?: getenv('SSH_CLIENT');
+                $sourceIp = is_string($sshConnection) ? strtok(trim($sshConnection), ' ') : false;
+                $sourceIp = is_string($sourceIp) && filter_var($sourceIp, FILTER_VALIDATE_IP) ? $sourceIp : null;
+                $context = [
+                    'command' => $event->command,
+                    'exit_code' => $event->exitCode,
+                    'source' => 'cli',
+                    'operator_identifier' => $operator,
+                    'os_user' => $osUser,
+                    'source_ip' => $sourceIp,
+                ];
+
+                if ($nativeMaintenanceCommand) {
+                    app(MaintenanceManagementService::class)->recordNativeCommand($event->command, $event->exitCode, $context);
+                } else {
+                    Log::notice('Maintenance Artisan command finished', $context);
+                }
             } catch (\Throwable $exception) {
-                error_log('Native maintenance command audit failed: '.$exception->getMessage());
+                error_log('Maintenance Artisan command logging failed: '.$exception->getMessage());
             }
         });
         Event::listen(Login::class, RecordAuthenticationRisk::class);

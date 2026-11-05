@@ -40,6 +40,7 @@
         sortedRowModel: createSortedRowModel(),
     });
     const columns: ColumnDef<typeof features, Window>[] = [
+        { accessorKey: "id", header: "ID" },
         {
             id: "title",
             accessorFn: (row) =>
@@ -336,7 +337,8 @@
             {#snippet header(header)}<FlexRender {header} />{/snippet}
             {#snippet cell(cell)}
                 {@const row = cell.row.original}
-                {#if cell.column.id === 'title'}{row.title}<br /><span class="text-muted-foreground">{row.type}</span>
+                {#if cell.column.id === 'id'}{row.id}
+                {:else if cell.column.id === 'title'}{row.title}<br /><span class="text-muted-foreground">{row.type}</span>
                 {:else if cell.column.id === 'schedule'}{row.scheduled_display}<br /><span class="text-muted-foreground">Actual: {row.actual_display}{#if row.recovery_display}<br />Recovery observed: {row.recovery_display}{/if}{#if row.closed_display}<br />Record closed: {row.closed_display}{/if}</span>
                 {:else if cell.column.id === 'created_by'}{row.creator?.name ?? 'CLI / deleted user'}<br /><span class="text-muted-foreground">Started: {row.starter?.name ?? '—'} · Completed: {row.completer?.name ?? '—'}</span>
                 {:else if cell.column.id === 'actions'}
