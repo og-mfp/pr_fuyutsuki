@@ -15,7 +15,6 @@ class ProfileUpdateTest extends TestCase
     public function test_profile_page_is_displayed()
     {
         $user = User::factory()->create();
-
         $response = $this
             ->actingAs($user)
             ->get(route('profile.edit'));
@@ -101,6 +100,7 @@ class ProfileUpdateTest extends TestCase
     public function test_profile_information_can_be_updated()
     {
         $user = User::factory()->create();
+        $this->authorizeSecurityChange($user, 'profile.update', ['name' => 'Test User', 'email' => 'test@example.com']);
 
         $response = $this
             ->actingAs($user)
@@ -140,18 +140,18 @@ class ProfileUpdateTest extends TestCase
         $this->assertNotNull($user->refresh()->email_verified_at);
     }
 
-    public function test_email_change_requires_current_password(): void
+    public function test_email_change_requires_a_security_challenge(): void
     {
         $user = User::factory()->create();
 
         $this->actingAs($user)->patch(route('profile.update'), [
             'name' => 'Changed Name', 'email' => 'attacker@example.com',
-        ])->assertSessionHasErrors('current_password');
+        ])->assertForbidden();
         $this->assertSame($user->email, $user->fresh()->email);
 
         $this->patch(route('profile.update'), [
             'name' => 'Changed Name', 'email' => 'attacker@example.com', 'current_password' => 'wrong',
-        ])->assertSessionHasErrors('current_password');
+        ])->assertForbidden();
         $this->assertSame($user->email, $user->fresh()->email);
     }
 
@@ -161,6 +161,8 @@ class ProfileUpdateTest extends TestCase
         $oldRememberToken = $user->getRememberToken();
         DB::table('sessions')->insert(['id' => 'previous-login', 'user_id' => $user->id, 'payload' => 'data', 'last_activity' => time()]);
         config(['session.driver' => 'database']);
+
+        $this->authorizeSecurityChange($user, 'profile.update', ['name' => $user->name, 'email' => 'new@example.com']);
 
         $this->actingAs($user)->patch(route('profile.update'), [
             'name' => $user->name, 'email' => 'new@example.com', 'current_password' => 'password',

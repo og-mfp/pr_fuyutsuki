@@ -37,7 +37,7 @@ class RejectFrozenSession
             && $settings->get('authentication.mfa_requirement') === 'required'
             && ! $user->hasEnabledTwoFactorAuthentication()
             && ! $request->routeIs('security.edit', 'password.confirm', 'password.confirmation',
-                'password.confirm.store', 'logout', 'verification.*', 'two-factor.*')) {
+                'password.confirm.store', 'logout', 'verification.*', 'two-factor.*', 'security-challenges.*')) {
             return redirect()->route('security.edit');
         }
 

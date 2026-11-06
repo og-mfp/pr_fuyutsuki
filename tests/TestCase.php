@@ -5,12 +5,30 @@ namespace Tests;
 use App\Models\Group;
 use App\Models\Permission;
 use App\Models\User;
+use App\Notifications\SecurityChangeNotification;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Laravel\Fortify\Features;
 
 abstract class TestCase extends BaseTestCase
 {
+    protected function authorizeSecurityChange(User $user, string $action, array $payload = [], ?string $target = null): void
+    {
+        Notification::fake();
+        $this->actingAs($user);
+        session()->start();
+        $this->withCookie(config('session.cookie'), session()->getId())->withCredentials();
+        $id = $this->postJson(route('security-challenges.store'), compact('action', 'payload', 'target'))->assertOk()->json('id');
+        $code = null;
+        Notification::assertSentOnDemand(SecurityChangeNotification::class, function ($notification) use (&$code) {
+            $code = $notification->code;
+
+            return $code !== null;
+        });
+        $this->postJson(route('security-challenges.confirm', $id), ['code' => $code])->assertNoContent();
+    }
+
     protected function setUp(): void
     {
         parent::setUp();

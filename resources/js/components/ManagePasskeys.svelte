@@ -5,16 +5,22 @@
     import Heading from '@/components/Heading.svelte';
     import PasskeyItem from '@/components/PasskeyItem.svelte';
     import PasskeyRegister from '@/components/PasskeyRegister.svelte';
+    import type { SensitiveChangeAuthorizer } from '@/lib/sensitiveChange';
     import type { Passkey } from '@/types/auth';
 
     export type Props = {
         canManagePasskeys?: boolean;
         passkeys?: Passkey[];
+        authorize: SensitiveChangeAuthorizer;
     };
 
-    let { canManagePasskeys = false, passkeys = [] }: Props = $props();
+    let { canManagePasskeys = false, passkeys = [], authorize }: Props = $props();
 
-    const handleDelete = (id: number, onError: () => void) => {
+    const handleDelete = async (id: number, onError: () => void) => {
+        if (!await authorize('passkey.destroy', {}, String(id))) {
+            onError();
+            return;
+        }
         router.delete(destroy.url(id), {
             preserveScroll: true,
             onError,
@@ -54,6 +60,6 @@
             {/if}
         </div>
 
-        <PasskeyRegister onSuccess={handleRegisterSuccess} />
+        <PasskeyRegister {authorize} onSuccess={handleRegisterSuccess} />
     </div>
 {/if}

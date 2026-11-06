@@ -3,6 +3,7 @@
 namespace App\Actions\Fortify;
 
 use App\Concerns\PasswordValidationRules;
+use App\Models\SecurityChallenge;
 use App\Models\User;
 use App\Services\AdminAccessGuard;
 use Illuminate\Support\Facades\DB;
@@ -25,9 +26,14 @@ class ResetUserPassword implements ResetsUserPasswords
             'password' => $this->passwordRules(),
         ])->validate();
 
-        $user->forceFill([
-            'password' => $input['password'],
-        ])->save();
+        DB::transaction(function () use ($user, $input) {
+            SecurityChallenge::where('user_id', $user->id)->update(['report_expires_at' => now()->subSecond()]);
+            $user->refresh();
+            $user->forceFill([
+                'password' => $input['password'],
+                'security_recovery_required' => $user->security_recovery_required === 'password' ? null : $user->security_recovery_required,
+            ])->save();
+        });
         if (config('session.driver') === 'database') {
             DB::connection(config('session.connection'))->table(config('session.table', 'sessions'))
                 ->where('user_id', $user->id)->delete();

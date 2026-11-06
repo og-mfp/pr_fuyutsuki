@@ -4,7 +4,7 @@
     import EyeOff from '@lucide/svelte/icons/eye-off';
     import LockKeyhole from '@lucide/svelte/icons/lock-keyhole';
     import RefreshCw from '@lucide/svelte/icons/refresh-cw';
-    import { onMount, tick } from 'svelte';
+    import { tick } from 'svelte';
     import AlertError from '@/components/AlertError.svelte';
     import { Button } from '@/components/ui/button';
     import {
@@ -15,18 +15,20 @@
         CardTitle,
     } from '@/components/ui/card';
     import { twoFactorAuthState } from '@/lib/twoFactorAuth.svelte';
+    import { submitSensitiveForm, type SensitiveChangeAuthorizer } from '@/lib/sensitiveChange';
     import { regenerateRecoveryCodes } from '@/routes/two-factor';
 
     const twoFactorAuth = twoFactorAuthState();
+    let { authorize }: { authorize: SensitiveChangeAuthorizer } = $props();
     let isRecoveryCodesVisible = $state(false);
     let recoveryCodeSectionRef = $state<HTMLDivElement | undefined>();
 
     async function toggleRecoveryCodesVisibility() {
-        if (
-            !isRecoveryCodesVisible &&
-            !twoFactorAuth.state.recoveryCodesList.length
-        ) {
+        if (!isRecoveryCodesVisible) {
+            if (!await authorize('two-factor.recovery-codes')) return;
             await twoFactorAuth.fetchRecoveryCodes();
+        } else {
+            twoFactorAuth.clearTwoFactorAuthData();
         }
 
         isRecoveryCodesVisible = !isRecoveryCodesVisible;
@@ -37,11 +39,6 @@
         }
     }
 
-    onMount(async () => {
-        if (!twoFactorAuth.state.recoveryCodesList.length) {
-            await twoFactorAuth.fetchRecoveryCodes();
-        }
-    });
 </script>
 
 <Card class="w-full">
@@ -70,14 +67,16 @@
             {#if isRecoveryCodesVisible && twoFactorAuth.state.recoveryCodesList.length}
                 <Form
                     {...regenerateRecoveryCodes.form()}
+                    id="regenerate-recovery-codes-form"
                     options={{ preserveScroll: true }}
-                    onSuccess={() => twoFactorAuth.fetchRecoveryCodes()}
+                    onSuccess={() => { isRecoveryCodesVisible = false; twoFactorAuth.clearTwoFactorAuthData(); }}
                 >
                     {#snippet children({ processing })}
                         <Button
                             variant="secondary"
-                            type="submit"
+                            type="button"
                             disabled={processing}
+                            onclick={() => submitSensitiveForm(authorize, 'two-factor.regenerate-recovery-codes', 'regenerate-recovery-codes-form')}
                         >
                             <RefreshCw class="size-4" /> Regenerate codes
                         </Button>

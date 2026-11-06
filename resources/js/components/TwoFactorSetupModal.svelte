@@ -41,6 +41,13 @@
     let code = $state('');
     let copied = $state(false);
     let pinInputContainerRef = $state<HTMLDivElement>();
+    let confirmForm = $state<{ submit: () => void }>();
+
+    async function confirmSetup(event: SubmitEvent) {
+        event.preventDefault();
+        if (code.length < 6) return;
+        confirmForm?.submit();
+    }
 
     const modalConfig: TwoFactorConfigContent = $derived.by(() => {
         if (twoFactorEnabled) {
@@ -251,6 +258,9 @@
             {:else}
                 <Form
                     {...confirm.form()}
+                    bind:this={confirmForm}
+                    id="confirm-two-factor-form"
+                    onsubmit={confirmSetup}
                     resetOnError
                     onFinish={() => (code = '')}
                     onSuccess={() => (isOpen = false)}

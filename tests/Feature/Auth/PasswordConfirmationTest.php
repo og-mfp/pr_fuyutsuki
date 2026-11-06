@@ -36,11 +36,8 @@ class PasswordConfirmationTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user)
-            ->get(route('security.edit'))
-            ->assertOk();
-
-        $this->post(route('password.confirm.store'), ['password' => 'password'])
-            ->assertRedirect(route('security.edit'))
+            ->post(route('password.confirm.store'), ['password' => 'password'])
+            ->assertRedirect(route('dashboard'))
             ->assertSessionHas('auth.password_confirmed_at');
     }
 }

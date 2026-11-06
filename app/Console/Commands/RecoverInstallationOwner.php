@@ -2,11 +2,13 @@
 
 namespace App\Console\Commands;
 
+use App\Models\SecurityChallenge;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 class RecoverInstallationOwner extends Command
@@ -36,7 +38,28 @@ class RecoverInstallationOwner extends Command
             'password' => ['required', 'string', Password::default(), 'confirmed'],
         ])->validate();
 
-        $owner->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
+        $email = $owner->email;
+        if ($owner->security_recovery_required === 'assisted') {
+            $email = $this->ask('Verified recovery email address', $owner->email);
+            Validator::make(['email' => $email], ['email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($owner->id)]])->validate();
+            if (! $this->confirm('Remove the owner’s MFA and passkeys as part of incident recovery?')) {
+                $this->error('Incident recovery requires removal of existing authentication factors.');
+
+                return self::FAILURE;
+            }
+        }
+        DB::transaction(function () use ($owner, $password, $email) {
+            SecurityChallenge::where('user_id', $owner->id)->update(['report_expires_at' => now()->subSecond()]);
+            if ($owner->security_recovery_required === 'assisted') {
+                $owner->passkeys()->delete();
+                $owner->forceFill(['two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null]);
+            }
+            $owner->forceFill([
+                'email_verified_at' => $email === $owner->email ? $owner->email_verified_at : null,
+                'email' => $email, 'password' => $password, 'remember_token' => Str::random(60),
+                'security_recovery_required' => null,
+            ])->save();
+        });
         if (config('session.driver') === 'database') {
             DB::connection(config('session.connection'))->table(config('session.table', 'sessions'))
                 ->where('user_id', $owner->id)->delete();

@@ -21,20 +21,10 @@ class SecurityController extends Controller
      */
     public function edit(TwoFactorAuthenticationRequest $request): Response
     {
-        $confirmedAt = (int) $request->session()->get('auth.password_confirmed_at', 0);
-        $passwordConfirmed = $confirmedAt >= time() - config('auth.password_timeout');
-
-        if (! $passwordConfirmed) {
-            $request->session()->put('url.intended', route('security.edit'));
-
-            return Inertia::render('settings/Security', [
-                'passwordConfirmed' => false,
-                'passwordRules' => Password::defaults()->toPasswordRulesString(),
-            ]);
-        }
-
+        $passwordRule = Password::defaults();
+        $passwordRequirements = $passwordRule->appliedRules();
         $props = [
-            'passwordConfirmed' => $passwordConfirmed,
+            'passwordConfirmed' => true,
             'canManageTwoFactor' => Features::canManageTwoFactorAuthentication()
                 && app(SettingsService::class)->get('authentication.mfa_enabled'),
             'canManagePasskeys' => Features::canManagePasskeys(),
@@ -54,7 +44,10 @@ class SecurityController extends Controller
                     ->values()
                     ->all()
                 : [],
-            'passwordRules' => Password::defaults()->toPasswordRulesString(),
+            'passwordRules' => $passwordRule->toPasswordRulesString(),
+            'passwordRequirements' => array_intersect_key($passwordRequirements, array_flip([
+                'min', 'max', 'mixedCase', 'letters', 'numbers', 'symbols', 'uncompromised',
+            ])),
             'trustedDevices' => $request->user()->trustedDevices()->whereNull('revoked_at')
                 ->where('expires_at', '>', now())->latest('last_seen_at')->get()
                 ->map(fn ($device) => [

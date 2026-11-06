@@ -7,18 +7,21 @@
     import TwoFactorSetupModal from '@/components/TwoFactorSetupModal.svelte';
     import { Button } from '@/components/ui/button';
     import { twoFactorAuthState } from '@/lib/twoFactorAuth.svelte';
+    import { submitSensitiveForm, type SensitiveChangeAuthorizer } from '@/lib/sensitiveChange';
     import { disable, enable } from '@/routes/two-factor';
 
     export type Props = {
         canManageTwoFactor?: boolean;
         requiresConfirmation?: boolean;
         twoFactorEnabled?: boolean;
+        authorize: SensitiveChangeAuthorizer;
     };
 
     let {
         canManageTwoFactor = false,
         requiresConfirmation = false,
         twoFactorEnabled = false,
+        authorize,
     }: Props = $props();
 
     const twoFactorAuth = twoFactorAuthState();
@@ -51,10 +54,11 @@
                     {:else}
                         <Form
                             {...enable.form()}
+                            id="enable-two-factor-form"
                             onSuccess={() => (showSetupModal = true)}
                         >
                             {#snippet children({ processing })}
-                                <Button type="submit" disabled={processing}>
+                                <Button type="button" disabled={processing} onclick={() => submitSensitiveForm(authorize, 'two-factor.enable', 'enable-two-factor-form')}>
                                     Enable 2FA
                                 </Button>
                             {/snippet}
@@ -71,12 +75,13 @@
                 </p>
 
                 <div class="relative inline">
-                    <Form {...disable.form()}>
+                    <Form {...disable.form()} id="disable-two-factor-form">
                         {#snippet children({ processing })}
                             <Button
                                 variant="destructive"
-                                type="submit"
+                                type="button"
                                 disabled={processing}
+                                onclick={() => submitSensitiveForm(authorize, 'two-factor.disable', 'disable-two-factor-form')}
                             >
                                 Disable 2FA
                             </Button>
@@ -84,7 +89,7 @@
                     </Form>
                 </div>
 
-                <TwoFactorRecoveryCodes />
+                <TwoFactorRecoveryCodes {authorize} />
             </div>
         {/if}
 

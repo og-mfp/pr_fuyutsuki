@@ -56,11 +56,11 @@ class SecurityTest extends TestCase
 
         $response->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('settings/Security')
-            ->where('passwordConfirmed', false)
-            ->missing('passkeys')
-            ->missing('trustedDevices')
-            ->missing('twoFactorEnabled')
-            ->missing('canManagePasskeys'),
+            ->where('passwordConfirmed', true)
+            ->has('passkeys')
+            ->has('trustedDevices')
+            ->has('twoFactorEnabled')
+            ->has('canManagePasskeys'),
         );
     }
 
@@ -92,6 +92,7 @@ class SecurityTest extends TestCase
         $oldRememberToken = $user->getRememberToken();
         DB::table('sessions')->insert(['id' => 'previous-login', 'user_id' => $user->id, 'payload' => 'data', 'last_activity' => time()]);
         config(['session.driver' => 'database']);
+        $this->authorizeSecurityChange($user, 'user-password.update', ['current_password' => 'password', 'password' => 'new-password', 'password_confirmation' => 'new-password']);
 
         $response = $this
             ->actingAs($user)
@@ -124,7 +125,7 @@ class SecurityTest extends TestCase
                 'password' => 'new-password',
                 'password_confirmation' => 'new-password',
             ])
-            ->assertRedirect(route('password.confirm'));
+            ->assertForbidden();
 
         $this->assertSame($oldPassword, $user->fresh()->password);
     }
@@ -142,12 +143,12 @@ class SecurityTest extends TestCase
 
         $this->actingAs($user)
             ->delete(route('security.trusted-devices.destroy', $device))
-            ->assertRedirect(route('password.confirm'));
+            ->assertForbidden();
 
         $this->assertNull($device->fresh()->revoked_at);
     }
 
-    public function test_correct_password_must_be_provided_to_update_password()
+    public function test_cached_password_confirmation_does_not_authorize_password_change()
     {
         $user = User::factory()->create();
 
@@ -161,8 +162,24 @@ class SecurityTest extends TestCase
                 'password_confirmation' => 'new-password',
             ]);
 
-        $response
-            ->assertSessionHasErrors('current_password')
-            ->assertRedirect(route('security.edit'));
+        $response->assertForbidden();
+    }
+
+    public function test_current_password_is_checked_after_the_security_challenge(): void
+    {
+        $user = User::factory()->create();
+        $this->authorizeSecurityChange($user, 'user-password.update', [
+            'current_password' => 'wrong-password',
+            'password' => 'new-password',
+            'password_confirmation' => 'new-password',
+        ]);
+
+        $this->put(route('user-password.update'), [
+            'current_password' => 'wrong-password',
+            'password' => 'new-password',
+            'password_confirmation' => 'new-password',
+        ])->assertSessionHasErrors('current_password');
+
+        $this->assertTrue(Hash::check('password', $user->fresh()->password));
     }
 }

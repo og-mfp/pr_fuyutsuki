@@ -6,6 +6,8 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RejectFrozenSession;
 use App\Http\Middleware\RejectRevokedMaintenanceSession;
 use App\Http\Middleware\RequireConfiguredEmailVerification;
+use App\Http\Middleware\RequirePasswordUnlessSecurityChallenge;
+use App\Http\Middleware\RequireSecurityChallenge;
 use App\Http\Middleware\RestrictConcurrentSessions;
 use App\Http\Middleware\SetSessionLifetime;
 use App\Http\Middleware\SetUserLocale;
@@ -26,13 +28,14 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
-        $middleware->alias(['verified' => RequireConfiguredEmailVerification::class]);
+        $middleware->alias(['verified' => RequireConfiguredEmailVerification::class, 'password.confirm' => RequirePasswordUnlessSecurityChallenge::class]);
 
         $middleware->web(prepend: [SetSessionLifetime::class], append: [
             AuthenticateSession::class,
             RejectRevokedMaintenanceSession::class,
             ExpireRiskChallenge::class,
             RejectFrozenSession::class,
+            RequireSecurityChallenge::class,
             RestrictConcurrentSessions::class,
             SetUserLocale::class,
             HandleAppearance::class,

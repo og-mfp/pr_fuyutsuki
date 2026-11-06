@@ -8,10 +8,11 @@ use App\Http\Controllers\Admin\MaintenanceWindowController;
 use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\FirstTimeSetupController;
-use Laravel\Fortify\Http\Controllers\EmailVerificationNotificationController;
+use App\Http\Controllers\Settings\SecurityChallengeController;
 use App\Services\InstallationService;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
+use Laravel\Fortify\Http\Controllers\EmailVerificationNotificationController;
 
 Route::get('/', function (InstallationService $installation) {
     $status = $installation->status();
@@ -31,6 +32,9 @@ Route::post('setup', [FirstTimeSetupController::class, 'store'])
 Route::post('email/verification-notification', [EmailVerificationNotificationController::class, 'store'])
     ->middleware('auth')
     ->name('verification.send');
+
+Route::get('security-challenges/report/{id}/{token}', [SecurityChallengeController::class, 'showReport'])->name('security-challenges.report.show');
+Route::post('security-challenges/report/{id}/{token}', [SecurityChallengeController::class, 'report'])->name('security-challenges.report');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'Dashboard')->name('dashboard');

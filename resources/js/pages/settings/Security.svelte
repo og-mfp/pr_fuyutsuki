@@ -17,16 +17,14 @@
         page,
         router,
     } from '@inertiajs/svelte';
-    import LockKeyhole from '@lucide/svelte/icons/lock-keyhole';
     import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
     import AppHead from '@/components/AppHead.svelte';
     import Heading from '@/components/Heading.svelte';
     import InputError from '@/components/InputError.svelte';
     import PasswordInput from '@/components/PasswordInput.svelte';
+    import SensitiveChangeChallenge from '@/components/features/SensitiveChangeChallenge.svelte';
     import { Button } from '@/components/ui/button';
-    import * as Dialog from '@/components/ui/dialog';
     import { Label } from '@/components/ui/label';
-    import { store as confirmPassword } from '@/routes/password/confirm';
     import ManageTwoFactor from '@/components/ManageTwoFactor.svelte';
     import ManagePasskeys from '@/components/ManagePasskeys.svelte';
     import type { Props as ManagePasskeysProps } from '@/components/ManagePasskeys.svelte';
@@ -36,11 +34,10 @@
     );
     const twoFactorEnabled = $derived(Boolean(page.props.twoFactorEnabled));
     const canManagePasskeys = $derived(Boolean(page.props.canManagePasskeys));
-    const passwordConfirmed = $derived(Boolean(page.props.passwordConfirmed));
-    let confirmationOpen = $state(true);
-    $effect(() => {
-        confirmationOpen = !passwordConfirmed;
-    });
+    let challenge = $state<{ authorize: (action: string, payload?: Record<string, string>, target?: string) => Promise<boolean> }>();
+    let passwordForm = $state<{ submit: () => void }>();
+    let passwordChallengeError = $state('');
+    const authorize = (action: string, payload?: Record<string, string>, target?: string) => challenge?.authorize(action, payload, target) ?? Promise.resolve(false);
     const passkeys = $derived(
         (Array.isArray(page.props.passkeys)
             ? page.props.passkeys
@@ -49,55 +46,52 @@
     type TrustedDevice = { id: number; name: string; first_seen_at: string; last_seen_at: string };
     const trustedDevices = $derived((Array.isArray(page.props.trustedDevices) ? page.props.trustedDevices : []) as TrustedDevice[]);
 
-    let { passwordRules }: { passwordRules: string } = $props();
+    let newPassword = $state('');
+    let { passwordRules, passwordRequirements }: {
+        passwordRules: string;
+        passwordRequirements: {
+            min: number;
+            max: number | null;
+            mixedCase: boolean;
+            letters: boolean;
+            numbers: boolean;
+            symbols: boolean;
+            uncompromised: boolean;
+        };
+    } = $props();
+    const passwordChecks = $derived([
+        { label: `At least ${passwordRequirements.min} characters`, valid: Array.from(newPassword).length >= passwordRequirements.min },
+        ...(passwordRequirements.max ? [{ label: `No more than ${passwordRequirements.max} characters`, valid: Array.from(newPassword).length <= passwordRequirements.max }] : []),
+        ...(passwordRequirements.mixedCase
+            ? [{ label: 'Uppercase and lowercase letters', valid: /\p{Ll}/u.test(newPassword) && /\p{Lu}/u.test(newPassword) }]
+            : passwordRequirements.letters ? [{ label: 'At least one letter', valid: /\p{L}/u.test(newPassword) }] : []),
+        ...(passwordRequirements.numbers ? [{ label: 'At least one number', valid: /\p{N}/u.test(newPassword) }] : []),
+        ...(passwordRequirements.symbols ? [{ label: 'At least one symbol', valid: /[\p{Z}\p{S}\p{P}]/u.test(newPassword) }] : []),
+    ]);
+
+    async function savePassword(event: SubmitEvent) {
+        event.preventDefault();
+        passwordChallengeError = '';
+        const form = document.getElementById('update-password-form');
+        if (!(form instanceof HTMLFormElement) || !form.reportValidity()) return;
+        const data = new FormData(form);
+        if (await authorize('user-password.update', {
+            current_password: String(data.get('current_password') ?? ''),
+            password: String(data.get('password') ?? ''),
+            password_confirmation: String(data.get('password_confirmation') ?? ''),
+        })) passwordForm?.submit();
+    }
+
+    async function revokeDevice(id?: number) {
+        const action = id === undefined ? 'security.trusted-devices.destroy-all' : 'security.trusted-devices.destroy';
+        if (await authorize(action, {}, id === undefined ? '' : String(id))) {
+            router.delete(id === undefined ? '/settings/security/trusted-devices' : `/settings/security/trusted-devices/${id}`, { preserveScroll: true });
+        }
+    }
 </script>
 
 <AppHead title="Security settings" />
 
-<Dialog.Root
-    bind:open={confirmationOpen}
->
-    <Dialog.Content showCloseButton={false}>
-        <Dialog.Header>
-            <Dialog.Title>Password Required</Dialog.Title>
-            <Dialog.Description>
-                Enter your password to open this section.
-            </Dialog.Description>
-        </Dialog.Header>
-        {#if confirmationOpen}
-            <Form
-                {...confirmPassword.form()}
-                resetOnSuccess
-                resetOnError={['password']}
-            >
-                {#snippet children({ errors, processing })}
-                    <div class="grid gap-2 pb-4">
-                        <Label for="confirmation_password">Password</Label>
-                        <PasswordInput
-                            id="confirmation_password"
-                            name="password"
-                            autocomplete="current-password"
-                            required
-                        />
-                        <InputError message={errors.password} />
-                    </div>
-                    <Dialog.Footer>
-                        <Dialog.Close>
-                            {#snippet child({ props })}
-                                <Button {...props} variant="outline">Cancel</Button>
-                            {/snippet}
-                        </Dialog.Close>
-                        <Button type="submit" disabled={processing}>
-                            Confirm password
-                        </Button>
-                    </Dialog.Footer>
-                {/snippet}
-            </Form>
-        {/if}
-    </Dialog.Content>
-</Dialog.Root>
-
-{#if passwordConfirmed}
 <h1 class="sr-only">Security settings</h1>
 
 <div class="space-y-6">
@@ -109,10 +103,13 @@
 
     <Form
         {...SecurityController.update.form()}
+        bind:this={passwordForm}
+        id="update-password-form"
+        onsubmit={savePassword}
         class="space-y-6"
         options={{ preserveScroll: true }}
         resetOnSuccess
-        resetOnError={['password', 'password_confirmation', 'current_password']}
+        resetOnError={['current_password', 'password', 'password_confirmation']}
     >
         {#snippet children({ errors, processing })}
             <div class="grid gap-2">
@@ -123,6 +120,7 @@
                     class="mt-1 block w-full"
                     autocomplete="current-password"
                     placeholder="Current password"
+                    required
                 />
                 <InputError message={errors.current_password} />
             </div>
@@ -136,8 +134,24 @@
                     autocomplete="new-password"
                     placeholder="New password"
                     passwordrules={passwordRules}
+                    required
+                    oninput={(event) => {
+                        newPassword = event.currentTarget.value;
+                        passwordChallengeError = '';
+                    }}
                 />
-                <InputError message={errors.password} />
+                <ul class="list-disc space-y-1 pl-5 text-sm" aria-label="Password requirements">
+                    {#each passwordChecks as rule (rule.label)}
+                        <li class={rule.valid ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>
+                            {rule.label}
+                            <span class="sr-only">{rule.valid ? ' — met' : ' — not met'}</span>
+                        </li>
+                    {/each}
+                </ul>
+                {#if passwordRequirements.uncompromised}
+                    <p class="text-sm text-muted-foreground">Password breach status is checked when you save.</p>
+                {/if}
+                <InputError message={passwordChallengeError || errors.password} />
             </div>
 
             <div class="grid gap-2">
@@ -149,6 +163,7 @@
                     autocomplete="new-password"
                     placeholder="Confirm password"
                     passwordrules={passwordRules}
+                    required
                 />
                 <InputError message={errors.password_confirmation} />
             </div>
@@ -170,9 +185,10 @@
     {canManageTwoFactor}
     {requiresConfirmation}
     {twoFactorEnabled}
+    {authorize}
 />
 
-<ManagePasskeys {canManagePasskeys} {passkeys} />
+<ManagePasskeys {canManagePasskeys} {passkeys} {authorize} />
 
 <section class="space-y-4" aria-labelledby="trusted-devices-heading">
     <Heading variant="small" title="Trusted devices" description="Recognized browsers are lower risk during sign-in. Revoking trust does not end an active session." />
@@ -185,24 +201,20 @@
                         <p class="truncate font-medium">{device.name}</p>
                         <p class="text-sm text-muted-foreground">First seen {device.first_seen_at} · Last seen {device.last_seen_at}</p>
                     </div>
-                    <Button type="button" variant="outline" onclick={() => router.delete(`/settings/security/trusted-devices/${device.id}`, { preserveScroll: true })}>
+                    <Button type="button" variant="outline" onclick={() => revokeDevice(device.id)}>
                         Revoke
                     </Button>
                 </li>
             {/each}
         </ul>
-        <Button type="button" variant="destructive" onclick={() => router.delete('/settings/security/trusted-devices', { preserveScroll: true })}>
+        <Button type="button" variant="destructive" onclick={() => revokeDevice()}>
             Revoke all trusted devices
         </Button>
     {:else}
         <p class="text-sm text-muted-foreground">No trusted devices yet.</p>
     {/if}
 </section>
-{:else}
-<section class="flex flex-col items-center gap-4 py-10 text-center" aria-labelledby="security-locked-heading">
-    <LockKeyhole aria-hidden="true" class="size-8 text-muted-foreground" />
-    <h1 id="security-locked-heading" class="text-lg font-semibold">Security settings locked</h1>
-    <p class="max-w-sm text-sm text-muted-foreground">Confirm your password to view and manage your security settings.</p>
-    <Button type="button" onclick={() => (confirmationOpen = true)}>Unlock security settings</Button>
-</section>
-{/if}
+<SensitiveChangeChallenge
+    bind:this={challenge}
+    onPasswordValidationError={(message) => (passwordChallengeError = message)}
+/>

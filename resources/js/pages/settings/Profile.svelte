@@ -25,6 +25,7 @@
     import { Label } from '@/components/ui/label';
     import { Textarea } from '@/components/ui/textarea';
     import AvatarEditor from '@/components/features/AvatarEditor.svelte';
+    import SensitiveChangeChallenge from '@/components/features/SensitiveChangeChallenge.svelte';
     import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
     import { getInitials } from '@/lib/initials';
     import { send } from '@/routes/verification';
@@ -33,6 +34,22 @@
     const personalInformation = $derived(page.props.personalInformation);
     let passwordDialogOpen = $state(false);
     let avatarDialogOpen = $state(false);
+    let challenge = $state<{ authorize: (action: string, payload?: Record<string, string>, target?: string) => Promise<boolean> }>();
+    let profileForm = $state<{ submit: () => void }>();
+
+    async function saveProfile(event: SubmitEvent) {
+        event.preventDefault();
+        const form = document.getElementById('profile-update-form');
+        if (!(form instanceof HTMLFormElement) || !form.reportValidity()) return;
+        const data = new FormData(form);
+        const payload = { name: String(data.get('name') ?? ''), email: String(data.get('email') ?? '') };
+        if (payload.email === user.email) {
+            if (passwordDialogOpen) profileForm?.submit();
+            else passwordDialogOpen = true;
+        } else if (await challenge?.authorize('profile.update', payload)) {
+            profileForm?.submit();
+        }
+    }
 
     function uploadAvatar(blob: Blob): Promise<void> {
         return new Promise((resolve, reject) => router.post('/settings/profile/avatar', {
@@ -86,7 +103,9 @@
 
     <Form
         {...ProfileController.update.form()}
+        bind:this={profileForm}
         id="profile-update-form"
+        onsubmit={saveProfile}
         class="space-y-6"
         options={{ preserveScroll: true }}
     >
@@ -114,8 +133,7 @@
             {/if}
             <div class="flex items-center gap-4">
                 <Button
-                    type="button"
-                    onclick={() => (passwordDialogOpen = true)}
+                    type="submit"
                     data-test="update-profile-button">Save</Button
                 >
             </div>
@@ -175,5 +193,7 @@
 
 
 </div>
+
+<SensitiveChangeChallenge bind:this={challenge} />
 
 <DeleteUser />

@@ -188,8 +188,10 @@ class AuthenticationRiskTest extends TestCase
             'token_hash' => hash('sha256', 'secret-token'), 'name' => 'Browser',
             'first_seen_at' => now(), 'last_seen_at' => now(), 'expires_at' => now()->addDay(),
         ]);
+        $this->authorizeSecurityChange($other, 'security.trusted-devices.destroy', target: (string) $device->id);
         $this->actingAs($other)->withSession(['auth.password_confirmed_at' => time()])
             ->delete(route('security.trusted-devices.destroy', $device))->assertNotFound();
+        $this->authorizeSecurityChange($owner, 'security.trusted-devices.destroy', target: (string) $device->id);
         $this->actingAs($owner)->withSession(['auth.password_confirmed_at' => time()])
             ->delete(route('security.trusted-devices.destroy', $device))->assertRedirect();
         $this->assertNotNull($device->fresh()->revoked_at);
