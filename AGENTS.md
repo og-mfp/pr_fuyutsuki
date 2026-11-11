@@ -349,3 +349,12 @@ Before finishing:
 Do not claim something was tested if it was not tested.
 
 Do not create unrelated documentation, refactors, migrations, or cleanup unless requested.
+
+--- 
+
+## Project MVP
+
+This project should met following criteria:
+1. App should able to be installed directly in VPS or using platform sevices (like Coolify).
+2. Security is top priority and app should follow OSWAP rules.
+3. Goals for this project configurable RBAC, flexible System configuration, able to add business feature.
