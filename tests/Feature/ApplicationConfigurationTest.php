@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AppSetting;
+use App\Models\DiagEvent;
 use App\Models\User;
 use App\Services\SettingsRegistry;
 use App\Services\SettingsService;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Tests\TestCase;
 
@@ -64,11 +66,30 @@ class ApplicationConfigurationTest extends TestCase
     {
         config(['app.debug' => false]);
         Route::get('/test-failing-request', fn () => throw new \RuntimeException('private exception detail'));
+        Log::spy();
 
-        $this->get('/test-failing-request')
+        $response = $this->get('/test-failing-request')
             ->assertStatus(500)
-            ->assertInertia(fn ($page) => $page->component('errors/Index')->where('status', 500))
+            ->assertHeader('X-Error-Reference')
+            ->assertInertia(fn ($page) => $page->component('errors/Index')->where('status', 500)->where('errorCode', 'FUY-SYS-000')->where('referenceId', fn ($id) => is_string($id) && Str::isUuid($id)))
             ->assertDontSee('private exception detail');
+
+        $event = DiagEvent::query()->firstOrFail();
+        $this->assertSame('FUY-SYS-000', $event->error_code);
+        $this->assertSame(500, $event->http_status);
+        $this->assertSame('An unexpected server error occurred.', $event->summary);
+        $this->assertSame($event->reference_id, $response->headers->get('X-Error-Reference'));
+        Log::shouldHaveReceived('error')->once()->with('Unhandled application exception.', \Mockery::on(
+            fn (array $context) => $context['reference_id'] === $event->reference_id && $context['error_code'] === $event->error_code,
+        ));
+    }
+
+    public function test_error_reporting_does_not_record_validation_or_csrf_workflows(): void
+    {
+        config(['app.debug' => false]);
+        Route::middleware('web')->post('/test-validation-error', fn (Request $request) => $request->validate(['name' => ['required']]));
+        $this->from('/')->post('/test-validation-error')->assertSessionHasErrors('name');
+        $this->assertDatabaseCount('diag_event', 0);
     }
 
     public function test_unexpected_errors_keep_local_debug_details(): void
@@ -79,6 +100,16 @@ class ApplicationConfigurationTest extends TestCase
         $this->get('/test-failing-request')
             ->assertStatus(500)
             ->assertSee('local exception detail');
+    }
+
+    public function test_local_error_preview_renders_the_custom_419_page(): void
+    {
+        config(['app.debug' => true]);
+        Route::get('/test-local-error-preview', fn () => abort(419))->name('admin.ui.error-preview');
+
+        $this->get('/test-local-error-preview')
+            ->assertStatus(419)
+            ->assertInertia(fn ($page) => $page->component('errors/Index')->where('status', 419));
     }
 
     public function test_failed_test_email_is_logged_and_shows_a_generic_flash_message(): void

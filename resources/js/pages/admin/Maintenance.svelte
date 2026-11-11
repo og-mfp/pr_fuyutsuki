@@ -21,7 +21,11 @@ import { Form, Link, router } from "@inertiajs/svelte";
     import { Textarea } from "@/components/ui/textarea";
 
     type Window = { id: number; title: string; type: string; reason: string; public_message: string; scheduled_start_at: string; scheduled_end_at: string; start_local: string; end_local: string; scheduled_display: string; actual_display: string; recovery_display: string | null; closed_display: string | null; status: string; started_by_operator?: string | null; completed_by_operator?: string | null; deployment_ref?: string; operator_notes?: string; published: boolean; creator?: { name: string }; starter?: { name: string }; completer?: { name: string } };
-    let { health, settings, windows, filters, upcoming, active, activeReason, next, lastCompleted, historyCount, maintenanceState, maintenanceConsistent, maintenanceAcknowledged, unresolvedIncidents, incompleteOperations, nextIncident, lastReconciliation, lastNativeEvent }: { health: { application: string; database: string; cache: string; queue: { driver: string; backend_status: string; worker_status: string }; installation_owner: string; maintenance: { driver: string; store: string } }; settings: { heading: string; description: string; support_contact: string; scheduled_window: string; retry_after: number; announcement_lead_hours: number }; windows: { data: Window[]; current_page: number; last_page: number; per_page: number; total: number }; filters: { search: string; sort: string; direction: "asc" | "desc" }; upcoming: number; active: boolean | null; activeReason: string | null; next: { title: string; scheduled_start_at: string } | null; lastCompleted: string | null; historyCount: number; maintenanceState: string; maintenanceConsistent: boolean; maintenanceAcknowledged: boolean; unresolvedIncidents: number; incompleteOperations: number[]; nextIncident: { command: string; observed_at: string } | null; lastReconciliation: { explanation: string; observed_at: string; operator: string } | null; lastNativeEvent: { command: string; exit_code: number; actual_active: boolean | null; observed_at: string } | null } = $props();
+    let { health, settings, windows, filters, upcoming, active, activeReason, next, lastCompleted, historyCount, maintenanceState, maintenanceConsistent, maintenanceAcknowledged, unresolvedIncidents, incompleteOperations, nextIncident, lastReconciliation, lastNativeEvent, diagnosticEvents }: { diagnosticEvents: DiagnosticEvent[]; health: { application: string; database: string; cache: string; queue: { driver: string; backend_status: string; worker_status: string }; installation_owner: string; maintenance: { driver: string; store: string } }; settings: { heading: string; description: string; support_contact: string; scheduled_window: string; retry_after: number; announcement_lead_hours: number }; windows: { data: Window[]; current_page: number; last_page: number; per_page: number; total: number }; filters: { search: string; sort: string; direction: "asc" | "desc" }; upcoming: number; active: boolean | null; activeReason: string | null; next: { title: string; scheduled_start_at: string } | null; lastCompleted: string | null; historyCount: number; maintenanceState: string; maintenanceConsistent: boolean; maintenanceAcknowledged: boolean; unresolvedIncidents: number; incompleteOperations: number[]; nextIncident: { command: string; observed_at: string } | null; lastReconciliation: { explanation: string; observed_at: string; operator: string } | null; lastNativeEvent: { command: string; exit_code: number; actual_active: boolean | null; observed_at: string } | null } = $props();
+    type DiagnosticEvent = { reference_id: string; error_code: string; http_status: number; severity: string; route_name: string | null; exception_class: string | null; summary: string; user_id: number | null; occured_at: string };
+
+    let diagnosticSelected = $state<DiagnosticEvent | null>(null);
+    let diagnosticOpen = $state(false);
     let createOpen = $state(false);
     let createConfirmOpen = $state(false);
     let settingsConfirmOpen = $state(false);
@@ -137,6 +141,21 @@ import { Form, Link, router } from "@inertiajs/svelte";
         {/if}
     </Card.Content></Card.Root>
 
+    <Card.Root><Card.Header><Card.Title>Recorded application errors</Card.Title><Card.Description>Latest 25 events. Technical logs remain restricted to server-side log access.</Card.Description></Card.Header><Card.Content class="space-y-2">
+        {#if diagnosticEvents.length === 0}<p class="text-sm text-muted-foreground">No recorded errors.</p>{:else}
+            <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr><th class="p-2">Occurred</th><th class="p-2">Code</th><th class="p-2">Status</th><th class="p-2">Summary</th><th class="p-2">Action</th></tr></thead><tbody>
+                {#each diagnosticEvents as event (event.reference_id)}<tr class="border-t"><td class="p-2">{event.occured_at}</td><td class="p-2 font-mono">{event.error_code}</td><td class="p-2">{event.http_status}</td><td class="p-2">{event.summary}</td><td class="p-2"><Button variant="outline" size="sm" onclick={() => { diagnosticSelected = event; diagnosticOpen = true; }}>View details</Button></td></tr>{/each}
+            </tbody></table></div>
+        {/if}
+    </Card.Content></Card.Root>
+    <Dialog.Root bind:open={diagnosticOpen}>
+        <Dialog.Content>
+            {#if diagnosticSelected}<Dialog.Header><Dialog.Title>Diagnostic event details</Dialog.Title><Dialog.Description>Restricted diagnostic metadata; this reference does not grant access to server logs.</Dialog.Description></Dialog.Header>
+                <dl class="grid gap-2 text-sm"><div><dt class="font-medium">Reference ID</dt><dd class="break-all font-mono">{diagnosticSelected.reference_id}</dd></div><div><dt class="font-medium">Error code / status</dt><dd>{diagnosticSelected.error_code} / {diagnosticSelected.http_status}</dd></div><div><dt class="font-medium">Severity</dt><dd>{diagnosticSelected.severity}</dd></div><div><dt class="font-medium">Summary</dt><dd>{diagnosticSelected.summary}</dd></div><div><dt class="font-medium">Route</dt><dd>{diagnosticSelected.route_name ?? '—'}</dd></div><div><dt class="font-medium">Exception class</dt><dd>{diagnosticSelected.exception_class ?? '—'}</dd></div><div><dt class="font-medium">User ID</dt><dd>{diagnosticSelected.user_id ?? '—'}</dd></div><div><dt class="font-medium">Occurred at</dt><dd>{diagnosticSelected.occured_at}</dd></div></dl>
+                <Dialog.Footer><Dialog.Close class={buttonVariants({ variant: "outline" })}>Close</Dialog.Close></Dialog.Footer>
+            {/if}
+        </Dialog.Content>
+    </Dialog.Root>
     <section class="flex flex-wrap items-center justify-between gap-3">
         <div>
             <h2 class="text-xl font-semibold">Maintenance schedules</h2>

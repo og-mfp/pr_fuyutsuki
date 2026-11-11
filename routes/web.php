@@ -13,6 +13,9 @@ use App\Services\InstallationService;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Laravel\Fortify\Http\Controllers\EmailVerificationNotificationController;
+use Laravel\Fortify\Http\Controllers\NewPasswordController;
+use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
+use Laravel\Fortify\Http\Controllers\RegisteredUserController;
 
 Route::get('/', function (InstallationService $installation) {
     $status = $installation->status();
@@ -28,6 +31,18 @@ Route::get('setup', [FirstTimeSetupController::class, 'create'])->name('setup.cr
 Route::post('setup', [FirstTimeSetupController::class, 'store'])
     ->middleware('throttle:5,1')
     ->name('setup.store');
+
+Route::post('register', [RegisteredUserController::class, 'store'])
+    ->middleware(['web', 'throttle:registration', 'guest:web'])
+    ->name('register.store');
+
+Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])
+    ->middleware(['web', 'throttle:password-reset-link', 'guest:web'])
+    ->name('password.email');
+
+Route::post('reset-password', [NewPasswordController::class, 'store'])
+    ->middleware(['web', 'throttle:password-reset-submit', 'guest:web'])
+    ->name('password.update');
 
 Route::post('email/verification-notification', [EmailVerificationNotificationController::class, 'store'])
     ->middleware('auth')

@@ -15,6 +15,8 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    'error_prefix' => env('ERROR_CODE_PREFIX', 'FUY'),
+
     'version' => trim(file_get_contents(base_path('VERSION')) ?: ''),
 
     /*

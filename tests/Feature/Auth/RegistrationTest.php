@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\InstallationService;
 use App\Services\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
 
@@ -25,6 +26,16 @@ class RegistrationTest extends TestCase
         $response = $this->get(route('register'));
 
         $response->assertOk();
+    }
+
+    public function test_registration_submission_is_rate_limited_per_ip(): void
+    {
+        RateLimiter::clear('registration|127.0.0.1');
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->post(route('register.store'), [])->assertSessionHasErrors();
+        }
+
+        $this->post(route('register.store'), [])->assertTooManyRequests();
     }
 
     public function test_new_users_can_register()

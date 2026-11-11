@@ -1,5 +1,42 @@
 # Project Ovenoz UI — Codex Rules
 
+## To All Agents
+
+After you do the action, please create actions summary in /docs/summary, each day must have 1 md file with the title of date (YYYY-MM-DD), containing agents writing actions, review, result in that md. all action that ordered by creator should be documented in 1 md file of each day. The summary should be detailed and describe in tabular (not all use tabular, but if something technical or complex, use it). The template as follows:
+
+======= [Timestamp] | model-of-the-agent, reasoning-level, token-usage =======
+(if multiple agent involved:)
+======= [Timestamp] | token-usage =======
+List of Agents:
+
+- agent-1 : model-of-the-agent, reasoning-level, job-desc
+- agent-2 : model-of-the-agent, reasoning-level, job-desc
+- and so on...
+  (end_if)
+
+Title: chat-agent-title
+
+Goals: (if goals is not set up, write "-")
+what-creator-tells-chat
+
+1. doing_what
+2. doing_what
+
+Plans: (if plan is not set up, write "-")
+what-creator-tells-you
+
+1. doing_what
+2. doing_what
+
+Solution summary:
+your_summary
+
+==============================================================================
+
+And, if multiple agents involved, write who does what in the summary.
+
+---
+
 ## Scope
 
 These rules apply to the entire `pr_fuyutsuki` repository.
@@ -19,7 +56,6 @@ Authentication: Laravel Fortify
 Authentication Security: Session auth, 2FA, passkeys (WebAuthn)
 Frontend: Svelte 5, TypeScript 5, Inertia.js 3, Tailwind CSS 4, Vite 8 + Vite+, Lucide Svelte
 Automated testing: PHPUnit, Playwraight (fallback use Puppeteer)
-
 
 ---
 
@@ -168,11 +204,11 @@ Do not remove existing accessibility behavior.
 
 Preserve relevant:
 
-* ARIA attributes
-* keyboard interaction
-* focus management
-* semantic elements
-* screen-reader helpers
+- ARIA attributes
+- keyboard interaction
+- focus management
+- semantic elements
+- screen-reader helpers
 
 Icon-only interactive controls must have an accessible name.
 
@@ -186,26 +222,26 @@ Preserve Inertia navigation accessibility and visible focus indicators.
 
 General Principles
 
-* Follow secure-by-default design.
-* Apply least privilege to users, services, database roles, containers, tokens, and infrastructure.
-* Deny access by default unless authorization is explicitly granted.
-* Treat all external input as untrusted.
-* Never rely on frontend checks as a security boundary.
-* Prefer framework-provided security mechanisms over custom implementations.
-* Do not implement custom cryptography, session management, password hashing, CSRF protection, or authentication protocols unless explicitly required.
+- Follow secure-by-default design.
+- Apply least privilege to users, services, database roles, containers, tokens, and infrastructure.
+- Deny access by default unless authorization is explicitly granted.
+- Treat all external input as untrusted.
+- Never rely on frontend checks as a security boundary.
+- Prefer framework-provided security mechanisms over custom implementations.
+- Do not implement custom cryptography, session management, password hashing, CSRF protection, or authentication protocols unless explicitly required.
 
 Authentication
 
 Fuyutsuki uses server-side session authentication.
 
-* Authentication must be enforced by Laravel.
-* Do not store authentication tokens in localStorage or sessionStorage.
-* Regenerate the session ID after successful authentication.
-* Do not expose session identifiers to frontend JavaScript.
-* Production cookies must use appropriate Secure, HttpOnly, and SameSite settings.
-* Authentication endpoints must use rate limiting.
-* Passwords must use Laravel-supported password hashing APIs.
-* Never store or log plaintext passwords.
+- Authentication must be enforced by Laravel.
+- Do not store authentication tokens in localStorage or sessionStorage.
+- Regenerate the session ID after successful authentication.
+- Do not expose session identifiers to frontend JavaScript.
+- Production cookies must use appropriate Secure, HttpOnly, and SameSite settings.
+- Authentication endpoints must use rate limiting.
+- Passwords must use Laravel-supported password hashing APIs.
+- Never store or log plaintext passwords.
 
 ---
 
@@ -229,11 +265,11 @@ Avoid importing large dependencies globally when only one route or feature needs
 
 Prefer feature-level or route-level loading for heavy functionality such as:
 
-* editors
-* charts
-* large table libraries
-* search engines
-* rarely used utilities
+- editors
+- charts
+- large table libraries
+- search engines
+- rarely used utilities
 
 A Vite chunk-size warning is not automatically a build failure.
 
@@ -257,10 +293,10 @@ Do not add dependencies when existing project functionality can reasonably solve
 
 When a new dependency is required:
 
-* verify that it is compatible with the current stack
-* prefer actively maintained packages
-* keep its usage scoped
-* avoid overlapping libraries providing the same purpose
+- verify that it is compatible with the current stack
+- prefer actively maintained packages
+- keep its usage scoped
+- avoid overlapping libraries providing the same purpose
 
 Use the package manager rather than manually editing dependency lock data.
 
@@ -279,13 +315,13 @@ npm run build
 
 A task is not complete if it introduces:
 
-* TypeScript errors
-* Svelte errors
-* production build failures
-* unintended route changes
-* unintended responsive regressions
-* broken accessibility behavior
-* exposed secrets
+- TypeScript errors
+- Svelte errors
+- production build failures
+- unintended route changes
+- unintended responsive regressions
+- broken accessibility behavior
+- exposed secrets
 
 For changes that specifically depend on production runtime behavior, use the existing preview workflow when useful.
 
@@ -296,17 +332,21 @@ Validate the affected area rather than performing unrelated repository-wide refa
 ## Multi-Agent Collaboration Policy
 
 ### Roles
+
 - Main Codex: coordinator and final decision-maker.
 - developer: implements approved changes.
 - code_reviewer: reviews correctness and maintainability.
 - security_reviewer: reviews security-sensitive changes.
+
 ## Multi-Agent Execution Policy
 
 ### Coordinator
+
 Main Codex owns task scope, delegation,
 integration, verification, and final reporting.
 
 ### Delegation
+
 - Trivial changes: Main Codex works directly.
 - Complex implementation: Delegate to Developer.
 - Significant changes: Request Code Reviewer.
@@ -315,6 +355,7 @@ integration, verification, and final reporting.
 - Do not spawn agents merely to satisfy a workflow.
 
 ### Collaboration
+
 - Assign explicit objectives and file ownership.
 - Avoid simultaneous edits to the same files.
 - Reviewers remain read-only.
@@ -322,6 +363,7 @@ integration, verification, and final reporting.
 - Main Codex resolves conflicting recommendations.
 
 ### Verification
+
 - Test changed behavior before requesting reviews.
 - Reviewers identify reproducible problems.
 - Fix confirmed issues, then rerun relevant checks.
@@ -329,12 +371,13 @@ integration, verification, and final reporting.
 - Do not declare completion based on agent consensus.
 
 ### Safety
+
 - Never commit, merge, deploy, or modify secrets
   without explicit authorization.
 - Never execute destructive operations automatically.
 - Respect existing security and architecture contracts.
 
---- 
+---
 
 ## Task Completion
 
@@ -350,11 +393,12 @@ Do not claim something was tested if it was not tested.
 
 Do not create unrelated documentation, refactors, migrations, or cleanup unless requested.
 
---- 
+---
 
 ## Project MVP
 
 This project should met following criteria:
+
 1. App should able to be installed directly in VPS or using platform sevices (like Coolify).
 2. Security is top priority and app should follow OSWAP rules.
 3. Goals for this project configurable RBAC, flexible System configuration, able to add business feature.

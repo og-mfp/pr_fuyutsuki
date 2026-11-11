@@ -8,6 +8,7 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
 
@@ -27,6 +28,21 @@ class PasswordResetTest extends TestCase
         $response = $this->get(route('password.request'));
 
         $response->assertOk();
+    }
+
+    public function test_reset_link_and_submission_endpoints_have_independent_ip_limits(): void
+    {
+        RateLimiter::clear('password-reset-link|127.0.0.1');
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->post(route('password.email'), ['email' => 'invalid@example.com']);
+        }
+        $this->post(route('password.email'), ['email' => 'invalid@example.com'])->assertTooManyRequests();
+
+        RateLimiter::clear('password-reset-submit|127.0.0.1');
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $this->post(route('password.update'), [])->assertSessionHasErrors();
+        }
+        $this->post(route('password.update'), [])->assertTooManyRequests();
     }
 
     public function test_reset_password_link_can_be_requested()

@@ -112,6 +112,10 @@ class FortifyServiceProvider extends ServiceProvider
      */
     private function configureRateLimiting(): void
     {
+        RateLimiter::for('registration', fn (Request $request) => Limit::perMinute(5)->by((string) $request->ip()));
+        RateLimiter::for('password-reset-link', fn (Request $request) => Limit::perMinute(5)->by((string) $request->ip()));
+        RateLimiter::for('password-reset-submit', fn (Request $request) => Limit::perMinute(10)->by((string) $request->ip()));
+
         RateLimiter::for('two-factor', function (Request $request) {
             return Limit::perMinute(5)->by(app(RiskCounterService::class)->key('two-factor', (string) $request->session()->get('login.id')));
         });

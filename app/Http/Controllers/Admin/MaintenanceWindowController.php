@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\DiagEvent;
 use App\Models\MaintenanceWindow;
 use App\Services\ApplicationHealthService;
 use App\Services\MaintenanceManagementService;
@@ -48,6 +49,13 @@ class MaintenanceWindowController extends Controller
 
         return Inertia::render('admin/Maintenance', [
             'health' => app(ApplicationHealthService::class)->snapshot(),
+            'diagnosticEvents' => DiagEvent::query()->latest('occured_at')->limit(25)->get([
+                'reference_id', 'error_code', 'http_status', 'severity', 'route_name',
+                'exception_class', 'summary', 'user_id', 'occured_at',
+            ])->map(fn (DiagEvent $event) => [
+                ...$event->only(['reference_id', 'error_code', 'http_status', 'severity', 'route_name', 'exception_class', 'summary', 'user_id']),
+                'occured_at' => $event->occured_at->timezone($timezone)->format($dateTimeFormat),
+            ]),
             'settings' => app(SettingsService::class)->category('health_maintenance'),
             'windows' => $windows,
             'filters' => ['search' => $search, 'sort' => $sort, 'direction' => $direction],
@@ -72,7 +80,7 @@ class MaintenanceWindowController extends Controller
                 'operator' => $reconciliation->operator_identifier ?? $reconciliation->reconciler->name ?? 'CLI operator not identified',
             ] : null,
             'next' => $next ? ['title' => $next->title, 'scheduled_start_at' => $next->scheduled_start_at->timezone($timezone)->format($dateTimeFormat)] : null,
-            'lastCompleted' => MaintenanceWindow::where('status', 'completed')->latest('ended_at')->value('ended_at')?->timezone($timezone)->format($dateTimeFormat),
+            'lastCompleted' => MaintenanceWindow::where('status', 'completed')->latest('ended_at')->first()?->ended_at?->timezone($timezone)->format($dateTimeFormat),
             'historyCount' => MaintenanceWindow::whereIn('status', ['completed', 'cancelled', 'failed'])->count(),
         ]);
     }
