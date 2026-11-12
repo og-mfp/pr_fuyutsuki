@@ -207,3 +207,38 @@ test('table controls and preserved application pages render', async ({
         );
     }
 });
+
+test('tabs show the selected state and place horizontal content below the list', async ({
+    page,
+}) => {
+    await page.goto('/admin/ui/tabs');
+    const list = page.getByRole('tablist', { name: 'Project sections' });
+    const overview = list.getByRole('tab', { name: 'Overview' });
+    const analytics = list.getByRole('tab', { name: 'Analytics' });
+    await expect(overview).toHaveAttribute('data-state', 'active');
+    const panel = page.getByRole('tabpanel', { name: 'Overview' });
+    expect((await panel.boundingBox())!.y).toBeGreaterThan(
+        (await list.boundingBox())!.y,
+    );
+    await overview.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(analytics).toHaveAttribute('data-state', 'active');
+    await expect(
+        page.getByRole('tabpanel', { name: 'Analytics' }),
+    ).toBeVisible();
+    const line = page
+        .getByRole('tablist', { name: 'Reports' })
+        .getByRole('tab', { name: 'Overview' });
+    await expect
+        .poll(() =>
+            line.evaluate(
+                (element) => getComputedStyle(element, '::after').opacity,
+            ),
+        )
+        .toBe('1');
+    expect(
+        await analytics.evaluate(
+            (element) => getComputedStyle(element).backgroundColor,
+        ),
+    ).not.toBe('rgba(0, 0, 0, 0)');
+});

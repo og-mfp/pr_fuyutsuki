@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Form, page } from "@inertiajs/svelte";
+    import { Form, page, router } from "@inertiajs/svelte";
     import {
         columnFilteringFeature,
         columnVisibilityFeature,
@@ -28,25 +28,26 @@
     } from "@/components/ui/dialog";
     import { can } from "@/lib/can";
     import {
+        index,
         store,
         update,
         destroy,
     } from "@/routes/admin/groups";
 
-    type Permission = { id: number; slug: string; name: string };
-    type Role = { id: number; name: string; slug: string; permissions: Permission[] };
     type Group = {
         id: number;
         name: string;
         slug: string;
         description: string | null;
-        permissions: Permission[];
-        roles: Role[];
-        users?: { id: number; name: string }[];
+        permissions: string[];
+        users_count?: number;
     };
     let {
-        groups,
-    }: { groups: Group[] } = $props();
+        groups, filters,
+    }: { groups: { data: Group[]; current_page: number; last_page: number; per_page: number; total: number }; filters: { search: string; sort: string; direction: "asc" | "desc" } } = $props();
+    function visit(changes: Record<string, string | number>) {
+        router.get(index.url(), { ...filters, page: 1, ...changes }, { replace: true, preserveState: true, preserveScroll: true });
+    }
     const abilities = $derived(page.props.auth.user.permissions);
     let createOpen = $state(false);
     const features = tableFeatures({
@@ -72,17 +73,13 @@
         {
             id: "users",
             accessorFn: (group) =>
-                group.users
-                    ? group.users.map((user) => user.name).join(", ") || "None"
-                    : "Restricted",
+                group.users_count === undefined ? "Restricted" : String(group.users_count),
             header: "Users",
         },
         {
             id: "permissions",
             accessorFn: (group) =>
-                group.permissions
-                    .map((permission) => permission.name)
-                    .join(", ") || "None",
+                group.permissions.join(", ") || "None",
             header: "Permissions",
         },
         {
@@ -96,7 +93,7 @@
         features,
         columns,
         get data() {
-            return groups;
+            return groups.data;
         },
         getRowId: (group) => String(group.id),
         initialState: { pagination: { pageIndex: 0, pageSize: 10 } },
@@ -157,6 +154,7 @@
 
     <DataTable
         {table}
+        server={{ currentPage: groups.current_page, lastPage: groups.last_page, perPage: groups.per_page, total: groups.total, ...filters, sortableColumns: ["name", "slug", "description"], onSearch: (search) => visit({ search }), onPageChange: (page) => visit({ page }), onSort: (sort) => visit({ sort, direction: filters.sort === sort && filters.direction === "asc" ? "desc" : "asc" }) }}
         emptyMessage="No groups found."
         filterColumn="name"
         filterLabel="Search groups"

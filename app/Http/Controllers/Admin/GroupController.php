@@ -20,16 +20,29 @@ use Inertia\Response;
 
 class GroupController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
         Gate::authorize('viewAny', Group::class);
 
+        $search = $request->string('search')->toString();
+        $sort = in_array($request->query('sort'), ['name', 'slug', 'description'], true) ? $request->query('sort') : 'name';
+        $direction = $request->query('direction') === 'desc' ? 'desc' : 'asc';
+        $query = Group::query()->select(['id', 'name', 'slug', 'description'])
+            ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
+                ->where('name', 'ilike', "%{$search}%")->orWhere('slug', 'ilike', "%{$search}%")->orWhere('description', 'ilike', "%{$search}%")))
+            ->with('roles.permissions:id,name,slug');
+        if (Gate::allows('viewAny', User::class)) {
+            $query->withCount('users');
+        }
+
         return Inertia::render('admin/Groups', [
-            'groups' => Group::with(Gate::allows('viewAny', User::class)
-                ? ['roles.permissions:id,name,slug', 'users:id,name']
-                : ['roles.permissions:id,name,slug'])->orderBy('name')->get()
-                ->each(fn (Group $group) => $group->setRelation('permissions', $group->roles->flatMap->permissions->unique('id')->values())),
-            'permissions' => Permission::orderBy('slug')->get(['id', 'name', 'slug']),
+            'groups' => $query->orderBy($sort, $direction)->orderBy('id')->paginate(10)->withQueryString()
+                ->through(fn (Group $group) => [
+                    ...$group->only(['id', 'name', 'slug', 'description']),
+                    ...($group->users_count !== null ? ['users_count' => $group->users_count] : []),
+                    'permissions' => $group->roles->flatMap->permissions->unique('id')->pluck('name')->values(),
+                ]),
+            'filters' => compact('search', 'sort', 'direction'),
         ]);
     }
 

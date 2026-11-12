@@ -285,12 +285,12 @@ class RoleBasedAccessTest extends TestCase
 
         $this->actingAs($this->admin(['groups.view']))->get(route('admin.groups.index'))
             ->assertOk()->assertInertia(fn ($page) => $page
-            ->component('admin/Groups')->where('groups.0.id', $group->id)->missing('groups.0.users'));
+            ->component('admin/Groups')->where('groups.data.0.id', $group->id)->missing('groups.data.0.users_count')->missing('permissions'));
 
         $this->actingAs($this->admin(['groups.view', 'users.view']))->get(route('admin.groups.index'))
             ->assertOk()->assertInertia(fn ($page) => $page
-            ->where('groups.0.id', $group->id)->where('groups.0.users.0.name', $member->name)
-            ->missing('groups.0.users.0.email'));
+            ->where('groups.data.0.id', $group->id)->where('groups.data.0.users_count', 1)
+            ->missing('groups.data.0.users')->missing('groups.data.0.roles'));
     }
 
     public function test_group_detail_requires_group_view_and_protects_member_information(): void
@@ -559,7 +559,7 @@ class RoleBasedAccessTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.groups.index'))
             ->assertOk()->assertInertia(fn ($page) => $page->component('admin/Groups')
-                ->where('groups', fn ($groups) => collect($groups)->contains(fn ($item) => $item['id'] === $group->id && array_key_exists('roles', $item))));
+                ->where('groups.data', fn ($groups) => collect($groups)->contains(fn ($item) => $item['id'] === $group->id && array_key_exists('permissions', $item))));
         $this->get(route('admin.users.show', $user))
             ->assertOk()->assertInertia(fn ($page) => $page->component('admin/UserDetail')->where('user.id', $user->id)->missing('user.password')->missing('user.remember_token'));
     }

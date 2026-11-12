@@ -10,28 +10,31 @@ const pages = import.meta.glob<{
 const layouts = new Map<string, (typeof AppLayout)[]>();
 
 async function resolve(name: string) {
-    const page = await pages[`./pages/${name}.svelte`]?.();
+    const loadPage = pages[`./pages/${name}.svelte`];
 
-    if (!page) {
+    if (!loadPage) {
         throw new Error(`Page not found: ${name}`);
     }
 
-    if (name.startsWith('errors/')) {
-        layouts.set(name, []);
-    } else if (name.startsWith('auth/') || name.startsWith('setup/')) {
-        layouts.set(name, [
-            (await import('@/layouts/AuthLayout.svelte')).default,
-        ]);
-    } else if (name.startsWith('settings/')) {
-        layouts.set(name, [
-            (await import('@/layouts/AppLayout.svelte')).default,
-            (await import('@/layouts/settings/Layout.svelte')).default,
-        ]);
-    } else {
-        layouts.set(name, [
-            (await import('@/layouts/AppLayout.svelte')).default,
-        ]);
-    }
+    const layoutImports = name.startsWith('errors/')
+        ? []
+        : name.startsWith('auth/') || name.startsWith('setup/')
+          ? [import('@/layouts/AuthLayout.svelte')]
+          : name.startsWith('settings/')
+            ? [
+                  import('@/layouts/AppLayout.svelte'),
+                  import('@/layouts/settings/Layout.svelte'),
+              ]
+            : [import('@/layouts/AppLayout.svelte')];
+
+    const [page, loadedLayouts] = await Promise.all([
+        loadPage(),
+        Promise.all(layoutImports),
+    ]);
+    layouts.set(
+        name,
+        loadedLayouts.map((layout) => layout.default),
+    );
 
     return page;
 }

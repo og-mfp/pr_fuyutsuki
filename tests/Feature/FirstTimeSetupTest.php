@@ -9,12 +9,34 @@ use App\Services\InstallationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class FirstTimeSetupTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_installation_readiness_checks_required_tables_in_one_query_without_caching(): void
+    {
+        $queries = [];
+        DB::listen(function ($query) use (&$queries): void {
+            $queries[] = $query->sql;
+        });
+
+        $installation = app(InstallationService::class);
+        $this->assertSame(InstallationStatus::NotInstalled, $installation->status());
+        $driver = DB::connection()->getDriverName();
+        if (in_array($driver, ['sqlite', 'pgsql'], true)) {
+            $catalog = $driver === 'sqlite' ? 'sqlite_master' : 'pg_class';
+            $schemaQueries = array_filter($queries, fn ($sql) => str_contains(strtolower($sql), $catalog));
+            // One readiness query and one check for the metadata marker.
+            $this->assertCount(2, $schemaQueries);
+        }
+
+        Schema::drop('role_permission');
+        $this->assertSame(InstallationStatus::Unknown, $installation->status());
+    }
 
     public function test_first_time_setup_creates_the_only_superuser(): void
     {

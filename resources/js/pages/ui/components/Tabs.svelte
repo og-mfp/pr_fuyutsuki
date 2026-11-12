@@ -20,6 +20,8 @@
         <Tabs.List aria-label="Project sections">
             <Tabs.Trigger value="overview">Overview</Tabs.Trigger>
             <Tabs.Trigger value="analytics">Analytics</Tabs.Trigger>
+            <Tabs.Trigger value="reports">Reports</Tabs.Trigger>
+            <Tabs.Trigger value="settings">Settings</Tabs.Trigger>
         </Tabs.List>
         <Tabs.Content value="overview">
             <Card.Root>
@@ -39,6 +41,8 @@
                 <Card.Content>Page views increased this month.</Card.Content>
             </Card.Root>
         </Tabs.Content>
+        <Tabs.Content value="reports"><Card.Root><Card.Header><Card.Title>Reports</Card.Title><Card.Description>View your project reports.</Card.Description></Card.Header><Card.Content>Your reports are ready.</Card.Content></Card.Root></Tabs.Content>
+        <Tabs.Content value="settings"><Card.Root><Card.Header><Card.Title>Settings</Card.Title><Card.Description>Manage your preferences.</Card.Description></Card.Header><Card.Content>Configure your project settings.</Card.Content></Card.Root></Tabs.Content>
     </Tabs.Root>
 </section>
 <section class="flex flex-col gap-2">
@@ -46,9 +50,11 @@
     <Tabs.Root value="overview">
         <Tabs.List variant="line" aria-label="Reports">
             <Tabs.Trigger value="overview">Overview</Tabs.Trigger>
+            <Tabs.Trigger value="analytics">Analytics</Tabs.Trigger>
             <Tabs.Trigger value="reports">Reports</Tabs.Trigger>
         </Tabs.List>
         <Tabs.Content value="overview">Overview of your reports.</Tabs.Content>
+        <Tabs.Content value="analytics">Track your report activity.</Tabs.Content>
         <Tabs.Content value="reports">Your reports are ready to view.</Tabs.Content>
     </Tabs.Root>
 </section>
@@ -98,6 +104,8 @@
                 <Tabs.List aria-label="Project sections">
                     <Tabs.Trigger value="overview">Overview</Tabs.Trigger>
                     <Tabs.Trigger value="analytics">Analytics</Tabs.Trigger>
+                    <Tabs.Trigger value="reports">Reports</Tabs.Trigger>
+                    <Tabs.Trigger value="settings">Settings</Tabs.Trigger>
                 </Tabs.List>
                 <Tabs.Content value="overview">
                     <Card.Root>
@@ -117,6 +125,12 @@
                         <Card.Content>Page views increased this month.</Card.Content>
                     </Card.Root>
                 </Tabs.Content>
+                <Tabs.Content value="reports">
+                    <Card.Root><Card.Header><Card.Title>Reports</Card.Title><Card.Description>View your project reports.</Card.Description></Card.Header><Card.Content>Your reports are ready.</Card.Content></Card.Root>
+                </Tabs.Content>
+                <Tabs.Content value="settings">
+                    <Card.Root><Card.Header><Card.Title>Settings</Card.Title><Card.Description>Manage your preferences.</Card.Description></Card.Header><Card.Content>Configure your project settings.</Card.Content></Card.Root>
+                </Tabs.Content>
             </Tabs.Root>
         </section>
         <section class="flex flex-col gap-2">
@@ -124,9 +138,11 @@
             <Tabs.Root value="overview">
                 <Tabs.List variant="line" aria-label="Reports">
                     <Tabs.Trigger value="overview">Overview</Tabs.Trigger>
+                    <Tabs.Trigger value="analytics">Analytics</Tabs.Trigger>
                     <Tabs.Trigger value="reports">Reports</Tabs.Trigger>
                 </Tabs.List>
                 <Tabs.Content value="overview">Overview of your reports.</Tabs.Content>
+                <Tabs.Content value="analytics">Track your report activity.</Tabs.Content>
                 <Tabs.Content value="reports">Your reports are ready to view.</Tabs.Content>
             </Tabs.Root>
         </section>

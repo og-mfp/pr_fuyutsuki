@@ -1,5 +1,6 @@
 <script lang="ts">
     import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
+    import { Button } from '@/components/ui/button';
 
     let { status, errorCode = null, referenceId = null }: { status: number; errorCode?: string | null; referenceId?: string | null } = $props();
 
@@ -41,9 +42,9 @@
             <a href="/" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
                 Return to the home page
             </a>
-            <button type="button" onclick={() => window.history.back()} class="inline-flex min-h-11 items-center justify-center rounded-lg border px-5 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+            <Button type="button" variant="outline" onclick={() => window.history.back()}>
                 Go back
-            </button>
+            </Button>
         </div>
     </section>
 </main>

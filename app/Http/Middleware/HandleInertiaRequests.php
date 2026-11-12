@@ -86,7 +86,7 @@ class HandleInertiaRequests extends Middleware
             'maintenanceAnnouncements' => $announcements,
             'branding' => $branding,
             'canRegister' => $canRegister,
-            'auth' => [
+            'auth' => fn () => [
                 'user' => $user ? [
                     'id' => $user->id,
                     'name' => $user->name,

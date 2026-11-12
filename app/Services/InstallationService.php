@@ -120,7 +120,20 @@ class InstallationService
     private function databaseReady(): bool
     {
         try {
-            DB::connection()->getPdo();
+            $connection = DB::connection();
+            $connection->getPdo();
+            $driver = $connection->getDriverName();
+
+            // Match Laravel's hasTable checks while avoiding one network round trip per table.
+            if (in_array($driver, ['pgsql', 'sqlite'], true)) {
+                $tables = array_map(fn (string $table): string => $connection->getTablePrefix().$table, self::REQUIRED_TABLES);
+                $placeholders = implode(', ', array_fill(0, count($tables), '?'));
+                $sql = $driver === 'pgsql'
+                    ? "select count(distinct c.relname) as aggregate from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = current_schema() and c.relkind in ('r', 'p') and c.relname in ($placeholders)"
+                    : "select count(distinct name) as aggregate from main.sqlite_master where type = 'table' and name in ($placeholders)";
+
+                return (int) $connection->selectFromWriteConnection($sql, $tables)[0]->aggregate === count($tables);
+            }
 
             return collect(self::REQUIRED_TABLES)
                 ->every(fn (string $table): bool => Schema::hasTable($table));
