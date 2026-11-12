@@ -1,5 +1,7 @@
 # Installation and deployment safety
 
+See the [environment variable reference](../environment-variables.md) for the purpose and usage of settings in `.env.example` and the Compose deployment.
+
 Fuyutsuki inspects installation state before exposing first-time setup:
 
 - `installed`: a user exists. A user always prevents reinstallation, even if a secondary marker is missing.
