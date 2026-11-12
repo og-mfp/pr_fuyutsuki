@@ -46,7 +46,7 @@ class AdminAccessGuard
             if ($excludedGroup) {
                 $query->whereKeyNot($excludedGroup->id);
             }
-            $query->whereHas('permissions', fn ($permissions) => $permissions->where('slug', 'admin.access'));
+            $query->whereHas('roles.permissions', fn ($permissions) => $permissions->where('slug', 'admin.access'));
         });
         if ($excludedUser) {
             $remaining->whereKeyNot($excludedUser->id);

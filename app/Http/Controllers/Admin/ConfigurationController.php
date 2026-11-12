@@ -46,7 +46,7 @@ class ConfigurationController extends Controller
         return Inertia::render('admin/Configuration', [
             'settings' => $values,
             'defaultRoleOptions' => Group::where('slug', '!=', 'owner')
-                ->whereDoesntHave('permissions')
+                ->whereDoesntHave('roles.permissions')
                 ->orderBy('name')
                 ->get(['name', 'slug']),
             'minimumPasswordLength' => app()->isProduction() ? 12 : 8,

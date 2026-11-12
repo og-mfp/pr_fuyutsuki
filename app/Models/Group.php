@@ -25,9 +25,15 @@ class Group extends Model
         return $this->belongsToMany(User::class);
     }
 
-    /** @return BelongsToMany<Permission, $this> */
-    public function permissions(): BelongsToMany
+    /** @return \Illuminate\Database\Eloquent\Relations\HasMany<Role, $this> */
+    public function roles(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
-        return $this->belongsToMany(Permission::class);
+        return $this->hasMany(Role::class);
     }
+
+    public function defaultRole(): Role
+    {
+        return $this->roles()->firstOrCreate(['slug' => 'default'], ['name' => 'Default']);
+    }
+
 }

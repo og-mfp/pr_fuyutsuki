@@ -53,7 +53,7 @@ class CreateNewUser implements CreatesNewUsers
                 $user->forceFill(['frozen_at' => now()])->save();
             }
             $group = Group::where('slug', $this->settings->get('users.default_role'))
-                ->whereNotIn('slug', ['owner'])->whereDoesntHave('permissions')->firstOrFail();
+                ->whereNotIn('slug', ['owner'])->whereDoesntHave('roles.permissions')->firstOrFail();
             $user->groups()->attach($group);
 
             return $user;

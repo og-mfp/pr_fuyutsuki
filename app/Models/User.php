@@ -70,7 +70,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function hasPermission(string $slug): bool
     {
         return ! $this->frozen_at && in_array($slug, Permission::catalogSlugs(), true)
-            && $this->groups()->whereHas('permissions', fn ($query) => $query->where('slug', $slug))->exists();
+            && $this->groups()->whereHas('roles.permissions', fn ($query) => $query->where('slug', $slug))->exists();
     }
 
     /** @return list<string> */
@@ -82,7 +82,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     /** @return list<string> */
     public function assignedPermissionSlugs(): array
     {
-        return array_values(Permission::query()->whereIn('slug', Permission::catalogSlugs())->whereHas('groups.users', fn ($query) => $query->whereKey($this->getKey()))
+        return array_values(Permission::query()->whereIn('slug', Permission::catalogSlugs())->whereHas('roles.group.users', fn ($query) => $query->whereKey($this->getKey()))
             ->distinct()->pluck('slug')->map(fn (string $slug): string => $slug)->all());
     }
 

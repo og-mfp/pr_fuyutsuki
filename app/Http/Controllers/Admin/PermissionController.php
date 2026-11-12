@@ -15,7 +15,8 @@ class PermissionController extends Controller
     {
         Gate::authorize('viewAny', Permission::class);
         $catalog = Config::array('permissions');
-        $permissions = Permission::with('groups:id,name')->orderBy('slug')->get();
+        $permissions = Permission::with('roles.group:id,name')->orderBy('slug')->get()
+            ->each(fn (Permission $permission) => $permission->setRelation('groups', $permission->roles->pluck('group')->filter()->unique('id')->values()));
 
         return Inertia::render('admin/Permissions', [
             'catalog' => $catalog,

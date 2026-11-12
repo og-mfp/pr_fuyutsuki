@@ -76,7 +76,7 @@ class ActivityAuditTest extends TestCase
         $access = Permission::firstOrCreate(['slug' => 'admin.access'], ['name' => 'Admin Access']);
         $view = Permission::firstOrCreate(['slug' => 'audit.view'], ['name' => 'Audit View']);
         $group = Group::create(['name' => 'Auditors', 'slug' => 'auditors']);
-        $group->permissions()->attach([$access->id, $view->id]);
+        $group->defaultRole()->permissions()->attach([$access->id, $view->id]);
         $user->groups()->attach($group);
         $this->actingAs($user)->get('/admin/activity-logs')->assertOk();
         $this->actingAs($user)->get('/admin/activity-logs?category=invalid')->assertSessionHasErrors('category');
@@ -86,7 +86,7 @@ class ActivityAuditTest extends TestCase
         $this->actingAs($user)->get("/admin/activity-logs/{$entry->id}")
             ->assertOk()->assertJsonMissing(['password' => 'hidden-secret']);
         $export = Permission::firstOrCreate(['slug' => 'audit.export'], ['name' => 'Audit Export']);
-        $group->permissions()->attach($export);
+        $group->defaultRole()->permissions()->attach($export);
         $csv = $this->actingAs($user)->get('/admin/activity-logs/export?subject=user&subject_id='.$user->id)
             ->assertOk()->streamedContent();
         $this->assertStringContainsString('Safe', $csv);
@@ -101,7 +101,7 @@ class ActivityAuditTest extends TestCase
         $access = Permission::firstOrCreate(['slug' => 'admin.access'], ['name' => 'Admin Access']);
         $view = Permission::firstOrCreate(['slug' => 'audit.view'], ['name' => 'Audit View']);
         $group = Group::create(['name' => 'Auditors', 'slug' => 'auditors']);
-        $group->permissions()->attach([$access->id, $view->id]);
+        $group->defaultRole()->permissions()->attach([$access->id, $view->id]);
         $admin->groups()->attach($group);
         $entry = activity('security')->event('login.risk.high')->performedOn($target)->causedByAnonymous()
             ->withProperties(['level' => 'high', 'score' => 82, 'signals' => ['unknown_device'], 'token' => 'secret'])
@@ -119,7 +119,7 @@ class ActivityAuditTest extends TestCase
     {
         $admin = User::factory()->create();
         $group = Group::create(['name' => 'Auditors', 'slug' => 'auditors']);
-        $group->permissions()->attach(Permission::whereIn('slug', ['admin.access', 'audit.export'])->pluck('id'));
+        $group->defaultRole()->permissions()->attach(Permission::whereIn('slug', ['admin.access', 'audit.export'])->pluck('id'));
         $admin->groups()->attach($group);
         $timestamp = now();
         foreach (array_chunk(array_fill(0, 10001, [
@@ -146,7 +146,7 @@ class ActivityAuditTest extends TestCase
         $access = Permission::firstOrCreate(['slug' => 'admin.access'], ['name' => 'Admin Access']);
         $users = Permission::firstOrCreate(['slug' => 'users.view'], ['name' => 'Users View']);
         $group = Group::create(['name' => 'User Investigators', 'slug' => 'user-investigators']);
-        $group->permissions()->attach([$access->id, $users->id]);
+        $group->defaultRole()->permissions()->attach([$access->id, $users->id]);
         $admin->groups()->attach($group);
         activity('security')->event('login.risk.high')->performedOn($target)->causedByAnonymous()
             ->withProperties(['level' => 'high', 'score' => 90])->log('login.risk.high');

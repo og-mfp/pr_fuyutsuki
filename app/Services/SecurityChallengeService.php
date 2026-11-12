@@ -210,7 +210,7 @@ class SecurityChallengeService
         }
         try {
             $admins = User::whereKeyNot($user->id)->whereNull('frozen_at')
-                ->whereHas('groups.permissions', fn ($query) => $query->where('slug', 'admin.access'))->get();
+                ->whereHas('groups.roles.permissions', fn ($query) => $query->where('slug', 'admin.access'))->get();
             if ($admins->isEmpty()) {
                 $ownerId = DB::table('installation_metadata')->where('id', 1)->value('owner_id');
                 $admins = User::whereKeyNot($user->id)->whereKey($ownerId)->whereNull('frozen_at')->get();

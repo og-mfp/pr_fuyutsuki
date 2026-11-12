@@ -18,7 +18,7 @@ class AdminUserSecurityTest extends TestCase
     {
         $user = User::factory()->create();
         $group = Group::create(['name' => 'Manager', 'slug' => 'manager-'.$user->id]);
-        $group->permissions()->sync(Permission::whereIn('slug', $canUpdate
+        $group->defaultRole()->permissions()->sync(Permission::whereIn('slug', $canUpdate
             ? ['admin.access', 'users.update'] : ['admin.access'])->pluck('id'));
         $user->groups()->attach($group);
 

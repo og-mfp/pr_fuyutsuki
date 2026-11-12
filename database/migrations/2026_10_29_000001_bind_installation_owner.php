@@ -26,7 +26,8 @@ return new class extends Migration
         }
         $existingOwnerGroup = DB::table('groups')->where('slug', 'owner')->value('id');
         if ($existingOwnerGroup && (DB::table('group_user')->where('group_id', $existingOwnerGroup)->exists()
-            || DB::table('group_permission')->where('group_id', $existingOwnerGroup)->exists())) {
+            || (Schema::hasTable('group_permission') && DB::table('group_permission')->where('group_id', $existingOwnerGroup)->exists())
+            || (Schema::hasTable('rbac_roles') && DB::table('rbac_roles')->where('group_id', $existingOwnerGroup)->exists()))) {
             throw new RuntimeException('Cannot reserve the owner role: an existing owner group has assignments.');
         }
 
@@ -57,8 +58,15 @@ return new class extends Migration
         Cache::forget('app-setting:users.default_role');
         DB::table('groups')->insertOrIgnore(['name' => 'Owner', 'slug' => 'owner', 'created_at' => now(), 'updated_at' => now()]);
         $ownerGroupId = DB::table('groups')->where('slug', 'owner')->value('id');
-        foreach ($permissionIds as $permissionId) {
-            DB::table('group_permission')->insertOrIgnore(['group_id' => $ownerGroupId, 'permission_id' => $permissionId]);
+        if (Schema::hasTable('rbac_roles')) {
+            $roleId = DB::table('rbac_roles')->insertGetId(['group_id' => $ownerGroupId, 'name' => 'Default', 'slug' => 'default', 'created_at' => now(), 'updated_at' => now()]);
+            foreach ($permissionIds as $permissionId) {
+                DB::table('role_permission')->insertOrIgnore(['role_id' => $roleId, 'permission_id' => $permissionId]);
+            }
+        } else {
+            foreach ($permissionIds as $permissionId) {
+                DB::table('group_permission')->insertOrIgnore(['group_id' => $ownerGroupId, 'permission_id' => $permissionId]);
+            }
         }
         if ($metadata->isNotEmpty()) {
             $ownerId = DB::table('installation_metadata')->value('owner_id');
@@ -96,7 +104,11 @@ return new class extends Migration
         if (DB::table('group_user')->where('group_id', $newId)->exists()) {
             throw new RuntimeException("Cannot rename {$oldSlug}: the target role {$newSlug} already has users.");
         }
-        foreach (['group_user' => 'user_id', 'group_permission' => 'permission_id'] as $table => $foreignKey) {
+        $pivots = ['group_user' => 'user_id'];
+        if (Schema::hasTable('group_permission')) {
+            $pivots['group_permission'] = 'permission_id';
+        }
+        foreach ($pivots as $table => $foreignKey) {
             $rows = DB::table($table)->where('group_id', $oldId)->pluck($foreignKey);
             foreach ($rows as $id) {
                 DB::table($table)->insertOrIgnore(['group_id' => $newId, $foreignKey => $id]);

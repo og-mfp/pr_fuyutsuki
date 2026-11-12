@@ -19,7 +19,8 @@ class InstallationService
         'groups',
         'permissions',
         'group_user',
-        'group_permission',
+        'rbac_roles',
+        'role_permission',
         'installation_metadata',
     ];
 
@@ -61,7 +62,7 @@ class InstallationService
         try {
             $accessReady = $databaseReady && Group::query()
                 ->where('slug', 'owner')
-                ->whereHas('permissions', fn ($query) => $query->where('slug', 'admin.access'))
+                ->whereHas('roles.permissions', fn ($query) => $query->where('slug', 'admin.access'))
                 ->exists();
         } catch (Throwable) {
             $accessReady = false;

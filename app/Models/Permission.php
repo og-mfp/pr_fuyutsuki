@@ -38,9 +38,9 @@ class Permission extends Model
         return $slugs;
     }
 
-    /** @return BelongsToMany<Group, $this> */
-    public function groups(): BelongsToMany
+    /** @return BelongsToMany<Role, $this> */
+    public function roles(): BelongsToMany
     {
-        return $this->belongsToMany(Group::class);
+        return $this->belongsToMany(Role::class, 'role_permission');
     }
 }

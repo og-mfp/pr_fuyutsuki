@@ -16,7 +16,6 @@
     import AppHead from "@/components/AppHead.svelte";
     import InputError from "@/components/InputError.svelte";
     import { Button } from "@/components/ui/button";
-    import { Checkbox } from "@/components/ui/checkbox";
     import DataTable from "@/components/shared/DataTable.svelte";
     import PageHeader from "@/components/shared/PageHeader.svelte";
     import FormField from "@/components/shared/FormField.svelte";
@@ -27,38 +26,29 @@
         DialogTitle,
         DialogTrigger,
     } from "@/components/ui/dialog";
-    import * as ScrollArea from "@/components/ui/scroll-area";
     import { can } from "@/lib/can";
     import {
         store,
         update,
         destroy,
-        permissions as groupPermissions,
     } from "@/routes/admin/groups";
 
     type Permission = { id: number; slug: string; name: string };
+    type Role = { id: number; name: string; slug: string; permissions: Permission[] };
     type Group = {
         id: number;
         name: string;
         slug: string;
         description: string | null;
         permissions: Permission[];
+        roles: Role[];
         users?: { id: number; name: string }[];
     };
     let {
         groups,
-        permissions,
-    }: { groups: Group[]; permissions: Permission[] } = $props();
+    }: { groups: Group[] } = $props();
     const abilities = $derived(page.props.auth.user.permissions);
     let createOpen = $state(false);
-    const permissionDomains = $derived(
-        Object.entries(
-            Object.groupBy(
-                permissions,
-                (permission) => permission.slug.split(".")[0],
-            ),
-        ),
-    );
     const features = tableFeatures({
         columnFilteringFeature,
         filteredRowModel: createFilteredRowModel(),
@@ -189,8 +179,9 @@
         {#snippet cell(cell)}
             {@const group = cell.row.original}
             {#if cell.column.id === "actions"}<div
-                    class="flex justify-end gap-2"
+                    class="flex flex-wrap justify-end gap-2"
                 >
+                    <a href={`/admin/groups/${group.id}`} class="inline-flex items-center rounded-md border px-3 text-sm">Details</a>
                     {#if group.slug !== "owner" && can(abilities, "groups.update")}
                         <Dialog>
                             <DialogTrigger
@@ -237,98 +228,6 @@
                                         >
                                     {/snippet}
                                 </Form>
-                            </DialogContent>
-                        </Dialog>
-                    {/if}
-                    {#if group.slug !== "owner" && can(abilities, "permissions.assign")}
-                        <Dialog>
-                            <DialogTrigger
-                                >{#snippet child({ props })}<Button
-                                        {...props}
-                                        variant="outline"
-                                        size="sm">Permissions</Button
-                                    >{/snippet}</DialogTrigger
-                            >
-                            <DialogContent
-                                class="max-h-[90vh] overflow-hidden sm:max-w-2xl"
-                            >
-                                <ScrollArea.Root
-                                    viewportClass="max-h-[calc(90vh-2rem)]"
-                                >
-                                    <DialogTitle
-                                        >{group.name} permissions</DialogTitle
-                                    >
-                                    <Form
-                                        {...groupPermissions.form(group.id)}
-                                        class="space-y-3"
-                                    >
-                                        {#snippet children({
-                                            errors,
-                                            processing,
-                                        })}
-                                            {#each permissionDomains as [domain, entries]}
-                                                <fieldset
-                                                    class="rounded border p-3"
-                                                >
-                                                    <legend
-                                                        class="font-medium capitalize"
-                                                        >{domain}</legend
-                                                    >
-                                                    <div
-                                                        class="grid gap-2 sm:grid-cols-2"
-                                                    >
-                                                        {#each entries ?? [] as permission}
-                                                            <label
-                                                                class="flex items-center gap-2"
-                                                                ><Checkbox
-                                                                    name="permissions[]"
-                                                                    value={String(
-                                                                        permission.id,
-                                                                    )}
-                                                                    disabled={!can(
-                                                                        abilities,
-                                                                        permission.slug,
-                                                                    )}
-                                                                    checked={group.permissions.some(
-                                                                        (
-                                                                            assigned,
-                                                                        ) =>
-                                                                            assigned.id ===
-                                                                            permission.id,
-                                                                    )}
-                                                                />
-                                                                {permission.name}{!can(
-                                                                    abilities,
-                                                                    permission.slug,
-                                                                )
-                                                                    ? " (restricted)"
-                                                                    : ""}</label
-                                                            >
-                                                            {#if !can(abilities, permission.slug) && group.permissions.some((assigned) => assigned.id === permission.id)}
-                                                                <input
-                                                                    type="hidden"
-                                                                    name="permissions[]"
-                                                                    value={permission.id}
-                                                                />
-                                                            {/if}
-                                                        {/each}
-                                                    </div>
-                                                </fieldset>
-                                            {/each}
-                                            <InputError
-                                                message={errors.permissions}
-                                            />
-                                            <InputError
-                                                message={errors.groups}
-                                            />
-                                            <Button
-                                                type="submit"
-                                                disabled={processing}
-                                                >Save permissions</Button
-                                            >
-                                        {/snippet}
-                                    </Form>
-                                </ScrollArea.Root>
                             </DialogContent>
                         </Dialog>
                     {/if}

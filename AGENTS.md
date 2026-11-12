@@ -1,42 +1,5 @@
 # Project Ovenoz UI — Codex Rules
 
-## To All Agents
-
-After you do the action, please create actions summary in /docs/summary, each day must have 1 md file with the title of date (YYYY-MM-DD), containing agents writing actions, review, result in that md. all action that ordered by creator should be documented in 1 md file of each day. The summary should be detailed and describe in tabular (not all use tabular, but if something technical or complex, use it). The template as follows:
-
-======= [Timestamp] | model-of-the-agent, reasoning-level, token-usage =======
-(if multiple agent involved:)
-======= [Timestamp] | token-usage =======
-List of Agents:
-
-- agent-1 : model-of-the-agent, reasoning-level, job-desc
-- agent-2 : model-of-the-agent, reasoning-level, job-desc
-- and so on...
-  (end_if)
-
-Title: chat-agent-title
-
-Goals: (if goals is not set up, write "-")
-what-creator-tells-chat
-
-1. doing_what
-2. doing_what
-
-Plans: (if plan is not set up, write "-")
-what-creator-tells-you
-
-1. doing_what
-2. doing_what
-
-Solution summary:
-your_summary
-
-==============================================================================
-
-And, if multiple agents involved, write who does what in the summary.
-
----
-
 ## Scope
 
 These rules apply to the entire `pr_fuyutsuki` repository.
@@ -402,3 +365,41 @@ This project should met following criteria:
 1. App should able to be installed directly in VPS or using platform sevices (like Coolify).
 2. Security is top priority and app should follow OSWAP rules.
 3. Goals for this project configurable RBAC, flexible System configuration, able to add business feature.
+
+
+---
+
+## To All Agents
+
+After you do the action, please create actions summary in /docs/summary, each day must have 1 md file with the title of date (YYYY-MM-DD), containing agents writing actions, review, result in that md. all action that ordered by creator should be documented in 1 md file of each day. The summary should be detailed and describe in tabular (not all use tabular, but if something technical or complex, use it). The template as follows:
+
+======= [Timestamp] | model-of-the-agent, reasoning-level, token-usage =======
+(if multiple agent involved:)
+======= [Timestamp] | token-usage =======
+List of Agents:
+
+- agent-1 : model-of-the-agent, reasoning-level, job-desc
+- agent-2 : model-of-the-agent, reasoning-level, job-desc
+- and so on...
+  (end_if)
+
+Title: chat-agent-title
+
+Goals: (if goals is not set up, write "-")
+what-creator-tells-chat
+
+1. doing_what
+2. doing_what
+
+Plans: (if plan is not set up, write "-")
+what-creator-tells-you
+
+1. doing_what
+2. doing_what
+
+Solution summary:
+your_summary
+
+And, if multiple agents involved, write who does what in the summary.
+
+---

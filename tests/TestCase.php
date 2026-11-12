@@ -49,7 +49,7 @@ abstract class TestCase extends BaseTestCase
     {
         $user = User::factory()->create();
         $group = Group::create(['name' => 'Test access', 'slug' => 'test-access-'.$user->id]);
-        $group->permissions()->attach(Permission::whereIn('slug', Permission::catalogSlugs())->pluck('id'));
+        $group->defaultRole()->permissions()->attach(Permission::whereIn('slug', Permission::catalogSlugs())->pluck('id'));
         $user->groups()->attach($group);
 
         return $user;

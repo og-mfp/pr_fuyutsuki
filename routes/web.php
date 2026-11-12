@@ -92,6 +92,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->middleware('can:manage-system-settings')->middleware('throttle:5,1')->name('configuration.test-notification');
         Route::post('configuration/emergency', [ConfigurationController::class, 'emergency'])
             ->middleware(['can:manage-system-settings', 'throttle:5,1'])->name('configuration.emergency');
+        Route::get('users/{user}', [UserController::class, 'show'])->name('users.show');
         Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::post('users/{user}/password-reset', [UserController::class, 'sendPasswordReset'])
             ->middleware('throttle:6,1')->name('users.password-reset');
@@ -99,8 +100,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->middleware('throttle:6,1')->name('users.verify-email');
         Route::put('users/{user}/freeze', [UserController::class, 'freeze'])->name('users.freeze');
         Route::delete('users/{user}/freeze', [UserController::class, 'unfreeze'])->name('users.unfreeze');
-        Route::resource('groups', GroupController::class)->only(['index', 'store', 'update', 'destroy']);
-        Route::put('groups/{group}/permissions', [GroupController::class, 'syncPermissions'])->name('groups.permissions');
+        Route::resource('groups', GroupController::class)->only(['index', 'show', 'store', 'update', 'destroy']);
+        Route::post('groups/{group}/roles', [GroupController::class, 'storeRole'])->name('groups.roles.store');
+        Route::put('groups/{group}/roles/{role}/permissions', [GroupController::class, 'syncRolePermissions'])->name('groups.roles.permissions');
+        Route::delete('groups/{group}/roles/{role}', [GroupController::class, 'destroyRole'])->name('groups.roles.destroy');
         Route::get('permissions', [PermissionController::class, 'index'])->name('permissions.index');
         Route::get('activity-logs/export', [ActivityLogController::class, 'export'])->name('activity-logs.export');
         Route::get('activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');

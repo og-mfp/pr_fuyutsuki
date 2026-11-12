@@ -7,22 +7,29 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use Tests\TestCase;
 
 class LegacyAccessMigrationTest extends TestCase
 {
     use RefreshDatabase;
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     public function test_existing_manage_access_grants_are_preserved(): void
     {
         $roleUser = User::factory()->create();
         $directUser = User::factory()->create();
 
         Schema::disableForeignKeyConstraints();
-        Schema::drop('group_permission');
-        Schema::drop('group_user');
-        Schema::drop('groups');
-        Schema::drop('permissions');
+        Schema::dropIfExists('role_permission');
+        Schema::dropIfExists('rbac_roles');
+        Schema::dropIfExists('roles');
+        Schema::dropIfExists('group_permission');
+        Schema::dropIfExists('group_user');
+        Schema::dropIfExists('groups');
+        Schema::dropIfExists('permissions');
         Schema::enableForeignKeyConstraints();
 
         Schema::create('permissions', function (Blueprint $table) {
@@ -60,6 +67,8 @@ class LegacyAccessMigrationTest extends TestCase
 
         $migration = require database_path('migrations/2026_10_07_000000_migrate_spatie_access.php');
         $migration->up();
+        $rolesMigration = require database_path('migrations/2026_11_12_000001_move_group_permissions_to_roles.php');
+        $rolesMigration->up();
 
         $this->assertTrue($roleUser->hasPermission('admin.access'));
         $this->assertTrue($directUser->hasPermission('admin.access'));

@@ -28,6 +28,30 @@ class UserController extends Controller
 {
     use ProfileValidationRules;
 
+    public function show(User $user): Response
+    {
+        Gate::authorize('viewAny', User::class);
+        $user->load(['groups.roles.permissions:id,name,slug']);
+        $user->loadCount(['trustedDevices']);
+
+        return Inertia::render('admin/UserDetail', [
+            'user' => $user->only(['id', 'name', 'email', 'email_verified_at', 'frozen_at', 'created_at', 'full_name', 'date_of_birth', 'primary_phone', 'secondary_phone']),
+            'groups' => $user->groups->map(fn (Group $group) => [
+                'id' => $group->id,
+                'name' => $group->name,
+                'slug' => $group->slug,
+                'roles' => $group->roles->map(fn ($role) => [
+                    'id' => $role->id,
+                    'name' => $role->name,
+                    'slug' => $role->slug,
+                    'permissions' => $role->permissions->map(fn ($permission) => ['id' => $permission->id, 'name' => $permission->name, 'slug' => $permission->slug]),
+                ]),
+            ]),
+            'permissionSlugs' => $user->permissionSlugs(),
+            'trustedDeviceCount' => $user->trusted_devices_count,
+        ]);
+    }
+
     public function index(Request $request): Response
     {
         Gate::authorize('viewAny', User::class);
@@ -73,12 +97,12 @@ class UserController extends Controller
             'groups' => function () use ($request) {
                 $actorPermissions = $request->user()->permissionSlugs();
 
-                return Group::with('permissions:id,slug')->orderBy('name')->get(['id', 'name', 'slug'])->map(fn ($group) => [
+                return Group::with('roles.permissions:id,slug')->orderBy('name')->get(['id', 'name', 'slug'])->map(fn ($group) => [
                     'id' => $group->id,
                     'name' => $group->name,
                     'slug' => $group->slug,
                     'assignable' => $group->slug !== 'owner'
-                        && $group->permissions->pluck('slug')->diff($actorPermissions)->isEmpty(),
+                        && $group->roles->flatMap->permissions->pluck('slug')->unique()->diff($actorPermissions)->isEmpty(),
                 ]);
             },
             'passwordRules' => fn () => Password::defaults()->toPasswordRulesString(),
@@ -137,7 +161,7 @@ class UserController extends Controller
                 ? ($data['groups'] ?? []) : $currentIds);
             $changedIds = array_values(array_unique([...array_diff($ids, $currentIds), ...array_diff($currentIds, $ids)]));
             $this->authorizeGroups($request, $changedIds, $guard);
-            if ($user->hasPermission('admin.access') && ! Group::whereIn('id', $ids)->whereHas('permissions', fn ($q) => $q->where('slug', 'admin.access'))->exists()) {
+            if ($user->hasPermission('admin.access') && ! Group::whereIn('id', $ids)->whereHas('roles.permissions', fn ($q) => $q->where('slug', 'admin.access'))->exists()) {
                 if ($request->user()->is($user)) {
                     throw ValidationException::withMessages(['groups' => 'You cannot remove your own administrator access.']);
                 }
@@ -265,6 +289,6 @@ class UserController extends Controller
         }
         Gate::authorize('assign', Permission::class);
         abort_if(Group::whereIn('id', $ids)->where('slug', 'owner')->exists(), 403);
-        $guard->ensureCanAssign($request->user(), Permission::whereHas('groups', fn ($query) => $query->whereIn('groups.id', $ids))->pluck('slug'));
+        $guard->ensureCanAssign($request->user(), Permission::whereHas('roles.group', fn ($query) => $query->whereIn('groups.id', $ids))->pluck('slug'));
     }
 }

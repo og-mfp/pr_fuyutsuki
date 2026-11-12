@@ -51,7 +51,7 @@ class SettingsRegistry
                 'registration_approval_required' => ['boolean', false, ['required', 'boolean']],
                 'email_confirmation_required' => ['boolean', false, ['required', 'boolean']],
                 'inactivity_warning_threshold_days' => ['integer', 90, ['required', 'integer', 'between:1,3650']],
-                'default_role' => ['string', 'std-usr', ['required', 'string', Rule::exists('groups', 'slug')->where(fn ($query) => $query->whereNotIn('slug', ['owner'])->whereNotIn('id', fn ($groups) => $groups->select('group_id')->from('group_permission')))]],
+                'default_role' => ['string', 'std-usr', ['required', 'string', Rule::exists('groups', 'slug')->where(fn ($query) => $query->whereNotIn('slug', ['owner'])->whereNotIn('id', fn ($groups) => $groups->select('rbac_roles.group_id')->from('rbac_roles')->join('role_permission', 'rbac_roles.id', '=', 'role_permission.role_id')))]],
             ],
             'smtp' => [
                 'enabled' => ['boolean', false, ['required', 'boolean']],

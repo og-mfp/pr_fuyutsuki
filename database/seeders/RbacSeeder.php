@@ -15,7 +15,7 @@ class RbacSeeder extends Seeder
         Group::firstOrCreate(['slug' => 'std-usr'], ['name' => 'Standard User']);
         $owner = Group::firstOrCreate(['slug' => 'owner'], ['name' => 'Owner']);
         if (Schema::hasColumn('installation_metadata', 'owner_id')) {
-            $owner->permissions()->sync(Permission::whereIn('slug', Permission::catalogSlugs())->pluck('id'));
+            $owner->defaultRole()->permissions()->sync(Permission::whereIn('slug', Permission::catalogSlugs())->pluck('id'));
         }
     }
 }

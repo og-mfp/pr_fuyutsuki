@@ -1,23 +1,24 @@
 # Tabs
 
-A set of layered sections of contentknown as tab panelsthat are displayed one at a time.
+Display one tab panel at a time using the reusable Bits UI-based components.
 
-Showcase: `/admin/ui/tabs`. Source: [ui/components/Tabs.svelte](../../resources/js/pages/ui/components/Tabs.svelte).
+Showcase: `/admin/ui/tabs`. Source: [Tabs.svelte](../../resources/js/pages/ui/components/Tabs.svelte).
 
-[Official documentation](https://shadcn-svelte.com/docs/components/tabs). Check the installed barrel for all exported parts.
+[Official documentation](https://shadcn-svelte.com/docs/components/tabs). The showcase includes default, line, vertical, disabled, and icon examples.
 
 ```svelte
 <script lang="ts">
     import * as Tabs from '@/components/ui/tabs';
 </script>
 
-<Tabs.Root value="one" class="max-w-sm">
-    <Tabs.List>
-        <Tabs.Trigger value="one">First</Tabs.Trigger><Tabs.Trigger value="two">
-            Second
-        </Tabs.Trigger>
-    </Tabs.List><Tabs.Content value="one">
-        First tab content
-    </Tabs.Content><Tabs.Content value="two">Second tab content</Tabs.Content>
+<Tabs.Root value="account">
+    <Tabs.List aria-label="Account settings">
+        <Tabs.Trigger value="account">Account</Tabs.Trigger>
+        <Tabs.Trigger value="password">Password</Tabs.Trigger>
+    </Tabs.List>
+    <Tabs.Content value="account">Manage your account.</Tabs.Content>
+    <Tabs.Content value="password">Manage your password.</Tabs.Content>
 </Tabs.Root>
 ```
+
+Use `variant="line"` on `Tabs.List` for the line style, `orientation="vertical"` on `Tabs.Root` for vertical tabs, and `disabled` on a trigger to prevent selection.

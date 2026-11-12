@@ -323,6 +323,7 @@ import { Form, Link, page, router } from "@inertiajs/svelte";
             {@const user = cell.row.original}
             {#if cell.column.id === "actions"}
                 <div class="flex justify-end gap-2">
+                    <Link href={`/admin/users/${user.id}`}><Button variant="outline" size="sm">Details</Button></Link>
                     <DropdownMenu>
                         <DropdownMenuTrigger>
                             {#snippet child({ props })}
