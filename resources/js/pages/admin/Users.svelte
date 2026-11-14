@@ -1,13 +1,7 @@
 <script module lang="ts">
     import { dashboard } from "@/routes";
 
-    export const layout = {
-        breadcrumbs: [
-            {
-                title: "Aaa",
-            },
-        ],
-    };
+
 </script>
 
 <script lang="ts">

@@ -33,6 +33,7 @@
         update,
         destroy,
     } from "@/routes/admin/groups";
+    import DialogFooter from "@/components/ui/dialog/dialog-footer.svelte";
 
     type Group = {
         id: number;
@@ -106,19 +107,12 @@
         {#snippet actions()}
             {#if can(abilities, "groups.create")}
                 <Dialog bind:open={createOpen}>
-                    <DialogTrigger
-                        >{#snippet child({ props })}<Button {...props}
-                                >Create group</Button
-                            >{/snippet}</DialogTrigger
-                    >
+                    <DialogTrigger>
+                        {#snippet child({ props })}<Button {...props}>Create group</Button>{/snippet}
+                    </DialogTrigger>
                     <DialogContent>
                         <DialogTitle>Create group</DialogTitle>
-                        <Form
-                            {...store.form()}
-                            resetOnSuccess
-                            onSuccess={() => (createOpen = false)}
-                            class="grid gap-3"
-                        >
+                        <Form {...store.form()} resetOnSuccess onSuccess={() => (createOpen = false)} class="grid gap-5">
                             {#snippet children({ errors, processing })}
                                 <FormField
                                     id="new-name"
@@ -141,12 +135,12 @@
                                     label="Description"
                                     error={errors.description}
                                 />
-                                <Button type="submit" disabled={processing}
-                                    >Create</Button
-                                >
+                                <DialogFooter>
+                                    <Button type="submit" disabled={processing}>Create</Button>
+                                </DialogFooter>
                             {/snippet}
                         </Form>
-                    </DialogContent>
+                        </DialogContent>
                 </Dialog>
             {/if}
         {/snippet}
