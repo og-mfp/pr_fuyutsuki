@@ -29,7 +29,7 @@ class FirstTimeSetupController extends Controller
         abort_if($status === InstallationStatus::Inconsistent, 503, 'Installation status cannot be verified.');
 
         return Inertia::render('setup/Index', [
-            'checks' => $this->installation->checks(),
+            'checks' => Inertia::defer(fn () => $this->installation->checks()),
             'passwordRules' => $status === InstallationStatus::NotInstalled ? Password::defaults()->toPasswordRulesString() : '',
         ]);
     }

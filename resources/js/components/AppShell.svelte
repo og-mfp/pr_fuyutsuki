@@ -22,7 +22,7 @@
         {@render children?.()}
     </div>
 {:else}
-    <SidebarProvider open={isOpen}>
+    <SidebarProvider open={isOpen} data-main-layout>
         {@render children?.()}
     </SidebarProvider>
 {/if}

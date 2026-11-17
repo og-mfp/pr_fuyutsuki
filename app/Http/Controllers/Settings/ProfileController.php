@@ -29,20 +29,20 @@ class ProfileController extends Controller
 
         return Inertia::render('settings/Profile', [
             'status' => $request->session()->get('status'),
-            'personalInformation' => [
+            'personalInformation' => Inertia::defer(fn () => [
                 'full_name' => $user->full_name ?? '',
                 'date_of_birth' => $user->date_of_birth ? Carbon::parse($user->date_of_birth)->toDateString() : '',
                 'address' => $user->address ?? '',
                 'primary_phone' => $user->primary_phone ?? '',
                 'secondary_phone' => $user->secondary_phone ?? '',
-            ],
+            ]),
         ]);
     }
 
     public function editLocalization(Request $request): Response
     {
         return Inertia::render('settings/Localization', [
-            'localization' => $request->user()->only(['language', 'timezone', 'date_format', 'time_format', 'number_format', 'currency', 'currency_display']),
+            'localization' => Inertia::defer(fn () => $request->user()->only(['language', 'timezone', 'date_format', 'time_format', 'number_format', 'currency', 'currency_display'])),
             'timezones' => \DateTimeZone::listIdentifiers(),
         ]);
     }

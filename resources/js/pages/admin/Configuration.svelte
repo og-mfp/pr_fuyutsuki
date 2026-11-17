@@ -34,9 +34,9 @@
         minimumPasswordLength,
         defaultRoleOptions,
     }: {
-        settings: Record<string, Record<string, Value>>;
+        settings?: Record<string, Record<string, Value>>;
         minimumPasswordLength: number;
-        defaultRoleOptions: { name: string; slug: string }[];
+        defaultRoleOptions?: { name: string; slug: string }[];
     } = $props();
     let category = $state("general");
     let values = $state<Record<string, Value>>({});
@@ -58,8 +58,7 @@
         general: "General",
         authentication: "Authentication & Security",
         users: "User management",
-        smtp: "SMTP",
-        notifications: "Notifications",
+        smtp: "SMTP & Notification",
     };
     function selectImage(key: string, event: Event) {
         const file = (event.currentTarget as HTMLInputElement).files?.[0];
@@ -92,6 +91,7 @@
         applyCategory(next);
     }
     function applyCategory(next: string) {
+        if (!settings) return;
         clearUploads();
         category = next;
         values = { ...settings[next] };
@@ -102,11 +102,12 @@
         pendingCategory = null;
     }
     $effect(() => {
-        if (!changed) values = { ...settings[category] };
+        if (!changed && settings) values = { ...settings[category] };
     });
 </script>
 
 <AppHead title="Application configuration" />
+{#if settings && defaultRoleOptions}
 <div class="flex flex-col gap-6 p-4 md:p-6">
     <PageHeader title="Application configuration" />
     <nav aria-label="Configuration categories">
@@ -151,7 +152,7 @@
         >
             {#snippet children({ errors, processing, progress })}
                 {#snippet imageSetting(
-                    key: "logo" | "favicon",
+                    key: "logo" | "favicon" | "login_panel_image",
                     label: string,
                     ratio: number,
                     accept: string,
@@ -422,7 +423,37 @@
                                             2,
                                             "image/png,image/x-icon",
                                         )}
-                                        {#if processing && (previews.logo || previews.favicon)}
+                                        {@render securitySelect(
+                                            "login_panel_mode",
+                                            "Authentication panel",
+                                            [
+                                                ["color", "Color"],
+                                                ["image", "Image"],
+                                                ["abstract", "Abstract (static placeholder)"],
+                                            ],
+                                        )}
+                                        <Field.Field data-invalid={!!errors.login_panel_color}>
+                                            <Field.Label for="login_panel_color">Authentication panel color</Field.Label>
+                                            <Input
+                                                id="login_panel_color"
+                                                name="login_panel_color"
+                                                type="color"
+                                                value={String(values.login_panel_color ?? "#e5e5e5")}
+                                                aria-invalid={!!errors.login_panel_color}
+                                                oninput={(event) => {
+                                                    values.login_panel_color = event.currentTarget.value;
+                                                    changed = true;
+                                                }}
+                                            />
+                                            {#if errors.login_panel_color}<Field.Error>{errors.login_panel_color}</Field.Error>{/if}
+                                        </Field.Field>
+                                        {@render imageSetting(
+                                            "login_panel_image",
+                                            "Authentication panel image",
+                                            1,
+                                            "image/png,image/jpeg,image/webp",
+                                        )}
+                                        {#if processing && (previews.logo || previews.favicon || previews.login_panel_image)}
                                             <div
                                                 class="flex flex-col gap-2"
                                                 role="status"
@@ -1048,7 +1079,8 @@
                                 </Card.Content>
                             </Card.Root>
                         </div>
-                    {:else if category === "notifications"}
+                    {/if}
+                    {#if category === "smtp"}
                         <div class="columns-1 gap-6 md:columns-2">
                             <Card.Root class="mb-6 w-full break-inside-avoid">
                                 <Card.Header
@@ -1363,3 +1395,8 @@
         </Dialog>
     {/if}
 </div>
+{:else}
+<div class="flex min-h-64 items-center justify-center p-4">
+    <Spinner aria-label="Loading application configuration" class="size-7" />
+</div>
+{/if}

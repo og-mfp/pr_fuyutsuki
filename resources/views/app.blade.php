@@ -15,6 +15,20 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="description" content="{{ $setting('general.description') }}">
+        <script>
+            try {
+                const stored = localStorage.getItem('appearance');
+                const fallback = document.documentElement.dataset.defaultTheme;
+                const appearance = ['light', 'dark', 'system'].includes(stored)
+                    ? stored
+                    : ['light', 'dark', 'system'].includes(fallback)
+                      ? fallback
+                      : 'system';
+                const dark = appearance === 'dark' || (appearance === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+                document.documentElement.classList.toggle('dark', dark);
+                document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+            } catch {}
+        </script>
 
         @if ($setting('general.favicon'))
             <link rel="icon" href="{{ $setting('general.favicon') }}">

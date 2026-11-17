@@ -7,7 +7,6 @@
 </script>
 
 <script lang="ts">
-    import { untrack } from 'svelte';
     import { Form } from '@inertiajs/svelte';
     import AppHead from '@/components/AppHead.svelte';
     import Heading from '@/components/Heading.svelte';
@@ -17,8 +16,9 @@
     import { Label } from '@/components/ui/label';
     import * as Select from '@/components/ui/select';
     import { update } from '@/routes/localization';
+    import { Spinner } from '@/components/ui/spinner';
 
-    let { localization, timezones }: { localization: { language: string; timezone: string; date_format: string; time_format: string; number_format: string; currency: string; currency_display: string }; timezones: string[] } = $props();
+    let { localization, timezones }: { localization?: { language: string; timezone: string; date_format: string; time_format: string; number_format: string; currency: string; currency_display: string }; timezones: string[] } = $props();
 
     const numberFormats = {
         '1,234.56': { thousands: ',', decimal: '.' },
@@ -28,9 +28,14 @@
     function getNumberFormat(format: string) {
         return numberFormats[format as keyof typeof numberFormats] ?? numberFormats['1,234.56'];
     }
-    const currentNumberFormat = untrack(() => getNumberFormat(localization.number_format));
-    let thousandsSymbol = $state(currentNumberFormat.thousands);
-    let decimalSymbol = $state(currentNumberFormat.decimal);
+    let thousandsSymbol = $state(',');
+    let decimalSymbol = $state('.');
+    $effect(() => {
+        if (!localization) return;
+        const format = getNumberFormat(localization.number_format);
+        thousandsSymbol = format.thousands;
+        decimalSymbol = format.decimal;
+    });
     const numberFormat = $derived(thousandsSymbol === ',' && decimalSymbol === '.' ? '1,234.56' : thousandsSymbol === '.' && decimalSymbol === ',' ? '1.234,56' : '1 234,56');
     const languageOptions = [{ value: 'en', label: 'English' }, { value: 'id', label: 'Bahasa Indonesia' }];
     const dateFormatOptions = [{ value: 'Y-m-d', label: 'YYYY-MM-DD' }, { value: 'd/m/Y', label: 'DD/MM/YYYY' }, { value: 'm/d/Y', label: 'MM/DD/YYYY' }];
@@ -50,6 +55,7 @@
 <AppHead title="Localization settings" />
 <h1 class="sr-only">Localization settings</h1>
 
+{#if localization}
 <div class="space-y-6">
     <Heading variant="small" title="Localization" description="Choose how dates, times, and numbers appear for your account. Stored timestamps use UTC." />
     <Form action={update.url()} method="patch" class="space-y-6" options={{ preserveScroll: true }}>
@@ -68,3 +74,8 @@
         {/snippet}
     </Form>
 </div>
+{:else}
+<div class="flex min-h-48 items-center justify-center">
+    <Spinner aria-label="Loading localization settings" class="size-7" />
+</div>
+{/if}

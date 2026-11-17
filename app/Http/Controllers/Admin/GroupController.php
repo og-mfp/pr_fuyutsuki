@@ -25,6 +25,7 @@ class GroupController extends Controller
         Gate::authorize('viewAny', Group::class);
 
         $search = $request->string('search')->toString();
+        $perPage = (int) ($request->validate(['per_page' => ['nullable', 'integer', 'between:1,100']])['per_page'] ?? 10);
         $sort = in_array($request->query('sort'), ['name', 'slug', 'description'], true) ? $request->query('sort') : 'name';
         $direction = $request->query('direction') === 'desc' ? 'desc' : 'asc';
         $query = Group::query()->select(['id', 'name', 'slug', 'description'])
@@ -36,26 +37,28 @@ class GroupController extends Controller
         }
 
         return Inertia::render('admin/Groups', [
-            'groups' => $query->orderBy($sort, $direction)->orderBy('id')->paginate(10)->withQueryString()
+            'groups' => Inertia::defer(fn () => $query->orderBy($sort, $direction)->orderBy('id')->paginate($perPage)->withQueryString()
                 ->through(fn (Group $group) => [
                     ...$group->only(['id', 'name', 'slug', 'description']),
                     ...($group->users_count !== null ? ['users_count' => $group->users_count] : []),
                     'permissions' => $group->roles->flatMap->permissions->unique('id')->pluck('name')->values(),
-                ]),
-            'filters' => compact('search', 'sort', 'direction'),
+                ])),
+            'filters' => ['search' => $search, 'sort' => $sort, 'direction' => $direction, 'per_page' => $perPage],
         ]);
     }
 
     public function show(Group $group): Response
     {
         Gate::authorize('viewAny', Group::class);
-        $group->load(Gate::allows('viewAny', User::class)
-            ? ['roles.permissions:id,name,slug', 'users:id,name']
-            : ['roles.permissions:id,name,slug']);
-
         return Inertia::render('admin/GroupDetail', [
-            'group' => $group,
-            'permissions' => Permission::orderBy('slug')->get(['id', 'name', 'slug']),
+            'group' => Inertia::defer(function () use ($group) {
+                $group->load(Gate::allows('viewAny', User::class)
+                    ? ['roles.permissions:id,name,slug', 'users:id,name']
+                    : ['roles.permissions:id,name,slug']);
+
+                return $group;
+            }),
+            'permissions' => Inertia::defer(fn () => Permission::orderBy('slug')->get(['id', 'name', 'slug'])),
         ]);
     }
 

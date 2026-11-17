@@ -45,6 +45,7 @@ import { Form, Link, page, router } from "@inertiajs/svelte";
     import * as Select from "@/components/ui/select";
     import * as ScrollArea from "@/components/ui/scroll-area";
     import { can } from "@/lib/can";
+    import { Spinner } from "@/components/ui/spinner";
     import {
         index as usersIndex,
         store,
@@ -79,9 +80,9 @@ import { Form, Link, page, router } from "@inertiajs/svelte";
         passwordRules,
         filters,
     }: {
-        users: { data: User[]; current_page: number; last_page: number; per_page: number; total: number };
-        groups: Group[];
-        passwordRules: string;
+        users?: { data: User[]; current_page: number; last_page: number; per_page: number; total: number };
+        groups?: Group[];
+        passwordRules?: string;
         filters: { search: string; group_id: number | string; frozen: string; verification: string; sort: string; direction: "asc" | "desc"; per_page: number };
     } = $props();
     const permissions = $derived(page.props.auth.user.permissions);
@@ -151,7 +152,7 @@ import { Form, Link, page, router } from "@inertiajs/svelte";
     const table = createTable({
         features,
         columns,
-        get data() { return users.data; },
+        get data() { return users?.data ?? []; },
         getRowId: (user) => String(user.id),
     });
     function openDialog(
@@ -168,6 +169,7 @@ import { Form, Link, page, router } from "@inertiajs/svelte";
 </script>
 
 <AppHead title="Users" />
+{#if users && groups && passwordRules !== undefined}
 <div class="space-y-6 p-4">
     <PageHeader title="Users">
         {#snippet actions()}
@@ -288,6 +290,7 @@ import { Form, Link, page, router } from "@inertiajs/svelte";
             sortableColumns: ["name", "email", "created_at"],
             onSearch: (search) => visit({ search }),
             onPageChange: (page) => visit({ page }, true),
+            onPerPageChange: (per_page) => visit({ per_page }),
             onSort: (sort) => visit({ sort, direction: filters.sort === sort && filters.direction === "asc" ? "desc" : "asc" }),
         }}
         headClass={(id) => (id === "actions" ? "text-right" : "")}
@@ -635,3 +638,8 @@ import { Form, Link, page, router } from "@inertiajs/svelte";
         </DialogContent>
     </Dialog>
 </div>
+{:else}
+<div class="flex min-h-64 items-center justify-center p-4">
+    <Spinner aria-label="Loading users" class="size-7" />
+</div>
+{/if}

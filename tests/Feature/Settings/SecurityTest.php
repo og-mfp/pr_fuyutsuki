@@ -33,10 +33,11 @@ class SecurityTest extends TestCase
             ->get(route('security.edit'))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('settings/Security')
-                ->where('canManagePasskeys', true)
-                ->where('passkeys', [])
-                ->where('canManageTwoFactor', true)
-                ->where('twoFactorEnabled', false),
+                ->loadDeferredProps(fn (Assert $page) => $page
+                    ->where('canManagePasskeys', true)
+                    ->where('passkeys', [])
+                    ->where('canManageTwoFactor', true)
+                    ->where('twoFactorEnabled', false)),
             );
     }
 
@@ -57,10 +58,11 @@ class SecurityTest extends TestCase
         $response->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('settings/Security')
             ->where('passwordConfirmed', true)
-            ->has('passkeys')
-            ->has('trustedDevices')
-            ->has('twoFactorEnabled')
-            ->has('canManagePasskeys'),
+            ->loadDeferredProps(fn (Assert $page) => $page
+                ->has('passkeys')
+                ->has('trustedDevices')
+                ->has('twoFactorEnabled')
+                ->has('canManagePasskeys')),
         );
     }
 
@@ -78,11 +80,12 @@ class SecurityTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('settings/Security')
-                ->where('canManagePasskeys', false)
-                ->where('passkeys', [])
-                ->where('canManageTwoFactor', false)
-                ->missing('twoFactorEnabled')
-                ->missing('requiresConfirmation'),
+                ->loadDeferredProps(fn (Assert $page) => $page
+                    ->where('canManagePasskeys', false)
+                    ->where('passkeys', [])
+                    ->where('canManageTwoFactor', false)
+                    ->missing('twoFactorEnabled')
+                    ->missing('requiresConfirmation')),
             );
     }
 

@@ -22,7 +22,7 @@ class ActivityLogController extends Controller
     /** @return array<string, mixed> */
     private function filters(Request $request): array
     {
-        return $request->validate([
+        $filters = $request->validate([
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
             'actor' => ['nullable', 'integer', 'min:1'],
@@ -32,7 +32,11 @@ class ActivityLogController extends Controller
             'subject' => ['nullable', Rule::in(array_keys(self::SUBJECTS))],
             'subject_id' => ['nullable', 'integer', 'min:1', 'required_with:subject'],
             'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'between:1,100'],
         ]);
+        $filters['per_page'] ??= 25;
+
+        return $filters;
     }
 
     /** @param array<string, mixed> $filters
@@ -89,10 +93,12 @@ class ActivityLogController extends Controller
     {
         Gate::authorize('audit.view');
         $filters = $this->filters($request);
-        $activities = $this->query($filters)->paginate(25)->withQueryString();
-        $activities->through(fn (Activity $activity) => $this->safe($activity));
+        return Inertia::render('admin/ActivityLogs', ['activities' => Inertia::defer(function () use ($filters) {
+            $activities = $this->query($filters)->paginate($filters['per_page'])->withQueryString();
+            $activities->through(fn (Activity $activity) => $this->safe($activity));
 
-        return Inertia::render('admin/ActivityLogs', ['activities' => $activities, 'filters' => $filters,
+            return $activities;
+        }), 'filters' => $filters,
             'canExport' => $request->user()->hasPermission('audit.export')]);
     }
 

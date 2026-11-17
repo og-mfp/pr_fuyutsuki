@@ -19,6 +19,7 @@
     import StatusBadge from "@/components/shared/StatusBadge.svelte";
     import { can } from "@/lib/can";
     import { index as groupsRoute } from "@/routes/admin/groups";
+    import { Spinner } from "@/components/ui/spinner";
 
     type Permission = {
         id: number;
@@ -33,22 +34,22 @@
         stale,
     }: {
         catalog: Record<string, string[]>;
-        permissions: Permission[];
-        stale: string[];
+        permissions?: Permission[];
+        stale?: string[];
     } = $props();
     const rows = $derived([
         ...Object.entries(catalog).flatMap(([domain, slugs]) =>
             slugs.map((slug) => ({
                 domain,
                 slug,
-                permission: permissions.find((entry) => entry.slug === slug),
+                permission: permissions?.find((entry) => entry.slug === slug),
                 stale: false,
             })),
         ),
-        ...stale.map((slug) => ({
+        ...(stale ?? []).map((slug) => ({
             domain: slug.split(".")[0],
             slug,
-            permission: permissions.find((entry) => entry.slug === slug),
+                permission: permissions?.find((entry) => entry.slug === slug),
             stale: true,
         })),
     ]);
@@ -121,6 +122,7 @@
             {/if}
         {/snippet}
     </PageHeader>
+    {#if permissions && stale}
     <DataTable
         {table}
         emptyMessage="No permissions found."
@@ -141,4 +143,9 @@
                     label={String(cell.getValue())}
                 />{:else}{cell.getValue()}{/if}{/snippet}
     </DataTable>
+    {:else}
+    <div class="flex min-h-56 items-center justify-center">
+        <Spinner aria-label="Loading permissions" class="size-7" />
+    </div>
+    {/if}
 </div>

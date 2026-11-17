@@ -1,7 +1,10 @@
 <script lang="ts">
-    import { Link, page } from '@inertiajs/svelte';
-    import type { Snippet } from 'svelte';
-    import AppLogoIcon from '@/components/AppLogoIcon.svelte';
+    import { Link, page, router } from '@inertiajs/svelte';
+    import { onMount, type Snippet } from 'svelte';
+    import { prefersReducedMotion } from 'svelte/motion';
+    import { fly } from 'svelte/transition';
+    import ImageIcon from '@lucide/svelte/icons/image';
+    import AppLogo from '@/components/AppLogo.svelte';
     import { home } from '@/routes';
 
     let {
@@ -14,37 +17,91 @@
         children?: Snippet;
     } = $props();
 
-    const name = $derived(page.props.name);
+    const branding = $derived(page.props.branding);
+    let direction = $state(1);
+    let currentComponent = page.component;
+    let visited = [currentComponent];
+    let position = 0;
+    let historyNavigation = false;
+
+    onMount(() => {
+        const onPopstate = () => { historyNavigation = true; };
+        window.addEventListener('popstate', onPopstate);
+        const removeNavigateListener = router.on('navigate', () => { historyNavigation = false; });
+        return () => {
+            window.removeEventListener('popstate', onPopstate);
+            removeNavigateListener();
+        };
+    });
+
+    $effect.pre(() => {
+        const nextComponent = page.component;
+        if (nextComponent === currentComponent) return;
+
+        const previousIndex = visited.lastIndexOf(nextComponent, position - 1);
+        const forwardIndex = visited.indexOf(nextComponent, position + 1);
+        if (historyNavigation && previousIndex !== -1) {
+            direction = -1;
+            position = previousIndex;
+        } else if (historyNavigation && forwardIndex !== -1) {
+            direction = 1;
+            position = forwardIndex;
+        } else if (previousIndex !== -1) {
+            direction = -1;
+            position = previousIndex;
+        } else {
+            direction = nextComponent === 'auth/Login' || historyNavigation ? -1 : 1;
+            visited = [...visited.slice(0, position + 1), nextComponent];
+            position = visited.length - 1;
+        }
+        currentComponent = nextComponent;
+    });
 </script>
 
-<div
-    class="relative grid h-dvh flex-col items-center justify-center px-8 sm:px-0 lg:max-w-none lg:grid-cols-2 lg:px-0"
->
-    <div
-        class="relative hidden h-full flex-col bg-muted p-10 text-white lg:flex dark:border-r"
-    >
-        <div class="absolute inset-0 bg-zinc-900"></div>
-        <Link
-            href={home()}
-            class="relative z-20 flex items-center text-lg font-medium"
-        >
-            <AppLogoIcon class="mr-2 size-8 fill-current text-white" />
-            {name}
+<div data-auth-layout class="grid min-h-svh lg:grid-cols-2">
+    <div class="flex flex-col p-6 md:p-10">
+        <Link href={home()} class="flex items-center gap-2 self-center font-medium lg:self-start" aria-label={page.props.name}>
+            <AppLogo />
         </Link>
-    </div>
-    <div class="lg:p-8">
-        <div
-            class="mx-auto flex w-full flex-col justify-center space-y-6 sm:w-[350px]"
-        >
-            <div class="flex flex-col space-y-2 text-center">
-                {#if title}
-                    <h1 class="text-xl font-medium tracking-tight">{title}</h1>
-                {/if}
-                {#if description}
-                    <p class="text-sm text-muted-foreground">{description}</p>
-                {/if}
+
+        <main class="flex flex-1 items-center justify-center py-10">
+            <div class="w-full max-w-xs">
+                {#key page.component}
+                    <div
+                        in:fly={{ x: prefersReducedMotion.current ? 0 : -direction * 16, duration: prefersReducedMotion.current ? 0 : 180 }}
+                        out:fly={{ x: prefersReducedMotion.current ? 0 : direction * 16, duration: prefersReducedMotion.current ? 0 : 140 }}
+                    >
+                        {#if title || description}
+                            <div class="mb-6 flex flex-col items-center gap-1 text-center">
+                                {#if title}<h1 class="text-2xl font-bold">{title}</h1>{/if}
+                                {#if description}<p class="text-sm text-muted-foreground">{description}</p>{/if}
+                            </div>
+                        {/if}
+                        {@render children?.()}
+                    </div>
+                {/key}
             </div>
-            {@render children?.()}
-        </div>
+        </main>
     </div>
+
+    <aside
+        class="relative hidden items-center justify-center overflow-hidden bg-muted lg:flex"
+        style:background-color={branding?.login_panel_mode === 'color' ? branding?.login_panel_color : undefined}
+        aria-hidden="true"
+    >
+        {#if branding?.login_panel_mode === 'image' && branding?.login_panel_image}
+            <img src={branding.login_panel_image} alt="" class="absolute inset-0 size-full object-cover" />
+        {:else if branding?.login_panel_mode === 'abstract'}
+            <!-- shortcut: abstract panel is static until an animation is designed. -->
+            <div class="relative flex size-44 items-center justify-center rounded-full border border-border/70 bg-background/40 text-muted-foreground/50">
+                <div class="absolute inset-x-0 top-1/2 border-t border-border/60"></div>
+                <div class="absolute inset-y-0 left-1/2 border-l border-border/60"></div>
+                <div class="absolute h-px w-64 rotate-45 bg-border/60"></div>
+                <div class="absolute h-px w-64 -rotate-45 bg-border/60"></div>
+                <span class="relative flex size-16 items-center justify-center rounded-full border border-border bg-background text-muted-foreground/60">
+                    <ImageIcon class="size-6" />
+                </span>
+            </div>
+        {/if}
+    </aside>
 </div>

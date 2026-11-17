@@ -9,6 +9,7 @@ use App\Services\SettingsRegistry;
 use App\Services\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
@@ -179,11 +181,80 @@ class ApplicationConfigurationTest extends TestCase
         $this->assertSame('Fuyutsuki', $settings->get('general.display_name'));
     }
 
+    public function test_login_panel_settings_are_validated_and_shared_with_guests(): void
+    {
+        $settings = app(SettingsService::class);
+        $this->assertSame('color', $settings->get('general.login_panel_mode'));
+        $this->assertSame('#e5e5e5', $settings->get('general.login_panel_color'));
+        $this->assertSame('', $settings->get('general.login_panel_image'));
+
+        $this->actingAs($this->installationOwner());
+        $this->put(route('admin.configuration.update', 'general'), [
+            'login_panel_mode' => 'video', 'login_panel_color' => 'red',
+        ])->assertSessionHasErrors(['login_panel_mode', 'login_panel_color']);
+        $this->put(route('admin.configuration.update', 'general'), [
+            'login_panel_mode' => 'abstract', 'login_panel_color' => '#aAbBcC',
+        ])->assertSessionHasNoErrors();
+        $this->post(route('logout'));
+        $this->get(route('login'))->assertInertia(fn ($page) => $page
+            ->where('branding.login_panel_mode', 'abstract')
+            ->where('branding.login_panel_color', '#aAbBcC')
+            ->where('branding.login_panel_image', ''));
+    }
+
+    public function test_login_panel_image_is_managed_and_only_authorized_users_can_change_it(): void
+    {
+        Storage::fake('public');
+        config(['filesystems.attachment_disk' => 'public']);
+        $owner = $this->installationOwner();
+        $this->actingAs($owner)->put(route('admin.configuration.update', 'general'), [
+            'login_panel_image' => UploadedFile::fake()->createWithContent('fake.png', 'not an image')->mimeType('text/plain'),
+        ])->assertSessionHasErrors('login_panel_image');
+
+        $this->put(route('admin.configuration.update', 'general'), [
+            'login_panel_mode' => 'image', 'login_panel_image' => $this->panelImage(),
+        ])->assertSessionHasNoErrors();
+        $firstUrl = app(SettingsService::class)->get('general.login_panel_image');
+        $firstPath = 'branding/'.basename($firstUrl);
+        Storage::disk('public')->assertExists($firstPath);
+
+        $this->put(route('admin.configuration.update', 'general'), [
+            'login_panel_color' => 'invalid', 'login_panel_image' => $this->panelImage(),
+        ])->assertSessionHasErrors('login_panel_color');
+        $this->assertCount(1, Storage::disk('public')->files('branding'));
+        Storage::disk('public')->assertExists($firstPath);
+
+        $this->put(route('admin.configuration.update', 'general'), ['login_panel_image' => $this->panelImage()])
+            ->assertSessionHasNoErrors();
+        $secondUrl = app(SettingsService::class)->get('general.login_panel_image');
+        $secondPath = 'branding/'.basename($secondUrl);
+        $this->assertNotSame($firstUrl, $secondUrl);
+        Storage::disk('public')->assertMissing($firstPath);
+        Storage::disk('public')->assertExists($secondPath);
+        $this->post(route('logout'));
+        $this->get(route('login'))->assertInertia(fn ($page) => $page
+            ->where('branding.login_panel_mode', 'image')
+            ->where('branding.login_panel_image', $secondUrl));
+
+        $this->actingAs($owner)->put(route('admin.configuration.update', 'general'), ['remove_login_panel_image' => '1'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('', app(SettingsService::class)->get('general.login_panel_image'));
+        Storage::disk('public')->assertMissing($secondPath);
+        $this->actingAs(User::factory()->create())
+            ->put(route('admin.configuration.update', 'general'), ['login_panel_image' => $this->panelImage()])
+            ->assertForbidden();
+    }
+
+    private function panelImage(): UploadedFile
+    {
+        return UploadedFile::fake()->createWithContent('panel.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='));
+    }
+
     public function test_localization_preferences_are_per_user_and_validate_timezones(): void
     {
         $user = User::factory()->create();
         $this->actingAs($user)->get(route('localization.edit'))
-            ->assertInertia(fn ($page) => $page->where('localization.language', 'en')->has('timezones'));
+            ->assertInertia(fn ($page) => $page->has('timezones')->loadDeferredProps(fn ($page) => $page->where('localization.language', 'en')));
 
         $this->patch(route('localization.update'), [
             'language' => 'id', 'timezone' => 'Asia/Jakarta', 'date_format' => 'd/m/Y',

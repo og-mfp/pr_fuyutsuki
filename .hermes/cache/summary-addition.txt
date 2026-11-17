@@ -1,0 +1,28 @@
+======= 2026-11-17 16:XX WIB | gpt-6-luna-900k, medium, token usage unavailable =======
+
+Title: Extract split-workspace pane presentation
+
+Goals:
+- Refactor the authenticated shell/split-workspace UI component by component while preserving behavior.
+
+Plans:
+1. Add authenticated shell/workspace characterization coverage.
+2. Extract one pane's presentation to a focused component with typed props and callbacks while keeping workspace state ownership in AppLayout.
+3. Rebuild and run browser, types, targeted frontend checks, and whitespace validation; append the outcome.
+
+Solution summary:
+
+| Area | Change | Result |
+| --- | --- | --- |
+| Workspace pane | Added `WorkspacePane.svelte` to own each pane's section, current page title and selector, accessible main-view region, iframe, and local busy overlay. Props/callbacks are explicitly typed. | `AppLayout.svelte` orchestrates pane state, localStorage, listeners, iframe message validation, route changes, and reorder; behavior remains centralized. |
+| Authenticated shell coverage | Added Playwright coverage for a single global topbar, sidebar toggle, breadcrumbs, close action, and no nested main in the split content region. | Initial characterization correctly revealed the dashboard's two existing `<main>` elements (shell/content plus page); assertion now scopes to the workspace region rather than imposing a false global one-main rule. |
+| Scope | Reused existing shell, topbar, content, and UI primitives. | No routes or dependencies changed; no commit created. |
+
+Validation:
+- Baseline `pnpm run build && pnpm exec playwright test tests/Browser/split-workspace.spec.ts`: passed (5 tests).
+- Post-change `pnpm run build`: passed (non-fatal optional `fontaine` notice).
+- `pnpm exec playwright test tests/Browser/split-workspace.spec.ts`: passed (6 tests).
+- `pnpm run types:check`: passed (0 errors, 0 warnings).
+- `pnpm exec vp check ...` targeted files: passed (5 files, no warnings/errors; browser test formatting fixed then rechecked).
+- `git diff --check`: passed.
+

@@ -38,9 +38,7 @@
 <AppHead title="Log in" />
 
 {#if status}
-    <div class="mb-4 text-center text-sm font-medium text-green-600">
-        {status}
-    </div>
+    <div class="mb-4 text-center text-sm font-medium text-green-600" role="status">{status}</div>
 {/if}
 
 {#if lockdownReason}
@@ -59,23 +57,12 @@
 
 <PasskeyVerify />
 
-<Form
-    {...store.form()}
-    resetOnSuccess={['password']}
-    class="flex flex-col gap-6"
->
+<Form {...store.form()} resetOnSuccess={['password']} class="flex flex-col gap-5">
     {#snippet children({ errors, processing })}
-        <div class="grid gap-6">
+        <div class="grid gap-4">
             <div class="grid gap-2">
-                <Label for="email">Email address</Label>
-                <Input
-                    id="email"
-                    type="email"
-                    name="email"
-                    required
-                    autocomplete="email"
-                    placeholder="email@example.com"
-                />
+                <Label for="email">Email</Label>
+                <Input id="email" type="email" name="email" required autocomplete="email" placeholder="m@example.com" />
                 <InputError message={errors.email} />
             </div>
 
@@ -83,36 +70,21 @@
                 <div class="flex items-center justify-between">
                     <Label for="password">Password</Label>
                     {#if canResetPassword}
-                        <TextLink href={request()} class="text-sm">
-                            Forgot your password?
-                        </TextLink>
+                        <TextLink href={request()} class="text-sm">Forgot your password?</TextLink>
                     {/if}
                 </div>
-                <PasswordInput
-                    id="password"
-                    name="password"
-                    required
-                    autocomplete="current-password"
-                    placeholder="Password"
-                />
+                <PasswordInput id="password" name="password" required autocomplete="current-password" />
                 <InputError message={errors.password} />
             </div>
 
-            <div class="flex items-center justify-between">
-                <Label for="remember" class="flex items-center space-x-3">
-                    <Checkbox id="remember" name="remember" />
-                    <span>Remember me</span>
-                </Label>
-            </div>
+            <Label for="remember" class="flex items-center gap-2 font-normal">
+                <Checkbox id="remember" name="remember" />
+                <span>Remember me</span>
+            </Label>
 
-            <Button
-                type="submit"
-                class="mt-4 w-full"
-                disabled={processing}
-                data-test="login-button"
-            >
+            <Button type="submit" class="w-full" disabled={processing} data-test="login-button">
                 {#if processing}<Spinner />{/if}
-                Log in
+                Login
             </Button>
         </div>
 
@@ -125,4 +97,4 @@
     {/snippet}
 </Form>
 
-<p class="text-center text-xs text-muted-foreground">v{page.props.appVersion}</p>
+<p class="mt-6 text-center text-xs text-muted-foreground">v{page.props.appVersion}</p>

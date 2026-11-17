@@ -29,6 +29,7 @@
     import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
     import { getInitials } from '@/lib/initials';
     import { send } from '@/routes/verification';
+    import { Spinner } from '@/components/ui/spinner';
 
     const user = $derived(page.props.auth.user);
     const personalInformation = $derived(page.props.personalInformation);
@@ -67,6 +68,7 @@
 </script>
 
 <AppHead title="Profile settings" />
+{#if personalInformation}
 
 <h1 class="sr-only">Profile settings</h1>
 
@@ -197,3 +199,8 @@
 <SensitiveChangeChallenge bind:this={challenge} />
 
 <DeleteUser />
+{:else}
+<div class="flex min-h-64 items-center justify-center p-4">
+    <Spinner aria-label="Loading profile settings" class="size-7" />
+</div>
+{/if}

@@ -173,13 +173,13 @@ class RoleBasedAccessTest extends TestCase
         User::factory()->count(21)->create();
 
         $this->actingAs($viewer)->get(route('admin.users.index', ['per_page' => 10]))
-            ->assertInertia(fn ($page) => $page
-                ->component('admin/Users')
-                ->has('users.data', 10)
-                ->where('users.total', 22)
-                ->where('users.current_page', 1)
-                ->where('users.last_page', 3)
-                ->has('users.data.0.groups'));
+            ->assertInertia(fn ($page) => $page->component('admin/Users')
+                ->loadDeferredProps(fn ($page) => $page
+                    ->has('users.data', 10)
+                    ->where('users.total', 22)
+                    ->where('users.current_page', 1)
+                    ->where('users.last_page', 3)
+                    ->has('users.data.0.groups')));
     }
 
     public function test_user_table_search_filters_and_paginates_on_the_server(): void
@@ -195,15 +195,17 @@ class RoleBasedAccessTest extends TestCase
             'search' => 'unique-find', 'group_id' => $group->id, 'frozen' => 'frozen',
             'verification' => 'verified', 'per_page' => 10,
         ]))->assertInertia(fn ($page) => $page
-            ->where('users.total', 1)
-            ->where('users.data.0.id', $target->id)
-            ->where('filters.search', 'unique-find'));
+            ->where('filters.search', 'unique-find')
+            ->loadDeferredProps(fn ($page) => $page
+                ->where('users.total', 1)
+                ->where('users.data.0.id', $target->id)));
 
         $this->get(route('admin.users.index', ['per_page' => 10, 'sort' => 'email', 'direction' => 'desc']))
             ->assertInertia(fn ($page) => $page
-                ->where('users.per_page', 10)
-                ->where('users.last_page', 2)
-                ->where('filters.sort', 'email'));
+                ->where('filters.sort', 'email')
+                ->loadDeferredProps(fn ($page) => $page
+                    ->where('users.per_page', 10)
+                    ->where('users.last_page', 2)));
 
         $this->get(route('admin.users.index', ['sort' => 'password']))->assertSessionHasErrors('sort');
         $this->get(route('admin.users.index', ['per_page' => 1000]))->assertSessionHasErrors('per_page');
@@ -284,13 +286,15 @@ class RoleBasedAccessTest extends TestCase
         $member->groups()->attach($group);
 
         $this->actingAs($this->admin(['groups.view']))->get(route('admin.groups.index'))
-            ->assertOk()->assertInertia(fn ($page) => $page
-            ->component('admin/Groups')->where('groups.data.0.id', $group->id)->missing('groups.data.0.users_count')->missing('permissions'));
+            ->assertOk()->assertInertia(fn ($page) => $page->component('admin/Groups')
+                ->loadDeferredProps(fn ($page) => $page
+                    ->where('groups.data.0.id', $group->id)->missing('groups.data.0.users_count')->missing('permissions')));
 
         $this->actingAs($this->admin(['groups.view', 'users.view']))->get(route('admin.groups.index'))
             ->assertOk()->assertInertia(fn ($page) => $page
-            ->where('groups.data.0.id', $group->id)->where('groups.data.0.users_count', 1)
-            ->missing('groups.data.0.users')->missing('groups.data.0.roles'));
+                ->loadDeferredProps(fn ($page) => $page
+                    ->where('groups.data.0.id', $group->id)->where('groups.data.0.users_count', 1)
+                    ->missing('groups.data.0.users')->missing('groups.data.0.roles')));
     }
 
     public function test_group_detail_requires_group_view_and_protects_member_information(): void
@@ -303,7 +307,7 @@ class RoleBasedAccessTest extends TestCase
         $this->actingAs($this->admin(['groups.view']))->get(route('admin.groups.show', $group))
             ->assertOk()->assertInertia(fn ($page) => $page->component('admin/GroupDetail')->missing('group.users'));
         $this->actingAs($this->admin(['groups.view', 'users.view']))->get(route('admin.groups.show', $group))
-            ->assertOk()->assertInertia(fn ($page) => $page->where('group.users.0.name', $member->name)->missing('group.users.0.email'));
+            ->assertOk()->assertInertia(fn ($page) => $page->loadDeferredProps(fn ($page) => $page->where('group.users.0.name', $member->name)->missing('group.users.0.email')));
     }
 
     public function test_group_deletion_respects_policy_and_protects_administrator_group(): void
@@ -559,9 +563,11 @@ class RoleBasedAccessTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.groups.index'))
             ->assertOk()->assertInertia(fn ($page) => $page->component('admin/Groups')
-                ->where('groups.data', fn ($groups) => collect($groups)->contains(fn ($item) => $item['id'] === $group->id && array_key_exists('permissions', $item))));
+                ->loadDeferredProps(fn ($page) => $page
+                    ->where('groups.data', fn ($groups) => collect($groups)->contains(fn ($item) => $item['id'] === $group->id && array_key_exists('permissions', $item)))));
         $this->get(route('admin.users.show', $user))
-            ->assertOk()->assertInertia(fn ($page) => $page->component('admin/UserDetail')->where('user.id', $user->id)->missing('user.password')->missing('user.remember_token'));
+            ->assertOk()->assertInertia(fn ($page) => $page->component('admin/UserDetail')
+                ->loadDeferredProps(fn ($page) => $page->where('user.id', $user->id)->missing('user.password')->missing('user.remember_token')));
     }
 
     public function test_owner_cannot_be_frozen_or_demoted(): void

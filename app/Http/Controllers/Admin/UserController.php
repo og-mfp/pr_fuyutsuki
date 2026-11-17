@@ -31,12 +31,12 @@ class UserController extends Controller
     public function show(User $user): Response
     {
         Gate::authorize('viewAny', User::class);
-        $user->load(['groups.roles.permissions:id,name,slug']);
-        $user->loadCount(['trustedDevices']);
-
         return Inertia::render('admin/UserDetail', [
-            'user' => $user->only(['id', 'name', 'email', 'email_verified_at', 'frozen_at', 'created_at', 'full_name', 'date_of_birth', 'primary_phone', 'secondary_phone']),
-            'groups' => $user->groups->map(fn (Group $group) => [
+            'user' => Inertia::defer(fn () => $user->only(['id', 'name', 'email', 'email_verified_at', 'frozen_at', 'created_at', 'full_name', 'date_of_birth', 'primary_phone', 'secondary_phone'])),
+            'groups' => Inertia::defer(function () use ($user) {
+                $user->load(['groups.roles.permissions:id,name,slug']);
+
+                return $user->groups->map(fn (Group $group) => [
                 'id' => $group->id,
                 'name' => $group->name,
                 'slug' => $group->slug,
@@ -46,9 +46,10 @@ class UserController extends Controller
                     'slug' => $role->slug,
                     'permissions' => $role->permissions->map(fn ($permission) => ['id' => $permission->id, 'name' => $permission->name, 'slug' => $permission->slug]),
                 ]),
-            ]),
-            'permissionSlugs' => $user->permissionSlugs(),
-            'trustedDeviceCount' => $user->trusted_devices_count,
+                ]);
+            }),
+            'permissionSlugs' => Inertia::defer(fn () => $user->permissionSlugs()),
+            'trustedDeviceCount' => Inertia::defer(fn () => $user->trustedDevices()->count()),
         ]);
     }
 
@@ -75,7 +76,7 @@ class UserController extends Controller
         ];
 
         return Inertia::render('admin/Users', [
-            'users' => fn () => User::select(['id', 'name', 'email', 'email_verified_at', 'frozen_at', 'created_at'])
+            'users' => Inertia::defer(fn () => User::select(['id', 'name', 'email', 'email_verified_at', 'frozen_at', 'created_at'])
                 ->with('groups:id,name,slug')
                 ->when($filters['search'] !== '', fn ($query) => $query->where(fn ($query) => $query
                     ->where('name', 'like', '%'.$filters['search'].'%')
@@ -92,9 +93,9 @@ class UserController extends Controller
                         ->where('subject_type', User::class)->where('log_name', 'security')->orderByDesc('id')->limit(1),
                 ])
                 ->orderBy($filters['sort'], $filters['direction'])
-                ->paginate($filters['per_page'])->withQueryString(),
+                ->paginate($filters['per_page'])->withQueryString()),
             'filters' => $filters,
-            'groups' => function () use ($request) {
+            'groups' => Inertia::defer(function () use ($request) {
                 $actorPermissions = $request->user()->permissionSlugs();
 
                 return Group::with('roles.permissions:id,slug')->orderBy('name')->get(['id', 'name', 'slug'])->map(fn ($group) => [
@@ -104,8 +105,8 @@ class UserController extends Controller
                     'assignable' => $group->slug !== 'owner'
                         && $group->roles->flatMap->permissions->pluck('slug')->unique()->diff($actorPermissions)->isEmpty(),
                 ]);
-            },
-            'passwordRules' => fn () => Password::defaults()->toPasswordRulesString(),
+            }),
+            'passwordRules' => Inertia::defer(fn () => Password::defaults()->toPasswordRulesString()),
         ]);
     }
 

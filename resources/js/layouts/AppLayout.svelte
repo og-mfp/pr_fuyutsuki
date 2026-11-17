@@ -1,8 +1,15 @@
 <script lang="ts">
+    import { onMount } from 'svelte';
+    import { fly } from 'svelte/transition';
+
     import type { Snippet } from 'svelte';
+    import { Button } from '@/components/ui/button';
+    import WorkspacePane from '@/components/workspace/WorkspacePane.svelte';
     import AppLayout from '@/layouts/app/AppSidebarLayout.svelte';
     import type { BreadcrumbItem } from '@/types';
-    import { page, Link } from '@inertiajs/svelte';
+    import { page, Link, router } from '@inertiajs/svelte';
+    import { appNavigation } from '@/lib/app-navigation';
+    import { toUrl } from '@/lib/utils';
     import * as Dialog from '@/components/ui/dialog';
     import { buttonVariants } from '@/components/ui/button';
 
@@ -14,10 +21,230 @@
         children?: Snippet;
     } = $props();
     let warningOpen = $state(Boolean(page.props.maintenanceWarning));
+    type Pane = { path: string; source: string; title: string };
+    const dashboardPath = '/dashboard';
+    const storageKey = 'ovenoz.workspace-split';
+    let splitMode = $state(false);
+    let closingSplit = $state(false);
+    let activePane = $state<0 | 1>(0);
+    let restored = $state(false);
+    let panes = $state<Pane[]>([
+        { path: dashboardPath, source: dashboardPath, title: 'Dashboard' },
+        { path: dashboardPath, source: dashboardPath, title: 'Dashboard' },
+    ]);
+    let paneOrder = $state<[0 | 1, 0 | 1]>([0, 1]);
+    let frameLoading = $state([true, true]);
+    let visitLoading = $state([false, false]);
+    const pageOptions = $derived(
+        appNavigation(page.props.auth.user).map((item) => ({
+            label: item.title,
+            path: new URL(toUrl(item.href), window.location.origin).pathname,
+        })),
+    );
+    const splitAnimationDuration = () =>
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220;
+
+    function titleFor(path: string) {
+        return pageOptions.find((option) => option.path === path)?.label ?? path;
+    }
+
+    function allowedPath(path: unknown): path is string {
+        if (typeof path !== 'string' || !path.startsWith('/')) return false;
+        try {
+            const url = new URL(path, window.location.origin);
+            return url.origin === window.location.origin && url.pathname === path;
+        } catch {
+            return false;
+        }
+    }
+
+    onMount(() => {
+        try {
+            const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
+            if (saved && typeof saved === 'object') {
+                splitMode = saved.enabled === true;
+                activePane = saved.activePane === 1 ? 1 : 0;
+                if (saved.order?.[0] === 1 && saved.order?.[1] === 0) paneOrder = [1, 0];
+                for (const index of [0, 1] as const) {
+                    const path = allowedPath(saved.panes?.[index]) ? saved.panes[index] : dashboardPath;
+                    panes[index] = { path, source: path, title: titleFor(path) };
+                }
+            }
+        } catch {
+            // Ignore unavailable or malformed browser storage.
+        }
+        restored = true;
+    });
+
+    onMount(() => {
+        function onSidebarClick(event: MouseEvent) {
+            if (!splitMode || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            const target = event.target;
+            if (!(target instanceof Element)) return;
+            const link = target.closest<HTMLAnchorElement>('a[href]');
+            if (!link || !link.closest('[data-slot="sidebar"]')) return;
+            const url = new URL(link.href, window.location.origin);
+            if (url.origin !== window.location.origin) return;
+            event.preventDefault();
+            setPanePath(activePane, url.pathname);
+        }
+        window.addEventListener('click', onSidebarClick, true);
+        return () => window.removeEventListener('click', onSidebarClick, true);
+    });
+
+    onMount(() => {
+        function onPaneNavigation(event: MessageEvent) {
+            if (event.origin !== window.location.origin || !['workspace-pane-activate', 'workspace-pane-navigation', 'workspace-pane-loading'].includes(event.data?.type)) return;
+            const paneIndex = event.data.pane === 'workspace-pane-0' ? 0 : event.data.pane === 'workspace-pane-1' ? 1 : null;
+            if (paneIndex === null) return;
+            const frame = document.getElementById(event.data.pane) as HTMLIFrameElement | null;
+            if (!frame || event.source !== frame.contentWindow) return;
+            if (event.data.type === 'workspace-pane-activate') {
+                activePane = paneIndex;
+                return;
+            }
+            if (event.data.type === 'workspace-pane-loading') {
+                if (typeof event.data.loading === 'boolean') visitLoading[paneIndex] = event.data.loading;
+                return;
+            }
+            if (typeof event.data.path !== 'string' || !event.data.path.startsWith('/')) return;
+            const url = new URL(event.data.path, window.location.origin);
+            if (url.origin !== window.location.origin || url.pathname !== event.data.path) return;
+            panes[paneIndex] = {
+                ...panes[paneIndex],
+                path: event.data.path,
+                title: typeof event.data.title === 'string' ? event.data.title : titleFor(event.data.path),
+            };
+        }
+        window.addEventListener('message', onPaneNavigation);
+        return () => window.removeEventListener('message', onPaneNavigation);
+    });
+
+    $effect(() => {
+        if (!restored) return;
+        try {
+            localStorage.setItem(storageKey, JSON.stringify({
+                enabled: splitMode,
+                activePane,
+                panes: panes.map((pane) => pane.path),
+                order: paneOrder,
+            }));
+        } catch {
+            // Split mode remains usable when browser storage is unavailable.
+        }
+    });
+
+    function openSplit() {
+        frameLoading = [true, true];
+        visitLoading = [false, false];
+        panes[0] = { path: window.location.pathname, source: window.location.pathname, title: document.title };
+        panes[1] = { path: dashboardPath, source: dashboardPath, title: 'Dashboard' };
+        activePane = 0;
+        splitMode = true;
+    }
+
+    function closeSplit() {
+        const path = panes[activePane].path;
+        if (!path || path === window.location.pathname) {
+            splitMode = false;
+            return;
+        }
+
+        closingSplit = true;
+        router.visit(path, {
+            replace: true,
+            onSuccess: () => (splitMode = false),
+            onFinish: () => (closingSplit = false),
+        });
+    }
+
+    function setPanePath(index: 0 | 1, path: string) {
+        if (panes[index].path === path) {
+            activePane = index;
+            return;
+        }
+        frameLoading[index] = true;
+        visitLoading[index] = false;
+        if (panes[index].source === path) {
+            const frame = document.getElementById(`workspace-pane-${index}`) as HTMLIFrameElement | null;
+            frame?.contentWindow?.location.assign(path);
+        }
+        panes[index] = { path, source: path, title: titleFor(path) };
+        activePane = index;
+    }
+
+    function movePaneTo(source: 0 | 1, target: 0 | 1) {
+        if (source === target) return;
+        const order = [...paneOrder];
+        const from = order.indexOf(source);
+        const to = order.indexOf(target);
+        order.splice(from, 1);
+        order.splice(to, 0, source);
+        paneOrder = order as [0 | 1, 0 | 1];
+        activePane = source;
+    }
+
+    function dropPane(event: DragEvent, target: 0 | 1) {
+        event.preventDefault();
+        const source = event.dataTransfer?.getData('text/plain');
+        if (source === '0' || source === '1') movePaneTo(Number(source) as 0 | 1, target);
+    }
+
+    function onFrameLoad(index: 0 | 1, frame: HTMLIFrameElement) {
+        frameLoading[index] = false;
+        try {
+            const path = frame.contentWindow?.location.pathname;
+            if (path) panes[index] = { ...panes[index], path, title: frame.contentDocument?.title || titleFor(path) };
+        } catch {
+            // The frame remains usable if a future route redirects off origin.
+        }
+    }
 </script>
 
-<AppLayout {breadcrumbs}>
-    {@render children?.()}
+<AppLayout breadcrumbs={breadcrumbs} workspaceMode={splitMode}>
+    {#snippet headerActions()}
+        {#if splitMode}
+            <Button variant="outline" size="sm" onclick={closeSplit} disabled={closingSplit}>Close split view</Button>
+        {:else}
+            <Button variant="outline" size="sm" onclick={openSplit}>Open split view</Button>
+        {/if}
+    {/snippet}
+    {#if splitMode}
+        <div
+            data-slot="workspace-main"
+            role="region"
+            aria-label="Split workspace main view"
+            in:fly={{ y: 14, duration: splitAnimationDuration() }}
+            class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-muted/30 px-3 pb-3"
+        >
+            <div class="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-2 lg:grid-rows-1">
+                {#each paneOrder as paneIndex (paneIndex)}
+                    {@const pane = panes[paneIndex]}
+                    <WorkspacePane
+                        index={paneIndex}
+                        path={pane.path}
+                        title={pane.title}
+                        source={pane.source}
+                        loading={frameLoading[paneIndex] || visitLoading[paneIndex]}
+                        active={activePane === paneIndex}
+                        {pageOptions}
+                        onSelect={(path) => setPanePath(paneIndex, path)}
+                        onActivate={() => (activePane = paneIndex)}
+                        onReorder={() => movePaneTo(paneIndex, paneIndex === 0 ? 1 : 0)}
+                        onFrameLoad={(frame) => onFrameLoad(paneIndex, frame)}
+                        onDragStart={(event) => {
+                            event.dataTransfer?.setData('text/plain', String(paneIndex));
+                            if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+                        }}
+                        onDragOver={(event) => event.preventDefault()}
+                        onDrop={(event) => dropPane(event, paneIndex)}
+                    />
+                {/each}
+            </div>
+        </div>
+    {:else}
+        {@render children?.()}
+    {/if}
 </AppLayout>
 
 <Dialog.Root bind:open={warningOpen}>

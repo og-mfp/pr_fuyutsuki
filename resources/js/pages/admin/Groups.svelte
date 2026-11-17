@@ -1,14 +1,9 @@
 <script lang="ts">
-    import { Form, page, router } from "@inertiajs/svelte";
+    import { Form, Link, page, router } from "@inertiajs/svelte";
     import {
-        columnFilteringFeature,
         columnVisibilityFeature,
-        createFilteredRowModel,
-        createPaginatedRowModel,
         createSortedRowModel,
         createTable,
-        FlexRender,
-        rowPaginationFeature,
         rowSortingFeature,
         tableFeatures,
         type ColumnDef,
@@ -27,6 +22,7 @@
         DialogTrigger,
     } from "@/components/ui/dialog";
     import { can } from "@/lib/can";
+    import { Spinner } from "@/components/ui/spinner";
     import {
         index,
         store,
@@ -45,29 +41,21 @@
     };
     let {
         groups, filters,
-    }: { groups: { data: Group[]; current_page: number; last_page: number; per_page: number; total: number }; filters: { search: string; sort: string; direction: "asc" | "desc" } } = $props();
+    }: { groups?: { data: Group[]; current_page: number; last_page: number; per_page: number; total: number }; filters: { search: string; sort: string; direction: "asc" | "desc"; per_page: number } } = $props();
     function visit(changes: Record<string, string | number>) {
         router.get(index.url(), { ...filters, page: 1, ...changes }, { replace: true, preserveState: true, preserveScroll: true });
     }
     const abilities = $derived(page.props.auth.user.permissions);
     let createOpen = $state(false);
     const features = tableFeatures({
-        columnFilteringFeature,
-        filteredRowModel: createFilteredRowModel(),
         columnVisibilityFeature,
         rowSortingFeature,
         sortedRowModel: createSortedRowModel(),
-        rowPaginationFeature,
-        paginatedRowModel: createPaginatedRowModel(),
     });
     const columns: ColumnDef<typeof features, Group>[] = [
         {
             accessorKey: "name",
             header: "Name",
-            filterFn: (row, _id, value: string) =>
-                `${row.original.name} ${row.original.slug} ${row.original.description ?? ""}`
-                    .toLowerCase()
-                    .includes(value.toLowerCase()),
         },
         { accessorKey: "slug", header: "Slug" },
         { accessorKey: "description", header: "Description" },
@@ -94,10 +82,9 @@
         features,
         columns,
         get data() {
-            return groups.data;
+            return groups?.data ?? [];
         },
         getRowId: (group) => String(group.id),
-        initialState: { pagination: { pageIndex: 0, pageSize: 10 } },
     });
 </script>
 
@@ -110,7 +97,7 @@
                     <DialogTrigger>
                         {#snippet child({ props })}<Button {...props}>Create group</Button>{/snippet}
                     </DialogTrigger>
-                    <DialogContent>
+                    <DialogContent class="sm:max-w-md">
                         <DialogTitle>Create group</DialogTitle>
                         <Form {...store.form()} resetOnSuccess onSuccess={() => (createOpen = false)} class="grid gap-5">
                             {#snippet children({ errors, processing })}
@@ -146,9 +133,10 @@
         {/snippet}
     </PageHeader>
 
+    {#if groups}
     <DataTable
         {table}
-        server={{ currentPage: groups.current_page, lastPage: groups.last_page, perPage: groups.per_page, total: groups.total, ...filters, sortableColumns: ["name", "slug", "description"], onSearch: (search) => visit({ search }), onPageChange: (page) => visit({ page }), onSort: (sort) => visit({ sort, direction: filters.sort === sort && filters.direction === "asc" ? "desc" : "asc" }) }}
+        server={{ currentPage: groups.current_page, lastPage: groups.last_page, perPage: groups.per_page, total: groups.total, search: filters.search, sort: filters.sort, direction: filters.direction, sortableColumns: ["name", "slug", "description"], onSearch: (search) => visit({ search }), onPageChange: (page) => visit({ page }), onPerPageChange: (per_page) => visit({ per_page }), onSort: (sort) => visit({ sort, direction: filters.sort === sort && filters.direction === "asc" ? "desc" : "asc" }) }}
         emptyMessage="No groups found."
         filterColumn="name"
         filterLabel="Search groups"
@@ -167,13 +155,12 @@
                 ? String(cell.getValue() ?? "")
                 : undefined}
     >
-        {#snippet header(header)}<FlexRender {header} />{/snippet}
         {#snippet cell(cell)}
             {@const group = cell.row.original}
             {#if cell.column.id === "actions"}<div
                     class="flex flex-wrap justify-end gap-2"
                 >
-                    <a href={`/admin/groups/${group.id}`} class="inline-flex items-center rounded-md border px-3 text-sm">Details</a>
+                    <Link href={`/admin/groups/${group.id}`} class="inline-flex items-center rounded-md border px-3 text-sm">Details</Link>
                     {#if group.slug !== "owner" && can(abilities, "groups.update")}
                         <Dialog>
                             <DialogTrigger
@@ -183,11 +170,11 @@
                                         size="sm">Edit</Button
                                     >{/snippet}</DialogTrigger
                             >
-                            <DialogContent>
+                            <DialogContent class="sm:max-w-md">
                                 <DialogTitle>Edit {group.name}</DialogTitle>
                                 <Form
                                     {...update.form(group.id)}
-                                    class="grid gap-3"
+                                    class="grid gap-5"
                                 >
                                     {#snippet children({ errors, processing })}
                                         <FormField
@@ -214,10 +201,9 @@
                                             value={group.description ?? ""}
                                             error={errors.description}
                                         />
-                                        <Button
-                                            type="submit"
-                                            disabled={processing}>Save</Button
-                                        >
+                                        <DialogFooter>
+                                            <Button type="submit" disabled={processing}>Save</Button>
+                                        </DialogFooter>
                                     {/snippet}
                                 </Form>
                             </DialogContent>
@@ -259,4 +245,9 @@
             {:else}{cell.getValue() ?? "—"}{/if}
         {/snippet}
     </DataTable>
+    {:else}
+        <div class="flex min-h-56 items-center justify-center">
+            <Spinner aria-label="Loading groups" class="size-7" />
+        </div>
+    {/if}
 </div>

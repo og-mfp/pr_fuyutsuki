@@ -12,10 +12,11 @@
     import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
     import * as ScrollArea from "@/components/ui/scroll-area";
     import { can } from "@/lib/can";
+    import { Spinner } from "@/components/ui/spinner";
     import groupRoles from "@/routes/admin/groups/roles";
     type Permission = { id: number; slug: string; name: string };
     type Role = { id: number; name: string; slug: string; permissions: Permission[] };
-    let { group, permissions }: { group: { id: number; name: string; slug: string; description: string | null; roles: Role[]; users?: { id: number; name: string }[] }; permissions: Permission[] } = $props();
+    let { group, permissions }: { group?: { id: number; name: string; slug: string; description: string | null; roles: Role[]; users?: { id: number; name: string }[] }; permissions?: Permission[] } = $props();
     type Member = { id: number; name: string };
     const features = tableFeatures({ columnFilteringFeature, filteredRowModel: createFilteredRowModel(), columnVisibilityFeature, rowSortingFeature, sortedRowModel: createSortedRowModel(), rowPaginationFeature, paginatedRowModel: createPaginatedRowModel() });
     const roleColumns: ColumnDef<typeof features, Role>[] = [
@@ -25,12 +26,13 @@
         { id: "actions", header: "Actions", enableSorting: false, enableHiding: false },
     ];
     const userColumns: ColumnDef<typeof features, Member>[] = [{ accessorKey: "name", header: "Name" }];
-    const rolesTable = createTable({ features, columns: roleColumns, get data() { return group.roles; }, getRowId: (role) => String(role.id), initialState: { pagination: { pageIndex: 0, pageSize: 10 } } });
-    const usersTable = createTable({ features, columns: userColumns, get data() { return group.users ?? []; }, getRowId: (user) => String(user.id), initialState: { pagination: { pageIndex: 0, pageSize: 10 } } });
+    const rolesTable = createTable({ features, columns: roleColumns, get data() { return group?.roles ?? []; }, getRowId: (role) => String(role.id), initialState: { pagination: { pageIndex: 0, pageSize: 10 } } });
+    const usersTable = createTable({ features, columns: userColumns, get data() { return group?.users ?? []; }, getRowId: (user) => String(user.id), initialState: { pagination: { pageIndex: 0, pageSize: 10 } } });
     const abilities = $derived(page.props.auth.user.permissions);
-    const permissionDomains = $derived(Object.entries(Object.groupBy(permissions, (permission) => permission.slug.split(".")[0])));
+    const permissionDomains = $derived(Object.entries(Object.groupBy(permissions ?? [], (permission) => permission.slug.split(".")[0])));
 </script>
-<AppHead title={`Group: ${group.name}`} />
+<AppHead title={group ? `Group: ${group.name}` : "Group details"} />
+{#if group && permissions}
 <div class="space-y-6 p-4">
     <PageHeader title={group.name} description={group.description ?? undefined} />
                             <dl class="grid gap-2 text-sm sm:grid-cols-2">
@@ -121,3 +123,8 @@
         {/if}
     </Tabs.Root>
 </div>
+{:else}
+<div class="flex min-h-64 items-center justify-center p-4">
+    <Spinner aria-label="Loading group details" class="size-7" />
+</div>
+{/if}

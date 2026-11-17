@@ -21,14 +21,12 @@ class SecurityController extends Controller
      */
     public function edit(TwoFactorAuthenticationRequest $request): Response
     {
-        $passwordRule = Password::defaults();
-        $passwordRequirements = $passwordRule->appliedRules();
         $props = [
             'passwordConfirmed' => true,
-            'canManageTwoFactor' => Features::canManageTwoFactorAuthentication()
-                && app(SettingsService::class)->get('authentication.mfa_enabled'),
-            'canManagePasskeys' => Features::canManagePasskeys(),
-            'passkeys' => Features::canManagePasskeys()
+            'canManageTwoFactor' => Inertia::defer(fn () => Features::canManageTwoFactorAuthentication()
+                && app(SettingsService::class)->get('authentication.mfa_enabled')),
+            'canManagePasskeys' => Inertia::defer(fn () => Features::canManagePasskeys()),
+            'passkeys' => Inertia::defer(fn () => Features::canManagePasskeys()
                 ? $request->user()
                     ->passkeys()
                     ->select(['id', 'name', 'credential', 'created_at', 'last_used_at'])
@@ -43,26 +41,26 @@ class SecurityController extends Controller
                     ])
                     ->values()
                     ->all()
-                : [],
-            'passwordRules' => $passwordRule->toPasswordRulesString(),
-            'passwordRequirements' => array_intersect_key($passwordRequirements, array_flip([
+                : []),
+            'passwordRules' => Inertia::defer(fn () => Password::defaults()->toPasswordRulesString()),
+            'passwordRequirements' => Inertia::defer(fn () => array_intersect_key(Password::defaults()->appliedRules(), array_flip([
                 'min', 'max', 'mixedCase', 'letters', 'numbers', 'symbols', 'uncompromised',
-            ])),
-            'trustedDevices' => $request->user()->trustedDevices()->whereNull('revoked_at')
+            ]))),
+            'trustedDevices' => Inertia::defer(fn () => $request->user()->trustedDevices()->whereNull('revoked_at')
                 ->where('expires_at', '>', now())->latest('last_seen_at')->get()
                 ->map(fn ($device) => [
                     'id' => $device->id,
                     'name' => $device->name,
                     'first_seen_at' => $device->first_seen_at->toDateString(),
                     'last_seen_at' => $device->last_seen_at->toDateString(),
-                ])->all(),
+                ])->all()),
         ];
 
         if (Features::canManageTwoFactorAuthentication()) {
             $request->ensureStateIsValid();
 
-            $props['twoFactorEnabled'] = $request->user()->hasEnabledTwoFactorAuthentication();
-            $props['requiresConfirmation'] = Features::optionEnabled(Features::twoFactorAuthentication(), 'confirm');
+            $props['twoFactorEnabled'] = Inertia::defer(fn () => $request->user()->hasEnabledTwoFactorAuthentication());
+            $props['requiresConfirmation'] = Inertia::defer(fn () => Features::optionEnabled(Features::twoFactorAuthentication(), 'confirm'));
         }
 
         return Inertia::render('settings/Security', $props);

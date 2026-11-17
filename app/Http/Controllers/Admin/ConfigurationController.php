@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -23,32 +24,35 @@ class ConfigurationController extends Controller
     public function index(SettingsRegistry $registry, SettingsService $settings): Response
     {
         Gate::authorize('manage-system-settings');
-        $categories = [];
-        foreach ($registry->all() as $definition) {
-            if ($definition['category'] !== 'health_maintenance') {
-                $categories[$definition['category']] = true;
-            }
-        }
-        $values = [];
-        foreach (array_keys($categories) as $category) {
-            if ($category === 'smtp') {
-                $values[$category] = [];
-                foreach ($registry->all() as $key => $definition) {
-                    if ($definition['category'] === 'smtp' && $key !== 'smtp.password') {
-                        $values[$category][substr($key, 5)] = $settings->get($key);
+        return Inertia::render('admin/Configuration', [
+            'settings' => Inertia::defer(function () use ($registry, $settings) {
+                $categories = [];
+                foreach ($registry->all() as $definition) {
+                    if (! in_array($definition['category'], ['health_maintenance', 'notifications'], true)) {
+                        $categories[$definition['category']] = true;
                     }
                 }
-            } else {
-                $values[$category] = $settings->category($category);
-            }
-        }
+                $values = [];
+                foreach (array_keys($categories) as $category) {
+                    if ($category === 'smtp') {
+                        $values[$category] = [];
+                        foreach ($registry->all() as $key => $definition) {
+                            if ($definition['category'] === 'smtp' && $key !== 'smtp.password') {
+                                $values[$category][substr($key, 5)] = $settings->get($key);
+                            }
+                        }
+                        $values[$category] += $settings->category('notifications');
+                    } else {
+                        $values[$category] = $settings->category($category);
+                    }
+                }
 
-        return Inertia::render('admin/Configuration', [
-            'settings' => $values,
-            'defaultRoleOptions' => Group::where('slug', '!=', 'owner')
+                return $values;
+            }),
+            'defaultRoleOptions' => Inertia::defer(fn () => Group::where('slug', '!=', 'owner')
                 ->whereDoesntHave('roles.permissions')
                 ->orderBy('name')
-                ->get(['name', 'slug']),
+                ->get(['name', 'slug'])),
             'minimumPasswordLength' => app()->isProduction() ? 12 : 8,
         ]);
     }
@@ -56,13 +60,13 @@ class ConfigurationController extends Controller
     public function update(Request $request, string $category, SettingsRegistry $registry, SettingsService $settings): RedirectResponse
     {
         Gate::authorize('manage-system-settings');
-        $definitions = array_filter($registry->all(), fn ($definition) => $definition['category'] === $category);
+        $definitions = array_filter($registry->all(), fn ($definition) => $definition['category'] === $category || ($category === 'smtp' && $definition['category'] === 'notifications'));
         abort_if($definitions === [], 404);
-        $allowed = array_map(fn ($key) => substr($key, strlen($category) + 1), array_keys($definitions));
+        $allowed = array_map(fn ($key) => substr($key, strlen(explode('.', $key, 2)[0]) + 1), array_keys($definitions));
         if ($category === 'authentication') {
             $allowed = array_values(array_diff($allowed, ['authentication_lockdown', 'lockdown_reason']));
         }
-        $removeFields = $category === 'general' ? ['remove_logo', 'remove_favicon'] : ($category === 'smtp' ? ['clear_password'] : []);
+        $removeFields = $category === 'general' ? ['remove_logo', 'remove_favicon', 'remove_login_panel_image'] : ($category === 'smtp' ? ['clear_password'] : []);
         $unknown = array_diff(array_keys($request->except('_token', '_method', 'current_password')), [...$allowed, ...$removeFields]);
         if ($unknown !== []) {
             throw ValidationException::withMessages([reset($unknown) => 'Unknown setting.']);
@@ -70,11 +74,21 @@ class ConfigurationController extends Controller
         $request->validate([
             'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
             'favicon' => ['nullable', 'file', 'mimes:png,ico', 'max:512'],
+            'login_panel_image' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
             'remove_logo' => ['sometimes', 'boolean'],
             'remove_favicon' => ['sometimes', 'boolean'],
+            'remove_login_panel_image' => ['sometimes', 'boolean'],
             'clear_password' => ['sometimes', 'boolean'],
         ]);
         $values = $request->only($allowed);
+        if ($category === 'general') {
+            $ordinaryValues = array_diff_key($values, array_flip(['logo', 'favicon', 'login_panel_image']));
+            $rules = [];
+            foreach (array_keys($ordinaryValues) as $key) {
+                $rules[$key] = $definitions['general.'.$key]['rules'];
+            }
+            Validator::make($ordinaryValues, $rules)->validate();
+        }
         if ($category === 'smtp') {
             if ($request->boolean('clear_password')) {
                 $values['password'] = '';
@@ -85,17 +99,23 @@ class ConfigurationController extends Controller
         $removedImages = [];
         $attachmentDiskName = config('filesystems.attachment_disk', 'public');
         $attachmentDisk = Storage::disk($attachmentDiskName);
-        foreach (['logo', 'favicon'] as $image) {
+        $uploadedImages = [];
+        foreach (['logo', 'favicon', 'login_panel_image'] as $image) {
             if ($request->hasFile($image)) {
                 $path = $request->file($image)->store('branding', $attachmentDiskName);
                 if ($path === false) {
+                    $attachmentDisk->delete($uploadedImages);
                     throw ValidationException::withMessages([$image => 'Unable to store the image.']);
+                }
+                $uploadedImages[] = $path;
+                if ($image === 'login_panel_image') {
+                    $removedImages[] = $settings->get('general.'.$image);
                 }
                 $values[$image] = $attachmentDisk->url($path);
             } elseif ($category === 'general' && $request->boolean('remove_'.$image)) {
                 $values[$image] = '';
                 $removedImages[] = $settings->get('general.'.$image);
-            } elseif (isset($values[$image]) && is_string($values[$image])) {
+            } else {
                 unset($values[$image]);
             }
         }
@@ -112,7 +132,10 @@ class ConfigurationController extends Controller
                 throw ValidationException::withMessages(['mfa_requirement' => 'Required MFA needs MFA to be enabled.']);
             }
         }
-        if (collect(array_keys($values))->contains(fn ($key) => $registry->definition($category.'.'.$key)['sensitive'])) {
+        $sensitiveCategories = $category === 'smtp' ? ['smtp', 'notifications'] : [$category];
+        if (collect($sensitiveCategories)->contains(fn ($settingCategory) => collect(array_keys($values))->contains(
+            fn ($key) => isset($definitions[$settingCategory.'.'.$key]) && $definitions[$settingCategory.'.'.$key]['sensitive'],
+        ))) {
             $confirmedAt = (int) $request->session()->get('auth.password_confirmed_at', 0);
             $minutes = (int) $settings->get('authentication.reauthentication_minutes');
             if ($minutes === 0 || $confirmedAt < time() - $minutes * 60) {
@@ -120,7 +143,26 @@ class ConfigurationController extends Controller
                 $request->session()->put('auth.password_confirmed_at', time());
             }
         }
-        $settings->update($category, $values, $request->user());
+        try {
+            if ($category === 'smtp') {
+                DB::transaction(function () use ($values, $request, $settings, $definitions) {
+                    foreach (['smtp', 'notifications'] as $settingCategory) {
+                        $categoryValues = array_intersect_key($values, array_flip(array_map(
+                            fn ($key) => substr($key, strlen($settingCategory) + 1),
+                            array_keys(array_filter($definitions, fn ($definition) => $definition['category'] === $settingCategory)),
+                        )));
+                        if ($categoryValues !== []) {
+                            $settings->update($settingCategory, $categoryValues, $request->user());
+                        }
+                    }
+                });
+            } else {
+                $settings->update($category, $values, $request->user());
+            }
+        } catch (\Throwable $exception) {
+            $attachmentDisk->delete($uploadedImages);
+            throw $exception;
+        }
         foreach ($removedImages as $url) {
             $prefix = rtrim($attachmentDisk->url(''), '/').'/';
             if (str_starts_with((string) $url, $prefix)) {

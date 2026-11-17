@@ -7,14 +7,16 @@
     import PageHeader from "@/components/shared/PageHeader.svelte";
     import { Button } from "@/components/ui/button";
     import usersRoutes from "@/routes/admin/users";
+    import { Spinner } from "@/components/ui/spinner";
 
     type Permission = { id: number; name: string; slug: string };
     type Role = { id: number; name: string; slug: string; permissions: Permission[] };
     type Group = { id: number; name: string; slug: string; roles: Role[] };
     type UserInfo = { id: number; name: string; email: string; email_verified_at: string | null; frozen_at: string | null; created_at: string; full_name: string | null; date_of_birth: string | null; primary_phone: string | null; secondary_phone: string | null };
-    let { user, groups, permissionSlugs, trustedDeviceCount }: { user: UserInfo; groups: Group[]; permissionSlugs: string[]; trustedDeviceCount: number } = $props();
+    let { user, groups, permissionSlugs, trustedDeviceCount }: { user?: UserInfo; groups?: Group[]; permissionSlugs?: string[]; trustedDeviceCount?: number } = $props();
 </script>
-<AppHead title={`User: ${user.name}`} />
+<AppHead title={user ? `User: ${user.name}` : "User details"} />
+{#if user && groups && permissionSlugs && trustedDeviceCount !== undefined}
 <div class="space-y-6 p-4">
     <PageHeader title={user.name} description={user.email}>
         {#snippet actions()}
@@ -32,3 +34,8 @@
     </section>
     <section class="rounded-lg border p-4"><h2 class="text-lg font-semibold">Effective permissions</h2><p class="mt-2 text-sm">{permissionSlugs.join(", ") || "None"}</p></section>
 </div>
+{:else}
+<div class="flex min-h-64 items-center justify-center p-4">
+    <Spinner aria-label="Loading user details" class="size-7" />
+</div>
+{/if}

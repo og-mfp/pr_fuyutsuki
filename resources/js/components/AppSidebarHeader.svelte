@@ -1,13 +1,16 @@
 <script lang="ts">
     import { page } from '@inertiajs/svelte';
+    import type { Snippet } from 'svelte';
     import Breadcrumbs from '@/components/Breadcrumbs.svelte';
     import { SidebarTrigger } from '@/components/ui/sidebar';
     import type { BreadcrumbItem } from '@/types';
 
     let {
         breadcrumbs = [],
+        actions,
     }: {
         breadcrumbs?: BreadcrumbItem[];
+        actions?: Snippet;
     } = $props();
 </script>
 
@@ -22,12 +25,15 @@
     </div>
 {/each}
 <header
-    class="flex h-16 shrink-0 items-center gap-2 border-b border-sidebar-border/70 px-6 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:px-4"
+    class="relative z-10 mx-3 mt-3 mb-5 flex h-16 shrink-0 items-center gap-2 rounded-xl border border-border bg-background px-6 shadow-sm transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:px-4"
 >
     <div class="flex items-center gap-2">
         <SidebarTrigger class="-ml-1" />
         {#if breadcrumbs && breadcrumbs.length > 0}
             <Breadcrumbs {breadcrumbs} />
         {/if}
+    </div>
+    <div class="ml-auto flex items-center gap-2">
+        {@render actions?.()}
     </div>
 </header>

@@ -20,17 +20,18 @@
         checks,
         passwordRules,
     }: {
-        checks: { label: string; ready: boolean; detail: string }[];
+        checks?: { label: string; ready: boolean; detail: string }[];
         passwordRules: string;
     } = $props();
 
-    const ready = $derived(checks.every((check) => check.ready));
-    const attention = $derived(checks.filter((check) => !check.ready));
+    const ready = $derived((checks ?? []).every((check) => check.ready));
+    const attention = $derived((checks ?? []).filter((check) => !check.ready));
     let step = $state(1);
 </script>
 
 <AppHead title="First-time setup" />
 
+{#if checks}
 <div class="flex flex-col gap-6">
     <nav aria-label="Setup progress">
         <ol class="grid grid-cols-2 gap-2 text-sm">
@@ -170,3 +171,8 @@
         </Form>
     {/if}
 </div>
+{:else}
+<div class="flex min-h-48 items-center justify-center">
+    <Spinner aria-label="Loading setup checks" class="size-7" />
+</div>
+{/if}

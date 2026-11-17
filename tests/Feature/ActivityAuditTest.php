@@ -108,9 +108,9 @@ class ActivityAuditTest extends TestCase
             ->log('login.risk.high');
 
         $this->actingAs($admin)->get('/admin/activity-logs?category=security&risk_level=high&subject=user&subject_id='.$target->id)
-            ->assertOk()->assertInertia(fn ($page) => $page->has('activities.data', 1)
+            ->assertOk()->assertInertia(fn ($page) => $page->loadDeferredProps(fn ($page) => $page->has('activities.data', 1)
             ->where('activities.data.0.risk_level', 'high')->where('activities.data.0.risk_score', 82)
-            ->where('activities.data.0.risk_signals.0', 'unknown_device'));
+            ->where('activities.data.0.risk_signals.0', 'unknown_device')));
         $this->actingAs($admin)->get('/admin/activity-logs/'.$entry->id)->assertOk()
             ->assertJsonMissing(['token' => 'secret'])->assertJsonPath('risk_score', 82);
     }
@@ -152,8 +152,8 @@ class ActivityAuditTest extends TestCase
             ->withProperties(['level' => 'high', 'score' => 90])->log('login.risk.high');
 
         $this->actingAs($admin)->get('/admin/users')->assertOk()->assertInertia(fn ($page) => $page
-            ->where('users.data', fn ($users) => collect($users)->contains(fn ($user) => $user['id'] === $target->id
-                && $user['latest_security_event'] === 'login.risk.high' && $user['latest_security_at'] !== null)));
+            ->loadDeferredProps(fn ($page) => $page->where('users.data', fn ($users) => collect($users)->contains(fn ($user) => $user['id'] === $target->id
+                && $user['latest_security_event'] === 'login.risk.high' && $user['latest_security_at'] !== null))));
     }
 
     public function test_high_risk_alert_is_queued_to_owner_when_delivery_is_configured(): void

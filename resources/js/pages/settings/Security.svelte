@@ -28,6 +28,7 @@
     import ManageTwoFactor from '@/components/ManageTwoFactor.svelte';
     import ManagePasskeys from '@/components/ManagePasskeys.svelte';
     import type { Props as ManagePasskeysProps } from '@/components/ManagePasskeys.svelte';
+    import { Spinner } from '@/components/ui/spinner';
     const canManageTwoFactor = $derived(Boolean(page.props.canManageTwoFactor));
     const requiresConfirmation = $derived(
         Boolean(page.props.requiresConfirmation),
@@ -45,9 +46,10 @@
     );
     type TrustedDevice = { id: number; name: string; first_seen_at: string; last_seen_at: string };
     const trustedDevices = $derived((Array.isArray(page.props.trustedDevices) ? page.props.trustedDevices : []) as TrustedDevice[]);
+    const securityDataLoaded = $derived(Boolean(page.props.passwordRules && page.props.passwordRequirements && Array.isArray(page.props.passkeys) && Array.isArray(page.props.trustedDevices) && page.props.canManagePasskeys !== undefined && page.props.canManageTwoFactor !== undefined));
 
     let newPassword = $state('');
-    let { passwordRules, passwordRequirements }: {
+    let { passwordRules = '', passwordRequirements = { min: 8, max: null, mixedCase: false, letters: true, numbers: true, symbols: false, uncompromised: false } }: {
         passwordRules: string;
         passwordRequirements: {
             min: number;
@@ -92,6 +94,7 @@
 
 <AppHead title="Security settings" />
 
+{#if securityDataLoaded}
 <h1 class="sr-only">Security settings</h1>
 
 <div class="space-y-6">
@@ -218,3 +221,8 @@
     bind:this={challenge}
     onPasswordValidationError={(message) => (passwordChallengeError = message)}
 />
+{:else}
+<div class="flex min-h-64 items-center justify-center">
+    <Spinner aria-label="Loading security settings" class="size-7" />
+</div>
+{/if}

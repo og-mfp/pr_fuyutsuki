@@ -15,13 +15,11 @@ class PermissionController extends Controller
     {
         Gate::authorize('viewAny', Permission::class);
         $catalog = Config::array('permissions');
-        $permissions = Permission::with('roles.group:id,name')->orderBy('slug')->get()
-            ->each(fn (Permission $permission) => $permission->setRelation('groups', $permission->roles->pluck('group')->filter()->unique('id')->values())->unsetRelation('roles'));
-
         return Inertia::render('admin/Permissions', [
             'catalog' => $catalog,
-            'permissions' => $permissions,
-            'stale' => $permissions->pluck('slug')->diff(Permission::catalogSlugs())->values(),
+            'permissions' => Inertia::defer(fn () => Permission::with('roles.group:id,name')->orderBy('slug')->get()
+                ->each(fn (Permission $permission) => $permission->setRelation('groups', $permission->roles->pluck('group')->filter()->unique('id')->values())->unsetRelation('roles'))),
+            'stale' => Inertia::defer(fn () => Permission::pluck('slug')->diff(Permission::catalogSlugs())->values()),
         ]);
     }
 }

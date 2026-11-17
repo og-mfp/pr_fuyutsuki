@@ -4,13 +4,17 @@ import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 
-async function loadResolver(pageLoaders, layoutLoaders) {
+async function loadResolver(
+    pageLoaders,
+    layoutLoaders,
+    { currentComponent = '', authLayout = null, mainLayout = null } = {},
+) {
     let source = await readFile(
         new URL('../../resources/js/app.ts', import.meta.url),
         'utf8',
     );
     source = source
-        .replace(/^import .*;\n/gm, '')
+        .replace(/^import[\s\S]*?from ['"][^'"]+['"];\n/gm, '')
         .replace('import.meta.env.VITE_APP_NAME', 'undefined')
         .replace(
             /import\.meta\.glob<\{[\s\S]*?\}>\('\.\/pages\/\*\*\/\*\.svelte'\)/,
@@ -22,7 +26,17 @@ async function loadResolver(pageLoaders, layoutLoaders) {
         );
     const js = ts.transpile(source, { target: ts.ScriptTarget.ES2022 });
     let options;
+    const window = {};
+    window.self = window;
+    window.top = window;
+    window.matchMedia = () => ({ matches: false });
     vm.runInNewContext(js, {
+        window,
+        document: {
+            querySelector: (selector) =>
+                selector === '[data-auth-layout]' ? authLayout : mainLayout,
+        },
+        currentPage: { component: currentComponent },
         pageLoaders,
         layoutLoaders,
         createInertiaApp(value) {
@@ -56,6 +70,61 @@ test('starts layout loading before the page resolves and preserves its layout', 
     finishPage(pageModule);
     assert.equal(await resolving, pageModule);
     assert.equal(options.layout('dashboard')[0], appLayout);
+});
+
+test('fades the auth shell before resolving the authenticated layout', async () => {
+    let resolved = false;
+    let fadeStarted = false;
+    let finishAnimation;
+    const authLayout = {
+        animate: () => {
+            fadeStarted = true;
+            return {
+                finished: new Promise((resolve) => (finishAnimation = resolve)),
+            };
+        },
+    };
+    const appLayout = {};
+    const pageModule = { default: {} };
+    const options = await loadResolver(
+        { './pages/dashboard.svelte': async () => pageModule },
+        { 'AppLayout.svelte': async () => ({ default: appLayout }) },
+        { currentComponent: 'auth/Login', authLayout },
+    );
+
+    const resolving = options.resolve('dashboard').then((component) => {
+        resolved = true;
+        return component;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(fadeStarted, true);
+    assert.equal(resolved, false);
+    finishAnimation();
+    assert.equal(await resolving, pageModule);
+});
+
+test('fades the main shell before resolving the auth layout', async () => {
+    let finishAnimation;
+    let fadeStarted = false;
+    const mainLayout = {
+        animate: () => {
+            fadeStarted = true;
+            return {
+                finished: new Promise((resolve) => (finishAnimation = resolve)),
+            };
+        },
+    };
+    const options = await loadResolver(
+        { './pages/auth/Login.svelte': async () => ({ default: {} }) },
+        { 'AuthLayout.svelte': async () => ({ default: {} }) },
+        { currentComponent: 'Dashboard', mainLayout },
+    );
+
+    const resolving = options.resolve('auth/Login');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(fadeStarted, true);
+    finishAnimation();
+    assert.deepEqual(await resolving, { default: {} });
 });
 
 test('preserves the layout for each page category', async () => {

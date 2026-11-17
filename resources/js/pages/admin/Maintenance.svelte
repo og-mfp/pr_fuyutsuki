@@ -4,7 +4,6 @@ import { Form, Link, router } from "@inertiajs/svelte";
         columnFilteringFeature,
         columnVisibilityFeature,
         createTable,
-        FlexRender,
         tableFeatures,
         type ColumnDef,
     } from "@tanstack/svelte-table";
@@ -19,9 +18,10 @@ import { Form, Link, router } from "@inertiajs/svelte";
     import * as Field from "@/components/ui/field";
     import { Input } from "@/components/ui/input";
     import { Textarea } from "@/components/ui/textarea";
+    import { Spinner } from "@/components/ui/spinner";
 
     type Window = { id: number; title: string; type: string; reason: string; public_message: string; scheduled_start_at: string; scheduled_end_at: string; start_local: string; end_local: string; scheduled_display: string; actual_display: string; recovery_display: string | null; closed_display: string | null; status: string; started_by_operator?: string | null; completed_by_operator?: string | null; deployment_ref?: string; operator_notes?: string; published: boolean; creator?: { name: string }; starter?: { name: string }; completer?: { name: string } };
-    let { health, settings, windows, filters, upcoming, active, activeReason, next, lastCompleted, historyCount, maintenanceState, maintenanceConsistent, maintenanceAcknowledged, unresolvedIncidents, incompleteOperations, nextIncident, lastReconciliation, lastNativeEvent, diagnosticEvents }: { diagnosticEvents: DiagnosticEvent[]; health: { application: string; database: string; cache: string; queue: { driver: string; backend_status: string; worker_status: string }; installation_owner: string; maintenance: { driver: string; store: string } }; settings: { heading: string; description: string; support_contact: string; scheduled_window: string; retry_after: number; announcement_lead_hours: number }; windows: { data: Window[]; current_page: number; last_page: number; per_page: number; total: number }; filters: { search: string; sort: string; direction: "asc" | "desc" }; upcoming: number; active: boolean | null; activeReason: string | null; next: { title: string; scheduled_start_at: string } | null; lastCompleted: string | null; historyCount: number; maintenanceState: string; maintenanceConsistent: boolean; maintenanceAcknowledged: boolean; unresolvedIncidents: number; incompleteOperations: number[]; nextIncident: { command: string; observed_at: string } | null; lastReconciliation: { explanation: string; observed_at: string; operator: string } | null; lastNativeEvent: { command: string; exit_code: number; actual_active: boolean | null; observed_at: string } | null } = $props();
+    let { health, settings, windows, filters, upcoming, active, activeReason, next, lastCompleted, historyCount, maintenanceState, maintenanceConsistent, maintenanceAcknowledged, unresolvedIncidents, incompleteOperations, nextIncident, lastReconciliation, lastNativeEvent, diagnosticEvents }: { diagnosticEvents: DiagnosticEvent[]; health: { application: string; database: string; cache: string; queue: { driver: string; backend_status: string; worker_status: string }; installation_owner: string; maintenance: { driver: string; store: string } }; settings: { heading: string; description: string; support_contact: string; scheduled_window: string; retry_after: number; announcement_lead_hours: number }; windows?: { data: Window[]; current_page: number; last_page: number; per_page: number; total: number }; filters: { search: string; sort: string; direction: "asc" | "desc"; per_page: number }; upcoming: number; active: boolean | null; activeReason: string | null; next: { title: string; scheduled_start_at: string } | null; lastCompleted: string | null; historyCount: number; maintenanceState: string; maintenanceConsistent: boolean; maintenanceAcknowledged: boolean; unresolvedIncidents: number; incompleteOperations: number[]; nextIncident: { command: string; observed_at: string } | null; lastReconciliation: { explanation: string; observed_at: string; operator: string } | null; lastNativeEvent: { command: string; exit_code: number; actual_active: boolean | null; observed_at: string } | null } = $props();
     type DiagnosticEvent = { reference_id: string; error_code: string; http_status: number; severity: string; route_name: string | null; exception_class: string | null; summary: string; user_id: number | null; occured_at: string };
 
     let diagnosticSelected = $state<DiagnosticEvent | null>(null);
@@ -77,13 +77,26 @@ import { Form, Link, router } from "@inertiajs/svelte";
         features,
         columns,
         get data() {
-            return windows.data;
+            return windows?.data ?? [];
         },
         getRowId: (row) => String(row.id),
     });
+    const diagnosticColumns: ColumnDef<typeof features, DiagnosticEvent>[] = [
+        { accessorKey: "occured_at", header: "Occurred" },
+        { accessorKey: "error_code", header: "Code" },
+        { accessorKey: "http_status", header: "Status" },
+        { accessorKey: "summary", header: "Summary" },
+        { id: "details", header: "Action", enableHiding: false },
+    ];
+    const diagnosticTable = createTable({
+        features,
+        columns: diagnosticColumns,
+        get data() { return diagnosticEvents; },
+        getRowId: (event) => event.reference_id,
+    });
 
     function visit(changes: Record<string, string | number>) {
-        router.get("/admin/maintenance", { search: filters.search, sort: filters.sort, direction: filters.direction, ...changes }, { replace: true, preserveState: true, preserveScroll: true });
+        router.get("/admin/maintenance", { search: filters.search, sort: filters.sort, direction: filters.direction, per_page: filters.per_page, ...changes }, { replace: true, preserveState: true, preserveScroll: true });
     }
 
     function open(row: Window, dialog: "edit" | "cancel") {
@@ -101,6 +114,7 @@ import { Form, Link, router } from "@inertiajs/svelte";
 </script>
 
 <AppHead title="System Health & Maintenance" />
+{#if windows}
 <main class="space-y-6 p-4 md:p-6">
     <PageHeader title="System Health & Maintenance" description="Maintenance activation remains CLI-controlled.">{#snippet actions()}<Link href="/admin/configuration"><Button variant="outline">Configuration</Button></Link>{/snippet}</PageHeader>
     <Card.Root><Card.Header><Card.Title>System health check</Card.Title><Card.Description>Checks run when this page loads. Cache is read-only; queue workers are not monitored.</Card.Description></Card.Header><Card.Content class="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
@@ -141,12 +155,14 @@ import { Form, Link, router } from "@inertiajs/svelte";
         {/if}
     </Card.Content></Card.Root>
 
-    <Card.Root><Card.Header><Card.Title>Recorded application errors</Card.Title><Card.Description>Latest 25 events. Technical logs remain restricted to server-side log access.</Card.Description></Card.Header><Card.Content class="space-y-2">
-        {#if diagnosticEvents.length === 0}<p class="text-sm text-muted-foreground">No recorded errors.</p>{:else}
-            <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr><th class="p-2">Occurred</th><th class="p-2">Code</th><th class="p-2">Status</th><th class="p-2">Summary</th><th class="p-2">Action</th></tr></thead><tbody>
-                {#each diagnosticEvents as event (event.reference_id)}<tr class="border-t"><td class="p-2">{event.occured_at}</td><td class="p-2 font-mono">{event.error_code}</td><td class="p-2">{event.http_status}</td><td class="p-2">{event.summary}</td><td class="p-2"><Button variant="outline" size="sm" onclick={() => { diagnosticSelected = event; diagnosticOpen = true; }}>View details</Button></td></tr>{/each}
-            </tbody></table></div>
-        {/if}
+    <Card.Root><Card.Header><Card.Title>Recorded application errors</Card.Title><Card.Description>Latest 25 events. Technical logs remain restricted to server-side log access.</Card.Description></Card.Header><Card.Content>
+        <DataTable table={diagnosticTable} emptyMessage="No recorded errors.">
+            {#snippet cell(cell)}
+                {#if cell.column.id === "details"}<Button variant="outline" size="sm" onclick={() => { diagnosticSelected = cell.row.original; diagnosticOpen = true; }}>View details</Button>
+                {:else if cell.column.id === "error_code"}<span class="font-mono">{cell.getValue()}</span>
+                {:else}{cell.getValue()}{/if}
+            {/snippet}
+        </DataTable>
     </Card.Content></Card.Root>
     <Dialog.Root bind:open={diagnosticOpen}>
         <Dialog.Content>
@@ -315,8 +331,8 @@ import { Form, Link, router } from "@inertiajs/svelte";
     </section>
 
     <Card.Root><Card.Header><Card.Title>Maintenance history</Card.Title></Card.Header><Card.Content class="space-y-4">
-        <DataTable {table} emptyMessage="No maintenance windows found." filterColumn="title" filterLabel="Search schedules" filterPlaceholder="Title, type, reason, or status" server={{ currentPage: windows.current_page, lastPage: windows.last_page, perPage: windows.per_page, total: windows.total, search: filters.search, sort: filters.sort, direction: filters.direction, sortableColumns: ["id", "title", "reason", "schedule", "status", "reference"], onSearch: (search) => visit({ search, page: 1 }), onPageChange: (page) => visit({ page }), onSort: (sort) => visit({ sort, direction: filters.sort === sort && filters.direction === "asc" ? "desc" : "asc", page: 1 })}} cellClass={(id) => id === 'title' ? 'font-medium' : id === 'reason' ? 'max-w-64 truncate' : ''} cellTitle={(cell) => cell.column.id === 'reason' ? String(cell.getValue()) : undefined}>
-            {#snippet header(header)}<FlexRender {header} />{/snippet}
+        {#if windows}
+        <DataTable {table} emptyMessage="No maintenance windows found." filterColumn="title" filterLabel="Search schedules" filterPlaceholder="Title, type, reason, or status" server={{ currentPage: windows.current_page, lastPage: windows.last_page, perPage: windows.per_page, total: windows.total, search: filters.search, sort: filters.sort, direction: filters.direction, sortableColumns: ["id", "title", "reason", "schedule", "status", "reference"], onSearch: (search) => visit({ search, page: 1 }), onPageChange: (page) => visit({ page }), onPerPageChange: (per_page) => visit({ per_page, page: 1 }), onSort: (sort) => visit({ sort, direction: filters.sort === sort && filters.direction === "asc" ? "desc" : "asc", page: 1 })}} cellClass={(id) => id === 'title' ? 'font-medium' : id === 'reason' ? 'max-w-64 truncate' : ''} cellTitle={(cell) => cell.column.id === 'reason' ? String(cell.getValue()) : undefined}>
             {#snippet cell(cell)}
                 {@const row = cell.row.original}
                 {#if cell.column.id === 'id'}{row.id}
@@ -328,6 +344,11 @@ import { Form, Link, router } from "@inertiajs/svelte";
                 {:else}{cell.getValue()}{/if}
             {/snippet}
         </DataTable>
+        {:else}
+        <div class="flex min-h-56 items-center justify-center">
+            <Spinner aria-label="Loading maintenance windows" class="size-7" />
+        </div>
+        {/if}
     </Card.Content></Card.Root>
 
     <Dialog.Root bind:open={editOpen}>
@@ -545,3 +566,8 @@ import { Form, Link, router } from "@inertiajs/svelte";
         </Dialog.Content>
     </Dialog.Root>
 </main>
+{:else}
+<main class="flex min-h-64 items-center justify-center p-4 md:p-6">
+    <Spinner aria-label="Loading maintenance page" class="size-7" />
+</main>
+{/if}

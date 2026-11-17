@@ -27,8 +27,9 @@ class ProfileUpdateTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user)->get(route('profile.edit'))
-            ->assertInertia(fn ($page) => $page->where('personalInformation.full_name', '')
-                ->where('personalInformation.date_of_birth', ''));
+            ->assertInertia(fn ($page) => $page->loadDeferredProps(fn ($page) => $page
+                ->where('personalInformation.full_name', '')
+                ->where('personalInformation.date_of_birth', '')));
     }
 
     public function test_user_can_create_update_and_clear_personal_information(): void
