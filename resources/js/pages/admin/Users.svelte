@@ -93,6 +93,14 @@ import { Form, Link, page, router } from "@inertiajs/svelte";
     let freezeOpen = $state(false);
     let unfreezeOpen = $state(false);
     let deleteOpen = $state(false);
+    let groupFilter = $state("all");
+    let frozenFilter = $state("all");
+    let verificationFilter = $state("all");
+    $effect(() => {
+        groupFilter = filters.group_id ? String(filters.group_id) : "all";
+        frozenFilter = filters.frozen || "all";
+        verificationFilter = filters.verification || "all";
+    });
     function visit(changes: Record<string, string | number>, keepPage = false) {
         const query = {
             search: filters.search,
@@ -279,6 +287,7 @@ import { Form, Link, page, router } from "@inertiajs/svelte";
         filterColumn="name"
         filterLabel="Search users"
         filterPlaceholder="Name or email"
+        filterActive={!!filters.group_id || (!!filters.frozen && filters.frozen !== "all") || (!!filters.verification && filters.verification !== "all")}
         server={{
             currentPage: users.current_page,
             lastPage: users.last_page,
@@ -297,21 +306,25 @@ import { Form, Link, page, router } from "@inertiajs/svelte";
         cellClass={(id) => (id === "name" ? "font-medium" : "")}
     >
         {#snippet filterControls()}
-            <div class="flex flex-wrap gap-3">
+            <div class="grid gap-3">
                 <div class="grid gap-1"><Label for="user-group-filter">Group</Label>
-                    <Select.Root type="single" items={[{ value: "all", label: "All groups" }, ...groups.map((group) => ({ value: String(group.id), label: group.name }))]} value={filters.group_id ? String(filters.group_id) : "all"} onValueChange={(value) => visit({ group_id: value === "all" ? "" : value })}>
+                    <Select.Root type="single" items={[{ value: "all", label: "All groups" }, ...groups.map((group) => ({ value: String(group.id), label: group.name }))]} bind:value={groupFilter}>
                         <Select.Trigger id="user-group-filter" class="w-40"><Select.Value /></Select.Trigger><Select.Content><Select.Group>{#each groups as group (group.id)}<Select.Item value={String(group.id)} label={group.name}>{group.name}</Select.Item>{/each}</Select.Group></Select.Content>
                     </Select.Root>
                 </div>
                 <div class="grid gap-1"><Label for="user-frozen-filter">Account status</Label>
-                    <Select.Root type="single" items={[{ value: "all", label: "All" }, { value: "active", label: "Active" }, { value: "frozen", label: "Frozen" }]} value={filters.frozen} onValueChange={(value) => visit({ frozen: value })}>
+                    <Select.Root type="single" items={[{ value: "all", label: "All" }, { value: "active", label: "Active" }, { value: "frozen", label: "Frozen" }]} bind:value={frozenFilter}>
                         <Select.Trigger id="user-frozen-filter" class="w-40"><Select.Value /></Select.Trigger><Select.Content><Select.Group><Select.Item value="all">All</Select.Item><Select.Item value="active">Active</Select.Item><Select.Item value="frozen">Frozen</Select.Item></Select.Group></Select.Content>
                     </Select.Root>
                 </div>
                 <div class="grid gap-1"><Label for="user-verification-filter">Verification</Label>
-                    <Select.Root type="single" items={[{ value: "all", label: "All" }, { value: "verified", label: "Verified" }, { value: "unverified", label: "Unverified" }]} value={filters.verification} onValueChange={(value) => visit({ verification: value })}>
+                    <Select.Root type="single" items={[{ value: "all", label: "All" }, { value: "verified", label: "Verified" }, { value: "unverified", label: "Unverified" }]} bind:value={verificationFilter}>
                         <Select.Trigger id="user-verification-filter" class="w-40"><Select.Value /></Select.Trigger><Select.Content><Select.Group><Select.Item value="all">All</Select.Item><Select.Item value="verified">Verified</Select.Item><Select.Item value="unverified">Unverified</Select.Item></Select.Group></Select.Content>
                     </Select.Root>
+                </div>
+                <div class="flex gap-2">
+                    <Button onclick={() => visit({ group_id: groupFilter === "all" ? "" : groupFilter, frozen: frozenFilter, verification: verificationFilter })}>Apply filters</Button>
+                    <Button variant="outline" onclick={() => { groupFilter = "all"; frozenFilter = "all"; verificationFilter = "all"; visit({ group_id: "", frozen: "all", verification: "all" }); }}>Reset</Button>
                 </div>
             </div>
         {/snippet}

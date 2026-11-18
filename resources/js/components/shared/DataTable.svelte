@@ -6,6 +6,10 @@
     import ArrowDownUpIcon from '@lucide/svelte/icons/arrow-down-up';
     import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
     import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
+    import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
+    import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
+    import ChevronsLeftIcon from '@lucide/svelte/icons/chevrons-left';
+    import ChevronsRightIcon from '@lucide/svelte/icons/chevrons-right';
     import { FlexRender } from '@tanstack/svelte-table';
     import type {
         Cell,
@@ -15,7 +19,7 @@
         SvelteTable,
         TableFeatures,
     } from '@tanstack/svelte-table';
-    import { onDestroy, type Snippet } from 'svelte';
+    import { onDestroy, onMount, type Snippet } from 'svelte';
     import * as Table from '@/components/ui/table';
     import { Card } from '@/components/ui/card';
     import { Button } from '@/components/ui/button';
@@ -26,9 +30,9 @@
         DropdownMenuTrigger,
     } from '@/components/ui/dropdown-menu';
     import { Input } from '@/components/ui/input';
-    import { Label } from '@/components/ui/label';
     import * as Popover from '@/components/ui/popover';
     import * as Select from '@/components/ui/select';
+    import * as Drawer from '@/components/ui/drawer';
     let {
         table,
         emptyMessage,
@@ -40,6 +44,7 @@
         filterColumn,
         filterLabel,
         filterPlaceholder,
+        filterActive = false,
         server,
         filterControls: renderFilters,
     }: {
@@ -53,6 +58,7 @@
         filterColumn?: string;
         filterLabel?: string;
         filterPlaceholder?: string;
+        filterActive?: boolean;
         server?: {
             currentPage: number;
             lastPage: number;
@@ -70,8 +76,16 @@
         filterControls?: Snippet;
     } = $props();
     let searchText = $state('');
+    let smallScreen = $state(false);
     let searchTimeout: ReturnType<typeof setTimeout>;
     const filterId = $props.id();
+    onMount(() => {
+        const media = window.matchMedia('(max-width: 767px)');
+        const update = () => (smallScreen = media.matches);
+        update();
+        media.addEventListener('change', update);
+        return () => media.removeEventListener('change', update);
+    });
     onDestroy(() => clearTimeout(searchTimeout));
     $effect(() => {
         searchText = server?.search ?? '';
@@ -84,18 +98,27 @@
         (table.atoms as { pagination?: { get: () => PaginationState } })
             .pagination?.get().pageSize ?? 10;
     const pageSizes = [5, 10, 20, 50, 100];
+    const pageSizeItems = pageSizes.map((size) => ({ value: String(size), label: `${size} rows` }));
     const pageSizeId = `${filterId}-page-size`;
+    const paginationPages = (current: number, last: number): (number | 'ellipsis')[] => {
+        const visible = [...new Set([1, current - 1, current, current + 1, last])]
+            .filter((value) => value >= 1 && value <= last)
+            .sort((a, b) => a - b);
+        return visible.flatMap((value, index) =>
+            index > 0 && value - visible[index - 1] > 1
+                ? ['ellipsis', value]
+                : [value],
+        );
+    };
 </script>
 
 {#if filterColumn || renderFilters || 'getVisibleLeafColumns' in table}
-    <div class="flex flex-wrap items-end justify-between gap-3">
+    <div class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-end gap-3">
         {#if filterColumn}
             {@const column = table.getColumn(filterColumn)}
             {#if server || (column && 'setFilterValue' in column && 'getFilterValue' in column)}
-                <div class="grid max-w-sm gap-1">
-                    <Label for={`${filterId}-${filterColumn}`}>
-                        {filterLabel ?? 'Search'}
-                    </Label>
+                <div class="grid min-w-0 gap-1">
+
                     <Input
                         id={`${filterId}-${filterColumn}`}
                         value={server ? searchText : column && 'getFilterValue' in column ? String(column.getFilterValue() ?? '') : ''}
@@ -115,14 +138,26 @@
             {/if}
         {/if}
         {#if renderFilters}
-            <Popover.Root>
-                <Popover.Trigger>
-                    {#snippet child({ props })}<Button {...props} variant="outline" size="sm">Filters <ChevronDownIcon /></Button>{/snippet}
-                </Popover.Trigger>
-                <Popover.Content align="end" class="w-[min(42rem,calc(100vw-2rem))]">
-                    {@render renderFilters()}
-                </Popover.Content>
-            </Popover.Root>
+            {#if smallScreen}
+                <Drawer.Root>
+                    <Drawer.Trigger>
+                        {#snippet child({ props })}<Button {...props} variant="outline" class="whitespace-nowrap">Filters {#if filterActive}<span class="size-2 rounded-full bg-primary" aria-hidden="true"></span><span class="sr-only">Filters active</span>{/if}</Button>{/snippet}
+                    </Drawer.Trigger>
+                    <Drawer.Content class="max-h-[85vh] overflow-y-auto">
+                        <Drawer.Header><Drawer.Title>Filters</Drawer.Title></Drawer.Header>
+                        <div class="p-4 pt-0">{@render renderFilters()}</div>
+                    </Drawer.Content>
+                </Drawer.Root>
+            {:else}
+                <Popover.Root>
+                    <Popover.Trigger>
+                        {#snippet child({ props })}<Button {...props} variant="outline" class="whitespace-nowrap">Filters {#if filterActive}<span class="size-2 rounded-full bg-primary" aria-hidden="true"></span><span class="sr-only">Filters active</span>{/if}<ChevronDownIcon /></Button>{/snippet}
+                    </Popover.Trigger>
+                    <Popover.Content align="end" class="w-[min(42rem,calc(100vw-2rem))]">
+                        {@render renderFilters()}
+                    </Popover.Content>
+                </Popover.Root>
+            {/if}
         {/if}
         {#if 'getVisibleLeafColumns' in table}
         <DropdownMenu>
@@ -130,7 +165,7 @@
                 {#snippet child({ props })}<Button
                         {...props}
                         variant="outline"
-                        size="sm"
+                        class="whitespace-nowrap"
                     >
                         Columns
                     </Button>{/snippet}
@@ -156,8 +191,8 @@
         {/if}
     </div>
 {/if}
-<Card>
-    <Table.Root>
+<Card class="py-0">
+    <Table.Root class="min-w-max md:min-w-full">
         <Table.Header>
             {#each table.getHeaderGroups() as group (group.id)}
                 <Table.Row>
@@ -184,6 +219,7 @@
                                         <Button
                                         variant="ghost"
                                         size="icon-sm"
+                                        class="whitespace-nowrap"
                                         onclick={server ? () => server.onSort(header.column.id) : 'getToggleSortingHandler' in header.column ? header.column.getToggleSortingHandler() : undefined}
                                         aria-label={`Sort by ${typeof header.column.columnDef.header === 'string' ? header.column.columnDef.header : header.column.id}`}
                                     >
@@ -231,53 +267,45 @@
     </Table.Root>
 </Card>
 {#if server}
-    <div class="flex flex-wrap items-center justify-between gap-3 text-sm">
+    <div class="flex flex-wrap items-center justify-center gap-3 text-sm md:justify-between">
         <div class="flex items-center gap-3">
-            <span>{server.total} rows · Page {server.currentPage} of {Math.max(1, server.lastPage)}</span>
             <div class="flex items-center gap-2">
-                <Label for={pageSizeId}>Rows per page</Label>
-                <Select.Root type="single" value={String(server.perPage)} onValueChange={(value) => server.onPerPageChange(Number(value))}>
-                    <Select.Trigger id={pageSizeId} class="w-20"><Select.Value /></Select.Trigger>
-                    <Select.Content><Select.Group>{#each pageSizes as size}<Select.Item value={String(size)} label={String(size)}>{size}</Select.Item>{/each}</Select.Group></Select.Content>
+                <Select.Root type="single" items={pageSizeItems} value={String(server.perPage)} onValueChange={(value) => server.onPerPageChange(Number(value))}>
+                    <Select.Trigger id={pageSizeId} class="w-28"><Select.Value /></Select.Trigger>
+                    <Select.Content><Select.Group>{#each pageSizes as size}<Select.Item value={String(size)} label={`${size} rows`}>{size} rows</Select.Item>{/each}</Select.Group></Select.Content>
                 </Select.Root>
+                <span>of {server.total} in total</span>
             </div>
         </div>
-        <div class="flex gap-2">
-            <Button variant="outline" size="sm" disabled={server.currentPage <= 1} onclick={() => server.onPageChange(server.currentPage - 1)}>Previous</Button>
-            <Button variant="outline" size="sm" disabled={server.currentPage >= server.lastPage} onclick={() => server.onPageChange(server.currentPage + 1)}>Next</Button>
+        <div class="flex items-center gap-1">
+            <Button variant="ghost" size="icon-sm" class="whitespace-nowrap" aria-label="Go to first page" disabled={server.currentPage <= 1} onclick={() => server.onPageChange(1)}><ChevronsLeftIcon /></Button>
+            <Button variant="ghost" size="icon-sm" class="whitespace-nowrap" aria-label="Go to previous page" disabled={server.currentPage <= 1} onclick={() => server.onPageChange(server.currentPage - 1)}><ChevronLeftIcon /></Button>
+            {#each paginationPages(server.currentPage, Math.max(1, server.lastPage)) as item, index (`${item}-${index}`)}
+                {#if item === 'ellipsis'}<span class="px-1" aria-hidden="true">…</span>{:else}<Button variant={item === server.currentPage ? 'outline' : 'ghost'} size="sm" class="whitespace-nowrap" aria-label={`Go to page ${item}`} aria-current={item === server.currentPage ? 'page' : undefined} onclick={() => server.onPageChange(item)}>{item}</Button>{/if}
+            {/each}
+            <Button variant="ghost" size="icon-sm" class="whitespace-nowrap" aria-label="Go to next page" disabled={server.currentPage >= server.lastPage} onclick={() => server.onPageChange(server.currentPage + 1)}><ChevronRightIcon /></Button>
+            <Button variant="ghost" size="icon-sm" class="whitespace-nowrap" aria-label="Go to last page" disabled={server.currentPage >= server.lastPage} onclick={() => server.onPageChange(server.lastPage)}><ChevronsRightIcon /></Button>
         </div>
     </div>
-{:else if 'getCanPreviousPage' in table && 'getCanNextPage' in table && 'getPageCount' in table && 'previousPage' in table && 'nextPage' in table && 'getRowCount' in table && 'setPageSize' in table}
+{:else if 'getCanPreviousPage' in table && 'getCanNextPage' in table && 'getPageCount' in table && 'previousPage' in table && 'nextPage' in table && 'getRowCount' in table && 'setPageSize' in table && 'setPageIndex' in table}
     <div
-        class="flex flex-wrap items-center justify-between gap-3 text-sm"
+        class="flex flex-wrap items-center justify-center gap-3 text-sm md:justify-between"
     >
         <div class="flex items-center gap-3">
-            <span>{table.getRowCount()} rows · Page {page()} of {Math.max(1, table.getPageCount())}</span>
-            <div class="flex items-center gap-2">
-                <Label for={pageSizeId}>Rows per page</Label>
-                <Select.Root type="single" value={String(pageSize())} onValueChange={(value) => { table.setPageSize(Number(value)); if ('firstPage' in table) table.firstPage(); }}>
-                    <Select.Trigger id={pageSizeId} class="w-20"><Select.Value /></Select.Trigger>
-                    <Select.Content><Select.Group>{#each pageSizes as size}<Select.Item value={String(size)} label={String(size)}>{size}</Select.Item>{/each}</Select.Group></Select.Content>
-                </Select.Root>
-            </div>
+            <Select.Root type="single" items={pageSizeItems} value={String(pageSize())} onValueChange={(value) => { table.setPageSize(Number(value)); if ('firstPage' in table) table.firstPage(); }}>
+                <Select.Trigger id={pageSizeId} class="w-28"><Select.Value /></Select.Trigger>
+                <Select.Content><Select.Group>{#each pageSizes as size}<Select.Item value={String(size)} label={`${size} rows`}>{size} rows</Select.Item>{/each}</Select.Group></Select.Content>
+            </Select.Root>
+            <span>of {table.getRowCount()} in total</span>
         </div>
-        <div class="flex gap-2">
-            <Button
-                variant="outline"
-                size="sm"
-                disabled={!table.getCanPreviousPage()}
-                onclick={() => table.previousPage()}
-            >
-                Previous
-            </Button>
-            <Button
-                variant="outline"
-                size="sm"
-                disabled={!table.getCanNextPage()}
-                onclick={() => table.nextPage()}
-            >
-                Next
-            </Button>
+        <div class="flex items-center gap-1">
+            <Button variant="ghost" size="icon-sm" class="whitespace-nowrap" aria-label="Go to first page" disabled={!table.getCanPreviousPage()} onclick={() => table.setPageIndex(0)}><ChevronsLeftIcon /></Button>
+            <Button variant="ghost" size="icon-sm" class="whitespace-nowrap" aria-label="Go to previous page" disabled={!table.getCanPreviousPage()} onclick={() => table.previousPage()}><ChevronLeftIcon /></Button>
+            {#each paginationPages(page(), Math.max(1, table.getPageCount())) as item, index (`${item}-${index}`)}
+                {#if item === 'ellipsis'}<span class="px-1" aria-hidden="true">…</span>{:else}<Button variant={item === page() ? 'outline' : 'ghost'} size="sm" class="whitespace-nowrap" aria-label={`Go to page ${item}`} aria-current={item === page() ? 'page' : undefined} onclick={() => table.setPageIndex(item - 1)}>{item}</Button>{/if}
+            {/each}
+            <Button variant="ghost" size="icon-sm" class="whitespace-nowrap" aria-label="Go to next page" disabled={!table.getCanNextPage()} onclick={() => table.nextPage()}><ChevronRightIcon /></Button>
+            <Button variant="ghost" size="icon-sm" class="whitespace-nowrap" aria-label="Go to last page" disabled={!table.getCanNextPage()} onclick={() => table.setPageIndex(table.getPageCount() - 1)}><ChevronsRightIcon /></Button>
         </div>
     </div>
 {/if}

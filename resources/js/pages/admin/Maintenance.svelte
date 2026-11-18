@@ -3,7 +3,11 @@ import { Form, Link, router } from "@inertiajs/svelte";
     import {
         columnFilteringFeature,
         columnVisibilityFeature,
+        createPaginatedRowModel,
+        createSortedRowModel,
         createTable,
+        rowPaginationFeature,
+        rowSortingFeature,
         tableFeatures,
         type ColumnDef,
     } from "@tanstack/svelte-table";
@@ -81,18 +85,34 @@ import { Form, Link, router } from "@inertiajs/svelte";
         },
         getRowId: (row) => String(row.id),
     });
-    const diagnosticColumns: ColumnDef<typeof features, DiagnosticEvent>[] = [
+    const diagnosticFeatures = tableFeatures({
+        columnFilteringFeature,
+        columnVisibilityFeature,
+        rowSortingFeature,
+        sortedRowModel: createSortedRowModel(),
+        rowPaginationFeature,
+        paginatedRowModel: createPaginatedRowModel(),
+    });
+    const diagnosticColumns: ColumnDef<typeof diagnosticFeatures, DiagnosticEvent>[] = [
         { accessorKey: "occured_at", header: "Occurred" },
-        { accessorKey: "error_code", header: "Code" },
+        {
+            accessorKey: "error_code",
+            header: "Code",
+            filterFn: (row, _id, value: string) =>
+                `${row.original.reference_id} ${row.original.error_code} ${row.original.http_status} ${row.original.severity} ${row.original.route_name ?? ""} ${row.original.exception_class ?? ""} ${row.original.summary}`
+                    .toLowerCase()
+                    .includes(value.toLowerCase()),
+        },
         { accessorKey: "http_status", header: "Status" },
         { accessorKey: "summary", header: "Summary" },
-        { id: "details", header: "Action", enableHiding: false },
+        { id: "details", header: "Action", enableHiding: false, enableSorting: false },
     ];
     const diagnosticTable = createTable({
-        features,
+        features: diagnosticFeatures,
         columns: diagnosticColumns,
         get data() { return diagnosticEvents; },
         getRowId: (event) => event.reference_id,
+        initialState: { pagination: { pageIndex: 0, pageSize: 10 } },
     });
 
     function visit(changes: Record<string, string | number>) {
@@ -156,7 +176,7 @@ import { Form, Link, router } from "@inertiajs/svelte";
     </Card.Content></Card.Root>
 
     <Card.Root><Card.Header><Card.Title>Recorded application errors</Card.Title><Card.Description>Latest 25 events. Technical logs remain restricted to server-side log access.</Card.Description></Card.Header><Card.Content>
-        <DataTable table={diagnosticTable} emptyMessage="No recorded errors.">
+        <DataTable table={diagnosticTable} emptyMessage="No recorded errors." filterColumn="error_code" filterLabel="Search errors" filterPlaceholder="Code, summary, route, or reference">
             {#snippet cell(cell)}
                 {#if cell.column.id === "details"}<Button variant="outline" size="sm" onclick={() => { diagnosticSelected = cell.row.original; diagnosticOpen = true; }}>View details</Button>
                 {:else if cell.column.id === "error_code"}<span class="font-mono">{cell.getValue()}</span>

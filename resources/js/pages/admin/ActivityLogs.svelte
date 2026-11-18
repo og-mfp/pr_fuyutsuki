@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Link, page, router } from '@inertiajs/svelte';
+    import { page, router } from '@inertiajs/svelte';
     import { columnVisibilityFeature, createTable, tableFeatures, type ColumnDef } from '@tanstack/svelte-table';
     import AppHead from '@/components/AppHead.svelte';
     import { Button } from '@/components/ui/button';
@@ -77,6 +77,10 @@
     function visit(changes: Record<string, string | number>) {
         router.get(index().url, { ...filters, ...changes }, { replace: true, preserveState: true, preserveScroll: true });
     }
+    function resetFilters() {
+        category = subject = riskLevel = 'all';
+        router.get(index().url, { per_page: filters.per_page ?? '25' }, { replace: true, preserveState: true, preserveScroll: true });
+    }
 </script>
 
 <AppHead title="Activity Logs" />
@@ -89,9 +93,9 @@
     {#if loading}<Spinner aria-label="Loading activity" />{/if}
     {#if Object.keys(page.props.errors ?? {}).length}<p role="alert" class="text-destructive">Invalid filters. Check the date range and filter values.</p>{/if}
     {#if activities}
-    <DataTable {table} emptyMessage="No activity found." server={{ currentPage: activities.current_page, lastPage: activities.last_page, perPage: activities.per_page, total: activities.total, search: filters.search ?? '', sort: filters.sort ?? '', direction: 'asc', sortableColumns: [], onSearch: () => {}, onPageChange: (page) => visit({ page }), onPerPageChange: (per_page) => visit({ per_page, page: 1 }), onSort: () => {} }}>
+    <DataTable {table} emptyMessage="No activity found." filterActive={['from', 'to', 'actor', 'event', 'category', 'risk_level', 'subject', 'subject_id'].some((key) => !!filters[key])} server={{ currentPage: activities.current_page, lastPage: activities.last_page, perPage: activities.per_page, total: activities.total, search: filters.search ?? '', sort: filters.sort ?? '', direction: 'asc', sortableColumns: [], onSearch: () => {}, onPageChange: (page) => visit({ page }), onPerPageChange: (per_page) => visit({ per_page, page: 1 }), onSort: () => {} }}>
         {#snippet filterControls()}
-            <form action={index().url} method="get" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" role="search" onsubmit={() => (loading = true)}>
+            <form action={index().url} method="get" class="grid gap-3" role="search" onsubmit={() => (loading = true)}>
                 <input type="hidden" name="per_page" value={filters.per_page ?? '25'} />
                 <FormField id="audit-from" name="from" label="From" type="date" value={filters.from ?? ''} />
                 <FormField id="audit-to" name="to" label="To" type="date" value={filters.to ?? ''} />
@@ -101,7 +105,7 @@
                 <div class="grid gap-1"><Label for="audit-risk-level">Security severity</Label><input type="hidden" name="risk_level" value={riskLevel === 'all' ? '' : riskLevel} /><Select.Root type="single" bind:value={riskLevel}><Select.Trigger id="audit-risk-level" class="w-full"><Select.Value /></Select.Trigger><Select.Content><Select.Group><Select.Item value="all">All severities</Select.Item><Select.Item value="medium">Medium</Select.Item><Select.Item value="high">High</Select.Item></Select.Group></Select.Content></Select.Root></div>
                 <div class="grid gap-1"><Label for="audit-subject">Target type</Label><input type="hidden" name="subject" value={subject === 'all' ? '' : subject} /><Select.Root type="single" bind:value={subject}><Select.Trigger id="audit-subject" class="w-full"><Select.Value /></Select.Trigger><Select.Content><Select.Group><Select.Item value="all">All</Select.Item><Select.Item value="user">user</Select.Item><Select.Item value="group">group</Select.Item><Select.Item value="permission">permission</Select.Item></Select.Group></Select.Content></Select.Root></div>
                 <FormField id="audit-subject-id" name="subject_id" label="Target ID" type="number" min="1" value={filters.subject_id ?? ''} />
-                <div class="flex items-end gap-2"><Button type="submit" disabled={loading}>Apply filters</Button><Link href={index()} class="text-sm underline">Clear</Link></div>
+                <div class="flex gap-2"><Button type="submit" disabled={loading}>Apply filters</Button><Button type="button" variant="outline" onclick={resetFilters}>Reset</Button></div>
             </form>
         {/snippet}
         {#snippet cell(cell)}

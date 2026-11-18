@@ -7,7 +7,6 @@
         createPaginatedRowModel,
         createSortedRowModel,
         createTable,
-        FlexRender,
         rowPaginationFeature,
         rowSortingFeature,
         tableFeatures,
@@ -131,7 +130,6 @@
         filterPlaceholder="Domain or capability"
         cellClass={(id) => (id === "domain" ? "capitalize" : "")}
     >
-        {#snippet header(header)}<FlexRender {header} />{/snippet}
         {#snippet cell(cell)}{#if cell.column.id === "slug"}<code
                     >{cell.getValue()}</code
                 >{:else if cell.column.id === "status"}<StatusBadge
