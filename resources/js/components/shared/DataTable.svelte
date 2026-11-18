@@ -44,7 +44,7 @@
         filterColumn,
         filterLabel,
         filterPlaceholder,
-        filterActive = false,
+        activeFilterCount = 0,
         server,
         filterControls: renderFilters,
     }: {
@@ -58,7 +58,7 @@
         filterColumn?: string;
         filterLabel?: string;
         filterPlaceholder?: string;
-        filterActive?: boolean;
+        activeFilterCount?: number;
         server?: {
             currentPage: number;
             lastPage: number;
@@ -141,9 +141,9 @@
             {#if smallScreen}
                 <Drawer.Root>
                     <Drawer.Trigger>
-                        {#snippet child({ props })}<Button {...props} variant="outline" class="whitespace-nowrap">Filters {#if filterActive}<span class="size-2 rounded-full bg-primary" aria-hidden="true"></span><span class="sr-only">Filters active</span>{/if}</Button>{/snippet}
+                        {#snippet child({ props })}<Button {...props} variant="outline" class="whitespace-nowrap">Filters {#if activeFilterCount > 0}<span class="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs text-primary-foreground" aria-hidden="true">{activeFilterCount}</span><span class="sr-only">{activeFilterCount} active filters</span>{/if}</Button>{/snippet}
                     </Drawer.Trigger>
-                    <Drawer.Content class="max-h-[85vh] overflow-y-auto">
+                    <Drawer.Content class="max-h-[85dvh] w-full overflow-y-auto">
                         <Drawer.Header><Drawer.Title>Filters</Drawer.Title></Drawer.Header>
                         <div class="p-4 pt-0">{@render renderFilters()}</div>
                     </Drawer.Content>
@@ -151,9 +151,9 @@
             {:else}
                 <Popover.Root>
                     <Popover.Trigger>
-                        {#snippet child({ props })}<Button {...props} variant="outline" class="whitespace-nowrap">Filters {#if filterActive}<span class="size-2 rounded-full bg-primary" aria-hidden="true"></span><span class="sr-only">Filters active</span>{/if}<ChevronDownIcon /></Button>{/snippet}
+                        {#snippet child({ props })}<Button {...props} variant="outline" class="whitespace-nowrap">Filters {#if activeFilterCount > 0}<span class="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs text-primary-foreground" aria-hidden="true">{activeFilterCount}</span><span class="sr-only">{activeFilterCount} active filters</span>{/if}<ChevronDownIcon /></Button>{/snippet}
                     </Popover.Trigger>
-                    <Popover.Content align="end" class="w-[min(42rem,calc(100vw-2rem))]">
+                    <Popover.Content align="end" class="w-[min(22rem,calc(100vw-2rem))]">
                         {@render renderFilters()}
                     </Popover.Content>
                 </Popover.Root>
