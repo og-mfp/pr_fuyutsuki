@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\FirstTimeSetupController;
 use App\Http\Controllers\Settings\SecurityChallengeController;
+use App\Services\DiagnosticEventService;
 use App\Services\InstallationService;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -16,6 +17,7 @@ use Laravel\Fortify\Http\Controllers\EmailVerificationNotificationController;
 use Laravel\Fortify\Http\Controllers\NewPasswordController;
 use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
 use Laravel\Fortify\Http\Controllers\RegisteredUserController;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 Route::get('/', function (InstallationService $installation) {
     $status = $installation->status();
@@ -76,10 +78,20 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
             return Inertia::render($entry['page'], ['component' => $entry]);
         })->name('ui.show');
+        // REMOVE BEFORE PRODUCTION // Begin UI error simulation route.
         Route::get('ui/error-preview/{status}', function (int $status) {
-            abort_unless(app()->isLocal() && in_array($status, [403, 404, 419, 429, 500, 503], true), 404);
+            abort_unless(app()->isLocal() && in_array($status, [400, 401, 403, 404, 419, 429, 500, 502, 503, 504], true), 404);
+            $request = request();
+            $diagnostic = app(DiagnosticEventService::class)->record(
+                $request,
+                new HttpException($status),
+                $status,
+            );
+            $request->attributes->set('diagnostic_error', $diagnostic);
+
             abort($status);
         })->name('ui.error-preview');
+        // REMOVE BEFORE PRODUCTION // End UI error simulation route.
         Route::inertia('/', 'admin/Index')->name('index');
         Route::get('configuration', [ConfigurationController::class, 'index'])->middleware('can:manage-system-settings')->name('configuration.index');
         Route::put('configuration/{category}', [ConfigurationController::class, 'update'])->middleware(['can:manage-system-settings', 'throttle:6,1'])->name('configuration.update');

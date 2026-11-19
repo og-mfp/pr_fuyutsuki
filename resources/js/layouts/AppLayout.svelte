@@ -4,6 +4,7 @@
 
     import type { Snippet } from 'svelte';
     import { Button } from '@/components/ui/button';
+    import { Badge } from '@/components/ui/badge';
     import WorkspacePane from '@/components/workspace/WorkspacePane.svelte';
     import AppLayout from '@/layouts/app/AppSidebarLayout.svelte';
     import type { BreadcrumbItem } from '@/types';
@@ -25,6 +26,7 @@
     const dashboardPath = '/dashboard';
     const storageKey = 'ovenoz.workspace-split';
     let splitMode = $state(false);
+    let wideScreen = $state(false);
     let closingSplit = $state(false);
     let activePane = $state<0 | 1>(0);
     let restored = $state(false);
@@ -57,6 +59,14 @@
             return false;
         }
     }
+
+    onMount(() => {
+        const media = window.matchMedia('(min-width: 1024px)');
+        const updateWideScreen = () => (wideScreen = media.matches);
+        updateWideScreen();
+        media.addEventListener('change', updateWideScreen);
+        return () => media.removeEventListener('change', updateWideScreen);
+    });
 
     onMount(() => {
         try {
@@ -201,15 +211,15 @@
     }
 </script>
 
-<AppLayout breadcrumbs={breadcrumbs} workspaceMode={splitMode}>
+<AppLayout breadcrumbs={breadcrumbs} workspaceMode={splitMode && wideScreen}>
     {#snippet headerActions()}
-        {#if splitMode}
-            <Button variant="outline" size="sm" onclick={closeSplit} disabled={closingSplit}>Close split view</Button>
+        {#if splitMode && wideScreen}
+            <Button variant="outline" size="sm" onclick={closeSplit} disabled={closingSplit}>Close split view <Badge variant="secondary">ALPHA</Badge></Button>
         {:else}
-            <Button variant="outline" size="sm" onclick={openSplit}>Open split view</Button>
+            <Button variant="outline" size="sm" onclick={openSplit} class="hidden lg:inline-flex">Open split view <Badge variant="secondary">ALPHA</Badge></Button>
         {/if}
     {/snippet}
-    {#if splitMode}
+    {#if splitMode && wideScreen}
         <div
             data-slot="workspace-main"
             role="region"

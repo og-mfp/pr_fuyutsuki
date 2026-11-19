@@ -104,6 +104,7 @@ class ApplicationConfigurationTest extends TestCase
             ->assertSee('local exception detail');
     }
 
+    // REMOVE BEFORE PRODUCTION // Begin UI error preview rendering test.
     public function test_local_error_preview_renders_the_custom_419_page(): void
     {
         config(['app.debug' => true]);
@@ -113,6 +114,31 @@ class ApplicationConfigurationTest extends TestCase
             ->assertStatus(419)
             ->assertInertia(fn ($page) => $page->component('errors/Index')->where('status', 419));
     }
+    // REMOVE BEFORE PRODUCTION // End UI error preview rendering test.
+
+    // REMOVE BEFORE PRODUCTION // Begin UI error status preview test.
+    public function test_local_ui_error_preview_displays_the_selected_status_page(): void
+    {
+        config(['app.env' => 'local', 'app.debug' => true]);
+        $this->actingAs($this->installationOwner());
+
+        foreach ([401, 404, 500, 503] as $status) {
+            $response = $this->get(route('admin.ui.error-preview', ['status' => $status]))
+                ->assertStatus($status)
+                ->assertHeader('X-Error-Reference')
+                ->assertInertia(fn ($page) => $page
+                    ->component('errors/Index')
+                    ->where('status', $status)
+                    ->where('errorCode', $status === 503 ? 'FUY-SYS-002' : 'FUY-SYS-000')
+                    ->where('referenceId', fn ($id) => is_string($id) && Str::isUuid($id)));
+
+            $event = DiagEvent::query()
+                ->where('reference_id', $response->headers->get('X-Error-Reference'))
+                ->firstOrFail();
+            $this->assertSame($status, $event->http_status);
+        }
+    }
+    // REMOVE BEFORE PRODUCTION // End UI error status preview test.
 
     public function test_failed_test_email_is_logged_and_shows_a_generic_flash_message(): void
     {

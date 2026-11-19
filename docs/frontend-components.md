@@ -40,7 +40,7 @@ DataTable imports from `@/components/shared/DataTable.svelte`. It retains its ge
 
 ## Icons
 
-Use the `@lucide/svelte` icon package used by shadcn-svelte. Import an icon directly by its kebab-case name from `@lucide/svelte/icons/`, for example:
+See the [icon usage guide](icons.md) for import, accessibility and catalog conventions. Import an icon directly by its kebab-case name from `@lucide/svelte/icons/`, for example:
 
 ```svelte
 <script lang="ts">

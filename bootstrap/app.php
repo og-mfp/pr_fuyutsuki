@@ -81,6 +81,7 @@ return Application::configure(basePath: dirname(__DIR__))
             if ($status >= 400 && is_array($diagnostic) && isset($diagnostic['reference_id'])) {
                 $response->headers->set('X-Error-Reference', $diagnostic['reference_id']);
             }
+            // REMOVE BEFORE PRODUCTION // Begin custom rendering for simulated UI errors.
             $isErrorPreview = $request->routeIs('admin.ui.error-preview');
             if (config('app.debug') && ! $isErrorPreview) {
                 return $response;
@@ -89,6 +90,7 @@ return Application::configure(basePath: dirname(__DIR__))
             if (! $isErrorPreview && ($status === 419 || $status === 422 || in_array($status, [401, 403], true))) {
                 return $response;
             }
+            // REMOVE BEFORE PRODUCTION // End custom rendering for simulated UI errors.
 
             if (! $request->is('api/*') && ! $request->expectsJson() && $status >= 400) {
                 try {
