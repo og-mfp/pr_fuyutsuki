@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Shared Form Field", href: "/admin/ui/shared-form-field" }] };
+</script>
+
 <script lang="ts">
     import FormField from '@/components/shared/FormField.svelte';
     import { Button } from '@/components/ui/button';

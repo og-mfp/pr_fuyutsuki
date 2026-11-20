@@ -202,6 +202,9 @@ importers:
       '@tanstack/svelte-table':
         specifier: ^9.3.1
         version: 9.3.1(svelte@5.57.3)
+      '@we-are-singular/svelte-chop-chop':
+        specifier: ^1.1.1
+        version: 1.1.1(svelte@5.57.3)
       bits-ui:
         specifier: ^2.21.0
         version: 2.21.0(@internationalized/date@3.12.4)(svelte@5.57.3)
@@ -1041,6 +1044,11 @@ packages:
     engines: {node: '>=20.0.0'}
     cpu: [x64]
     os: [win32]
+
+  '@we-are-singular/svelte-chop-chop@1.1.1':
+    resolution: {integrity: sha512-ZbojaIebAXzgi1bX47BF7HGYrOyTlLa5LMiD7Mon0TAuaeKQwVfhylqW+Xbdfbf9JM8L4aznwQAv+12zr9VU+g==}
+    peerDependencies:
+      svelte: ^5.0.0
 
   '@yuku-core/binding-android-arm64@0.19.0':
     resolution: {integrity: sha512-wdL2XmTiZixAOaHk9Z0JJZ8u9Qm8d333Zjpc6gaxXFX+UR5BlsfxZ7a2+2Rm71pamppsPYGUGFq2oVLbh6DISw==}
@@ -2648,6 +2656,10 @@ snapshots:
 
   '@voidzero-dev/vite-plus-win32-x64-msvc@1.3.0':
     optional: true
+
+  '@we-are-singular/svelte-chop-chop@1.1.1(svelte@5.57.3)':
+    dependencies:
+      svelte: 5.57.3
 
   '@yuku-core/binding-android-arm64@0.19.0':
     optional: true

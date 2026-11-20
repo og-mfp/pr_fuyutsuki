@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Select", href: "/admin/ui/select" }] };
+</script>
+
 <script lang="ts">
     import * as Select from '@/components/ui/select';
     import * as Field from '@/components/ui/field';

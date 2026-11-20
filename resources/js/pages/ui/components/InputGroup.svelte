@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Input Group", href: "/admin/ui/input-group" }] };
+</script>
+
 <script lang="ts">
     import * as InputGroup from '@/components/ui/input-group';
     let value = $state('');

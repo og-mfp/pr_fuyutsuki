@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Input OTP", href: "/admin/ui/input-otp" }] };
+</script>
+
 <script lang="ts">
     import * as InputOTP from '@/components/ui/input-otp';
     let value = $state('');

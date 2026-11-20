@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Data Table", href: "/admin/ui/data-table" }] };
+</script>
+
 <script lang="ts">
     import {
         columnFilteringFeature,

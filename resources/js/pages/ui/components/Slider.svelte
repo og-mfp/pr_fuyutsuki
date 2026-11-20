@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Slider", href: "/admin/ui/slider" }] };
+</script>
+
 <script lang="ts">
     import { Slider } from '@/components/ui/slider';
     let value = $state(50);

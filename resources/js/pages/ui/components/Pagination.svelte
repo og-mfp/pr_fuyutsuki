@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Pagination", href: "/admin/ui/pagination" }] };
+</script>
+
 <script lang="ts">
     import * as Pagination from '@/components/ui/pagination';
     let page = $state(1);

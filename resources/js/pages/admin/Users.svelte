@@ -1,4 +1,7 @@
 <script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "Users", href: "/admin/users" }] };
+
+
     import { dashboard } from "@/routes";
 
 

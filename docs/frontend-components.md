@@ -38,6 +38,44 @@ Button and Alert use official variants. Custom `warning`, `danger`, `success` an
 
 DataTable imports from `@/components/shared/DataTable.svelte`. It retains its generic TanStack v9 table contract, header/cell snippets, sorting, filtering, visibility and pagination. The underlying markup uses official Table primitives. Do not move application table behavior back into `ui/`.
 
+## Reusable image editor
+
+`@/components/shared/ImageEditor.svelte` is a client-side image selection and editing composition. It imports the standalone cropper from `@we-are-singular/svelte-chop-chop`, not the package's full editor or its optional plugins. Import it only in pages or feature components that need image editing.
+
+```svelte
+<script lang="ts">
+    import ImageEditor from '@/components/shared/ImageEditor.svelte';
+
+    async function saveImage(blob: Blob) {
+        // Send the blob to the feature's existing upload endpoint or stage it in its form.
+    }
+</script>
+
+<ImageEditor
+    onSave={saveImage}
+    aspectRatio={1}
+    maxFileSize={2 * 1024 * 1024}
+    maxOutputWidth={512}
+    outputFormat="image/webp"
+    enable={{ crop: true, rotate: true, size: false }}
+/>
+```
+
+| Prop             | Type / default                                                                  | Behavior                                                                                                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `onSave`         | `(blob: Blob) => void \| Promise<void>`; required                               | Receives the edited image. Reject or throw to display an error and keep the editor open. The caller owns upload, form staging and any enclosing dialog.                  |
+| `enable`         | `{ crop?: boolean; rotate?: boolean; size?: boolean }`; each defaults to `true` | Set individual options to `false` to hide and disable them. Disabling crop exports the entire image; it does not bypass image encoding.                                  |
+| `aspectRatio`    | `number \| null`; `null`                                                        | Constrains the crop width-to-height ratio; for example, `1` is square. It has no effect when cropping is disabled.                                                       |
+| `maxFileSize`    | `number`; no limit                                                              | Maximum selected source file size in bytes.                                                                                                                              |
+| `maxOutputWidth` | `number`; no limit                                                              | Despite its name, bounds both output width and height in pixels, preserving aspect ratio and never upscaling. This limit also applies when the size control is disabled. |
+| `outputFormat`   | `'image/png' \| 'image/jpeg' \| 'image/webp'`; `'image/png'`                    | Output Blob MIME type. JPEG and WebP use quality `0.9`. Unsupported browser encoders produce an error.                                                                   |
+
+The user selects a JPEG, PNG or WebP image, crops it, rotates in 90-degree increments and optionally sets a maximum output width. The selected width is an upper bound, not an exact resize: smaller crops are not enlarged. Rotation resets the crop selection. Cancel clears the current selection; it does not close the caller's dialog. A failed or oversized replacement does not retain the previous selection.
+
+Browser-side file selection and size checks are convenience checks, not security boundaries. Each upload feature must enforce its own allowed formats, dimensions and size in Laravel; see [upload validation](uploads.md). Name any constructed `File` consistently with the returned Blob's MIME type. The cropper currently has an upstream accessibility limitation: resize handles report a fixed `aria-valuenow` instead of the current selection size. Test keyboard and screen-reader behavior when using this component.
+
+The profile avatar editor wraps this component with a square crop and 2 MiB source limit, then exports a 512 × 512 WebP for the existing avatar endpoint. In administration, logo and authentication-panel images can be edited and staged as PNG before the configuration form is saved; choosing an unedited file remains available. The favicon retains its separate PNG/ICO upload path and is not passed through this editor.
+
 ## Icons
 
 See the [icon usage guide](icons.md) for import, accessibility and catalog conventions. Import an icon directly by its kebab-case name from `@lucide/svelte/icons/`, for example:
@@ -57,6 +95,8 @@ Import only icons used by the page so unrelated icons stay out of its bundle. Gi
 The installed Bits UI 2 release emits `data-state` and `data-orientation` attributes. Keep the existing selector corrections for overlay transitions, switch state, separators, sliders, tabs (orientation and selected state) and toggle groups until upstream registry output matches those attributes. Keep the sidebar's presence-only `data-active` correction so inactive entries are not highlighted. Type-only corrections in Chart and Toggle preserve type checking; they do not change interactions.
 
 Calendar month/year controls, Button, Alert, Input, Input Group and Sonner have been restored from the official snapshot. Dialog content is official with the same Bits UI state-selector correction. Application layouts pass the existing theme's resolved appearance into Sonner; do not initialize a second global theme manager.
+
+Dialog and Alert Dialog content constrain height to the dynamic viewport and scroll overflowing content; Alert Dialog also retains a narrow-screen gutter. Sheet content caps height to the dynamic viewport and scrolls tall panels. Callers can still override these layout defaults through `class`. These are intentional viewport-safety additions to the registry, preserving Bits UI presence, refs, focus and dismissal behavior.
 
 Button caps its width to its parent, wraps long labels, and lets text-sized buttons grow beyond their minimum height.
 

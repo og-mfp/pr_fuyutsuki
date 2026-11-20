@@ -1,4 +1,6 @@
 <script lang="ts">
+    import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+    import ArrowRight from '@lucide/svelte/icons/arrow-right';
     import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
     import { Button } from '@/components/ui/button';
     import * as Select from '@/components/ui/select';
@@ -9,6 +11,11 @@
 
     let {
         index,
+        position,
+        canBack,
+        canForward,
+        onBack,
+        onForward,
         path,
         title,
         source,
@@ -24,6 +31,11 @@
         onDrop,
     }: {
         index: PaneIndex;
+        position: number;
+        canBack: boolean;
+        canForward: boolean;
+        onBack: () => void;
+        onForward: () => void;
         path: string;
         title: string;
         source: string;
@@ -39,11 +51,15 @@
         onDrop: (event: DragEvent) => void;
     } = $props();
 
+    const options = $derived(pageOptions.some((option) => option.path === path)
+        ? pageOptions
+        : [{ path, label: `${title} · ${path}` }, ...pageOptions]);
     const label = $derived(`Window ${index === 0 ? 'A' : 'B'}`);
 </script>
 
 <section
     aria-label={label}
+    style:order={position}
     aria-current={active ? 'true' : undefined}
     draggable="true"
     ondragstart={onDragStart}
@@ -53,21 +69,30 @@
     onfocusin={onActivate}
     onpointerdown={onActivate}
 >
-    <header class="flex min-w-0 items-center gap-2 border-b px-3 py-2">
+    <header class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2 border-b px-3 py-2">
+        <span class="min-w-0 truncate text-sm font-medium" aria-live="polite">{label} · {title}</span>
+        <Button variant="ghost" size="icon" aria-label={`Back in ${label}`} disabled={!canBack || loading} onclick={onBack}>
+            <ArrowLeft aria-hidden="true" />
+        </Button>
+        <Button variant="ghost" size="icon" aria-label={`Forward in ${label}`} disabled={!canForward || loading} onclick={onForward}>
+            <ArrowRight aria-hidden="true" />
+        </Button>
+        <Button variant="ghost" size="icon" aria-label={`Move ${label} to the other position`} onclick={onReorder}>
+            <ArrowLeftRight aria-hidden="true" />
+        </Button>
         <label for={`split-pane-${index}`} class="sr-only">{label}</label>
-        <span class="min-w-0 flex-1 truncate text-sm font-medium" aria-live="polite">{label} · {title}</span>
+        <div class="col-span-4 min-w-0">
         <Select.Searchable
             id={`split-pane-${index}`}
-            options={pageOptions.map((option) => ({ value: option.path, label: option.label }))}
+            options={options.map((option) => ({ value: option.path, label: option.label }))}
             value={path}
             onValueChange={onSelect}
+            disabled={loading}
             searchPlaceholder="Search pages"
             placeholder="Choose a page"
             class="min-w-0 focus-visible:ring-2 focus-visible:ring-ring"
         />
-        <Button variant="ghost" size="icon" aria-label={`Move ${label} to the other position`} onclick={onReorder}>
-            <ArrowLeftRight aria-hidden="true" />
-        </Button>
+        </div>
     </header>
     <div role="region" aria-label={`${label} main view`} class="relative min-h-[55vh] flex-1 lg:min-h-0" aria-busy={loading}>
         <iframe

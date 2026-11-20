@@ -65,9 +65,10 @@
         </Link>
 
         <main class="flex flex-1 items-center justify-center py-10">
-            <div class="w-full max-w-xs">
+            <div class="grid w-full max-w-xs">
                 {#key page.component}
                     <div
+                        class="col-start-1 row-start-1"
                         in:fly={{ x: prefersReducedMotion.current ? 0 : -direction * 16, duration: prefersReducedMotion.current ? 0 : 180 }}
                         out:fly={{ x: prefersReducedMotion.current ? 0 : direction * 16, duration: prefersReducedMotion.current ? 0 : 140 }}
                     >

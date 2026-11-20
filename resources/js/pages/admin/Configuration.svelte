@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "Application configuration", href: "/admin/configuration" }] };
+</script>
+
 <script lang="ts">
     import { onDestroy } from "svelte";
     import XIcon from "@lucide/svelte/icons/x";
@@ -27,6 +31,7 @@
     import { Textarea } from "@/components/ui/textarea";
     import PasswordInput from "@/components/PasswordInput.svelte";
     import ConfirmDialog from "@/components/shared/ConfirmDialog.svelte";
+    import ImageEditor from "@/components/shared/ImageEditor.svelte";
 
     type Value = string | number | boolean;
     let {
@@ -48,6 +53,7 @@
     let emergencyAction = $state<"logout" | "lockdown" | "unlock" | null>(null);
     let previews = $state<Record<string, { name: string; url: string }>>({});
     let uploadValues = $state<Record<string, string>>({});
+    let editingImage = $state<"logo" | "login_panel_image" | null>(null);
     let testEmail = $state("");
     const sensitive = $derived(
         category === "authentication" ||
@@ -66,6 +72,21 @@
         if (previews[key]) URL.revokeObjectURL(previews[key].url);
         previews[key] = { name: file.name, url: URL.createObjectURL(file) };
         changed = true;
+    }
+    function stageEditedImage(key: "logo" | "login_panel_image", blob: Blob) {
+        if (blob.type !== "image/png" || blob.size > 2048 * 1024) {
+            throw new Error("The edited image must be a PNG no larger than 2 MB.");
+        }
+        const input = document.getElementById(key) as HTMLInputElement | null;
+        if (!input) throw new Error("The upload field is unavailable.");
+        const file = new File([blob], `${key}.png`, { type: blob.type });
+        const transfer = new DataTransfer();
+        transfer.items.add(file);
+        input.files = transfer.files;
+        if (previews[key]) URL.revokeObjectURL(previews[key].url);
+        previews[key] = { name: file.name, url: URL.createObjectURL(file) };
+        changed = true;
+        editingImage = null;
     }
     function removeImage(key: string) {
         if (previews[key]) URL.revokeObjectURL(previews[key].url);
@@ -256,6 +277,30 @@
                                 ? preview.name
                                 : `Upload ${label.toLowerCase()}`}
                         </Button>
+                        {#if key !== "favicon"}
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={processing}
+                                onclick={() => (editingImage = key)}
+                            >Edit {label.toLowerCase()}</Button>
+                            <Dialog open={editingImage === key} onOpenChange={(open) => { if (!open) editingImage = null; }}>
+                                <DialogContent class="sm:max-w-3xl">
+                                    <DialogTitle>Edit {label.toLowerCase()}</DialogTitle>
+                                    <DialogDescription>Choose an image to crop, rotate, or resize before uploading.</DialogDescription>
+                                    {#if editingImage === key}
+                                        <ImageEditor
+                                            onSave={(blob) => stageEditedImage(key, blob)}
+                                            aspectRatio={null}
+                                            maxFileSize={2048 * 1024}
+                                            maxOutputWidth={2048}
+                                            outputFormat="image/png"
+                                            enable={{ crop: true, rotate: true, size: true }}
+                                        />
+                                    {/if}
+                                </DialogContent>
+                            </Dialog>
+                        {/if}
                         {#if !preview && !values[key] && settings.general[key]}
                             <input
                                 type="hidden"

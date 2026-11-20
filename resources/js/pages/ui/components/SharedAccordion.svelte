@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Shared Accordion", href: "/admin/ui/shared-accordion" }] };
+</script>
+
 <script lang="ts">
     import Accordion from '@/components/shared/Accordion.svelte';
     import Showcase from '@/components/features/ui/Showcase.svelte';

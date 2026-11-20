@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Badge", href: "/admin/ui/badge" }] };
+</script>
+
 <script lang="ts">
     import { Badge } from '@/components/ui/badge';
 

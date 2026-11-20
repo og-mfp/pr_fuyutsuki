@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Radio Group", href: "/admin/ui/radio-group" }] };
+</script>
+
 <script lang="ts">
     import * as Field from '@/components/ui/field';
     import * as RadioGroup from '@/components/ui/radio-group';

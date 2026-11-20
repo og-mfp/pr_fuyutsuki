@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Shared Page Header", href: "/admin/ui/shared-page-header" }] };
+</script>
+
 <script lang="ts">
     import PageHeader from '@/components/shared/PageHeader.svelte';
     import { Button } from '@/components/ui/button';

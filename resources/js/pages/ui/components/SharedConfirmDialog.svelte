@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Shared Confirm Dialog", href: "/admin/ui/shared-confirm-dialog" }] };
+</script>
+
 <script lang="ts">
     import ConfirmDialog from '@/components/shared/ConfirmDialog.svelte';
     import { Button } from '@/components/ui/button';

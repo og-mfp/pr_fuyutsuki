@@ -31,7 +31,7 @@
 </script>
 
 <AlertDialog.Root bind:open>
-    <AlertDialog.Content>
+    <AlertDialog.Content escapeKeydownBehavior={submitting || processing ? 'ignore' : 'close'}>
         <AlertDialog.Header>
             <AlertDialog.Title>{title}</AlertDialog.Title>
             {#if description}<AlertDialog.Description>{description}</AlertDialog.Description>{/if}

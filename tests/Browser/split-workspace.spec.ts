@@ -195,9 +195,17 @@ test('pane navigation is independent and closing returns to the active pane', as
     });
     await moveWindowA.focus();
     await page.keyboard.press('Enter');
-    await expect(
-        page.locator('section[aria-label^="Window"]').first(),
-    ).toHaveAttribute('aria-label', 'Window B');
+    await expect
+        .poll(async () => {
+            const a = await page
+                .locator('section[aria-label="Window A"]')
+                .boundingBox();
+            const b = await page
+                .locator('section[aria-label="Window B"]')
+                .boundingBox();
+            return Boolean(a && b && b.x < a.x);
+        })
+        .toBe(true);
     const paneA = page.frameLocator('iframe[title^="Window A"]');
     const paneB = page.frameLocator('iframe[title^="Window B"]');
     await expect(
@@ -423,10 +431,9 @@ test('each pane shows its own spinner while its page navigates', async ({
     ).toBeVisible();
 });
 
-test('split state restores after reload and stacks on a narrow viewport', async ({
+test('split state restores after reload and suspends on a narrow viewport', async ({
     page,
 }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.getByRole('button', { name: 'Open split view' }).click();
     await page.getByRole('combobox', { name: 'Window B' }).click();
@@ -438,9 +445,17 @@ test('split state restores after reload and stacks on a narrow viewport', async 
             sourcePosition: { x: 12, y: 12 },
             targetPosition: { x: 12, y: 12 },
         });
-    await expect(
-        page.locator('section[aria-label^="Window"]').first(),
-    ).toHaveAttribute('aria-label', 'Window B');
+    await expect
+        .poll(async () => {
+            const a = await page
+                .locator('section[aria-label="Window A"]')
+                .boundingBox();
+            const b = await page
+                .locator('section[aria-label="Window B"]')
+                .boundingBox();
+            return Boolean(a && b && b.x < a.x);
+        })
+        .toBe(true);
     await page.reload();
     await expect(
         page.getByRole('button', { name: 'Close split view' }),
@@ -467,7 +482,26 @@ test('split state restores after reload and stacks on a narrow viewport', async 
     await expect(
         page.getByRole('combobox', { name: 'Window B' }),
     ).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator('#workspace-pane-0')).toHaveCount(0);
+    await expect(
+        page.getByRole('button', { name: 'Open split view' }),
+    ).toBeHidden();
+    await expect(
+        page.getByRole('button', { name: 'Toggle Sidebar' }),
+    ).toBeVisible();
+    expect(
+        await page.evaluate(
+            () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+    ).toBe(true);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect(page.locator('#workspace-pane-1')).toHaveAttribute(
+        'src',
+        '/admin/users',
+    );
     const paneASelector = page.getByRole('combobox', { name: 'Window A' });
+    await expect(paneASelector).toBeEnabled();
     expect(
         await paneASelector.evaluate(
             (element) => getComputedStyle(element).transitionDuration,

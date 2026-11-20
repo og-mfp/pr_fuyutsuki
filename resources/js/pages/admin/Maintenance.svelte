@@ -1,8 +1,13 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "System Health & Maintenance", href: "/admin/maintenance" }] };
+</script>
+
 <script lang="ts">
 import { Form, Link, router } from "@inertiajs/svelte";
     import {
         columnFilteringFeature,
         columnVisibilityFeature,
+        createFilteredRowModel,
         createPaginatedRowModel,
         createSortedRowModel,
         createTable,
@@ -87,6 +92,7 @@ import { Form, Link, router } from "@inertiajs/svelte";
     });
     const diagnosticFeatures = tableFeatures({
         columnFilteringFeature,
+        filteredRowModel: createFilteredRowModel(),
         columnVisibilityFeature,
         rowSortingFeature,
         sortedRowModel: createSortedRowModel(),
@@ -94,7 +100,7 @@ import { Form, Link, router } from "@inertiajs/svelte";
         paginatedRowModel: createPaginatedRowModel(),
     });
     const diagnosticColumns: ColumnDef<typeof diagnosticFeatures, DiagnosticEvent>[] = [
-        { accessorKey: "occured_at", header: "Occurred" },
+        { accessorKey: "occured_at", header: "Occurred", enableSorting: false },
         {
             accessorKey: "error_code",
             header: "Code",
@@ -185,9 +191,9 @@ import { Form, Link, router } from "@inertiajs/svelte";
         </DataTable>
     </Card.Content></Card.Root>
     <Dialog.Root bind:open={diagnosticOpen}>
-        <Dialog.Content>
+        <Dialog.Content class="sm:max-w-2xl">
             {#if diagnosticSelected}<Dialog.Header><Dialog.Title>Diagnostic event details</Dialog.Title><Dialog.Description>Restricted diagnostic metadata; this reference does not grant access to server logs.</Dialog.Description></Dialog.Header>
-                <dl class="grid gap-2 text-sm"><div><dt class="font-medium">Reference ID</dt><dd class="break-all font-mono">{diagnosticSelected.reference_id}</dd></div><div><dt class="font-medium">Error code / status</dt><dd>{diagnosticSelected.error_code} / {diagnosticSelected.http_status}</dd></div><div><dt class="font-medium">Severity</dt><dd>{diagnosticSelected.severity}</dd></div><div><dt class="font-medium">Summary</dt><dd>{diagnosticSelected.summary}</dd></div><div><dt class="font-medium">Route</dt><dd>{diagnosticSelected.route_name ?? '—'}</dd></div><div><dt class="font-medium">Exception class</dt><dd>{diagnosticSelected.exception_class ?? '—'}</dd></div><div><dt class="font-medium">User ID</dt><dd>{diagnosticSelected.user_id ?? '—'}</dd></div><div><dt class="font-medium">Occurred at</dt><dd>{diagnosticSelected.occured_at}</dd></div></dl>
+                <dl class="grid min-w-0 gap-2 text-sm wrap-anywhere"><div><dt class="font-medium">Reference ID</dt><dd class="font-mono">{diagnosticSelected.reference_id}</dd></div><div><dt class="font-medium">Error code / status</dt><dd>{diagnosticSelected.error_code} / {diagnosticSelected.http_status}</dd></div><div><dt class="font-medium">Severity</dt><dd>{diagnosticSelected.severity}</dd></div><div><dt class="font-medium">Summary</dt><dd>{diagnosticSelected.summary}</dd></div><div><dt class="font-medium">Route</dt><dd>{diagnosticSelected.route_name ?? '—'}</dd></div><div><dt class="font-medium">Exception class</dt><dd>{diagnosticSelected.exception_class ?? '—'}</dd></div><div><dt class="font-medium">User ID</dt><dd>{diagnosticSelected.user_id ?? '—'}</dd></div><div><dt class="font-medium">Occurred at</dt><dd>{diagnosticSelected.occured_at}</dd></div></dl>
                 <Dialog.Footer><Dialog.Close class={buttonVariants({ variant: "outline" })}>Close</Dialog.Close></Dialog.Footer>
             {/if}
         </Dialog.Content>

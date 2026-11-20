@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Typography", href: "/admin/ui/typography" }] };
+</script>
+
 <script lang="ts">
     import Showcase from '@/components/features/ui/Showcase.svelte';
     import type { CatalogEntry } from '@/lib/ui-catalog';

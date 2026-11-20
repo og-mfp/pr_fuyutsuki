@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Calendar", href: "/admin/ui/calendar" }] };
+</script>
+
 <script lang="ts">
     import {
         getLocalTimeZone,

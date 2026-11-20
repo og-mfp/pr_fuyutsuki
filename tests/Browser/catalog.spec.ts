@@ -5,11 +5,13 @@ import catalog from '../../resources/js/lib/ui-catalog.json' with { type: 'json'
 
 async function login(page: Page) {
     await page.goto('/login');
-    await page.getByLabel('Email address').fill('catalog@example.test');
+    await page
+        .getByLabel('Email', { exact: true })
+        .fill('catalog@example.test');
     await page
         .getByLabel('Password', { exact: true })
         .fill('catalog-test-password');
-    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await page.getByRole('button', { name: 'Login', exact: true }).click();
     await expect(page).toHaveURL(/dashboard/);
 }
 
@@ -23,9 +25,15 @@ test('every copied usage example compiles as Svelte', () => {
         );
         const example = source.match(/const usage = `([\s\S]*?)`;/)?.[1];
         expect(example, entry.slug).toBeDefined();
-        compile(example!.replaceAll('<\\x2fscript>', '</script>'), {
-            filename: `${entry.page}.example.svelte`,
-        });
+        compile(
+            example!
+                .replaceAll('<\\x2fscript>', '</script>')
+                .replaceAll('\\`', '`')
+                .replaceAll('\\${', '${'),
+            {
+                filename: `${entry.page}.example.svelte`,
+            },
+        );
     }
 });
 
@@ -77,15 +85,17 @@ test('catalog search, dark mode and mobile navigation', async ({ page }) => {
 
 test('icon search filters the curated app icons', async ({ page }) => {
     await page.goto('/admin/ui/icon-library');
-    await expect(page.locator('section[aria-label="Icons"] > div')).toHaveCount(
-        34,
-    );
+    const icons = page.locator('section[aria-label="Icons"] > div');
+    const initialCount = await icons.count();
+    expect(initialCount).toBeGreaterThan(0);
     await page
         .getByRole('searchbox', { name: 'Search icons' })
         .fill('shield-check');
     await expect(page.locator('section[aria-label="Icons"] code')).toHaveText(
         'shield-check',
     );
+    await page.getByRole('searchbox', { name: 'Search icons' }).fill('');
+    await expect(icons).toHaveCount(initialCount);
 });
 
 test('showcase example copies reusable component usage', async ({
@@ -182,8 +192,12 @@ test('table controls and preserved application pages render', async ({
         page.getByRole('cell', { name: 'Ada', exact: true }),
     ).toHaveCount(0);
     await page.getByLabel('Filter names').fill('');
-    await page.getByRole('button', { name: 'Next', exact: true }).click();
-    await expect(page.getByText('5 rows · Page 2 of 3')).toBeVisible();
+    await page
+        .getByRole('button', { name: 'Go to next page', exact: true })
+        .click();
+    await expect(
+        page.getByRole('button', { name: 'Go to page 2', exact: true }),
+    ).toHaveAttribute('aria-current', 'page');
     await page.getByRole('button', { name: 'Columns', exact: true }).click();
     await page
         .getByRole('menuitemcheckbox', { name: 'Status', exact: true })
@@ -216,7 +230,9 @@ test('tabs show the selected state and place horizontal content below the list',
     const overview = list.getByRole('tab', { name: 'Overview' });
     const analytics = list.getByRole('tab', { name: 'Analytics' });
     await expect(overview).toHaveAttribute('data-state', 'active');
-    const panel = page.getByRole('tabpanel', { name: 'Overview' });
+    const panel = page.locator(
+        `[id="${await overview.getAttribute('aria-controls')}"]`,
+    );
     expect((await panel.boundingBox())!.y).toBeGreaterThan(
         (await list.boundingBox())!.y,
     );

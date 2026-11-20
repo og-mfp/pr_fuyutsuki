@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Separator", href: "/admin/ui/separator" }] };
+</script>
+
 <script lang="ts">
     import { Separator } from '@/components/ui/separator';
 

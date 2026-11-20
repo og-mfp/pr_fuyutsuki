@@ -6,6 +6,7 @@
     import { Button } from '@/components/ui/button';
     import { Badge } from '@/components/ui/badge';
     import WorkspacePane from '@/components/workspace/WorkspacePane.svelte';
+    import { localUrl, paneIndexFor, recordNavigation, type PaneHistory } from '@/components/workspace/navigation';
     import AppLayout from '@/layouts/app/AppSidebarLayout.svelte';
     import type { BreadcrumbItem } from '@/types';
     import { page, Link, router } from '@inertiajs/svelte';
@@ -37,10 +38,15 @@
     let paneOrder = $state<[0 | 1, 0 | 1]>([0, 1]);
     let frameLoading = $state([true, true]);
     let visitLoading = $state([false, false]);
+    let histories = $state<PaneHistory[]>([
+        { entries: [dashboardPath], cursor: 0 },
+        { entries: [dashboardPath], cursor: 0 },
+    ]);
+    let pendingHistory = $state<(number | null)[]>([null, null]);
     const pageOptions = $derived(
         appNavigation(page.props.auth.user).map((item) => ({
             label: item.title,
-            path: new URL(toUrl(item.href), window.location.origin).pathname,
+            path: toUrl(item.href),
         })),
     );
     const splitAnimationDuration = () =>
@@ -51,18 +57,20 @@
     }
 
     function allowedPath(path: unknown): path is string {
-        if (typeof path !== 'string' || !path.startsWith('/')) return false;
-        try {
-            const url = new URL(path, window.location.origin);
-            return url.origin === window.location.origin && url.pathname === path;
-        } catch {
-            return false;
-        }
+        return localUrl(path, window.location.origin) !== null;
     }
 
     onMount(() => {
         const media = window.matchMedia('(min-width: 1024px)');
-        const updateWideScreen = () => (wideScreen = media.matches);
+        const updateWideScreen = () => {
+            if (wideScreen && !media.matches) {
+                panes = panes.map((pane) => ({ ...pane, source: pane.path }));
+                frameLoading = [true, true];
+                visitLoading = [false, false];
+                pendingHistory = [null, null];
+            }
+            wideScreen = media.matches;
+        };
         updateWideScreen();
         media.addEventListener('change', updateWideScreen);
         return () => media.removeEventListener('change', updateWideScreen);
@@ -78,6 +86,10 @@
                 for (const index of [0, 1] as const) {
                     const path = allowedPath(saved.panes?.[index]) ? saved.panes[index] : dashboardPath;
                     panes[index] = { path, source: path, title: titleFor(path) };
+                    const history = saved.histories?.[index];
+                    histories[index] = history && Array.isArray(history.entries) && history.entries.length > 0 && history.entries.every(allowedPath) && Number.isInteger(history.cursor) && history.cursor >= 0 && history.cursor < history.entries.length && history.entries[history.cursor] === path
+                        ? { entries: history.entries, cursor: history.cursor }
+                        : { entries: [path], cursor: 0 };
                 }
             }
         } catch {
@@ -88,15 +100,15 @@
 
     onMount(() => {
         function onSidebarClick(event: MouseEvent) {
-            if (!splitMode || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            if (!splitMode || !wideScreen || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             const target = event.target;
             if (!(target instanceof Element)) return;
             const link = target.closest<HTMLAnchorElement>('a[href]');
-            if (!link || !link.closest('[data-slot="sidebar"]')) return;
+            if (!link || !link.closest('[data-slot="sidebar"]') || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
             const url = new URL(link.href, window.location.origin);
             if (url.origin !== window.location.origin) return;
             event.preventDefault();
-            setPanePath(activePane, url.pathname);
+            setPanePath(activePane, url.pathname + url.search + url.hash);
         }
         window.addEventListener('click', onSidebarClick, true);
         return () => window.removeEventListener('click', onSidebarClick, true);
@@ -105,7 +117,7 @@
     onMount(() => {
         function onPaneNavigation(event: MessageEvent) {
             if (event.origin !== window.location.origin || !['workspace-pane-activate', 'workspace-pane-navigation', 'workspace-pane-loading'].includes(event.data?.type)) return;
-            const paneIndex = event.data.pane === 'workspace-pane-0' ? 0 : event.data.pane === 'workspace-pane-1' ? 1 : null;
+            const paneIndex = paneIndexFor(event.data.pane);
             if (paneIndex === null) return;
             const frame = document.getElementById(event.data.pane) as HTMLIFrameElement | null;
             if (!frame || event.source !== frame.contentWindow) return;
@@ -114,17 +126,14 @@
                 return;
             }
             if (event.data.type === 'workspace-pane-loading') {
-                if (typeof event.data.loading === 'boolean') visitLoading[paneIndex] = event.data.loading;
+                if (typeof event.data.loading === 'boolean') {
+                    visitLoading[paneIndex] = event.data.loading;
+                    if (!event.data.loading) pendingHistory[paneIndex] = null;
+                }
                 return;
             }
-            if (typeof event.data.path !== 'string' || !event.data.path.startsWith('/')) return;
-            const url = new URL(event.data.path, window.location.origin);
-            if (url.origin !== window.location.origin || url.pathname !== event.data.path) return;
-            panes[paneIndex] = {
-                ...panes[paneIndex],
-                path: event.data.path,
-                title: typeof event.data.title === 'string' ? event.data.title : titleFor(event.data.path),
-            };
+            if (!allowedPath(event.data.path)) return;
+            commitNavigation(paneIndex, event.data.path, typeof event.data.title === 'string' ? event.data.title : titleFor(event.data.path));
         }
         window.addEventListener('message', onPaneNavigation);
         return () => window.removeEventListener('message', onPaneNavigation);
@@ -138,6 +147,7 @@
                 activePane,
                 panes: panes.map((pane) => pane.path),
                 order: paneOrder,
+                histories,
             }));
         } catch {
             // Split mode remains usable when browser storage is unavailable.
@@ -147,28 +157,30 @@
     function openSplit() {
         frameLoading = [true, true];
         visitLoading = [false, false];
-        panes[0] = { path: window.location.pathname, source: window.location.pathname, title: document.title };
+        const path = window.location.pathname + window.location.search + window.location.hash;
+        panes[0] = { path, source: path, title: document.title };
         panes[1] = { path: dashboardPath, source: dashboardPath, title: 'Dashboard' };
+        histories = panes.map((pane) => ({ entries: [pane.path], cursor: 0 }));
+        pendingHistory = [null, null];
         activePane = 0;
         splitMode = true;
     }
 
     function closeSplit() {
         const path = panes[activePane].path;
-        if (!path || path === window.location.pathname) {
-            splitMode = false;
-            return;
-        }
+        if (!allowedPath(path) || closingSplit) return;
 
         closingSplit = true;
         router.visit(path, {
             replace: true,
+            preserveState: false,
             onSuccess: () => (splitMode = false),
             onFinish: () => (closingSplit = false),
         });
     }
 
     function setPanePath(index: 0 | 1, path: string) {
+        if (!allowedPath(path) || frameLoading[index] || visitLoading[index]) return;
         if (panes[index].path === path) {
             activePane = index;
             return;
@@ -177,10 +189,29 @@
         visitLoading[index] = false;
         if (panes[index].source === path) {
             const frame = document.getElementById(`workspace-pane-${index}`) as HTMLIFrameElement | null;
-            frame?.contentWindow?.location.assign(path);
+            frame?.contentWindow?.location.replace(path);
         }
-        panes[index] = { path, source: path, title: titleFor(path) };
+        panes[index] = { ...panes[index], source: path };
         activePane = index;
+    }
+
+    function commitNavigation(index: 0 | 1, path: string, title: string) {
+        histories[index] = recordNavigation(histories[index], path, pendingHistory[index]);
+        pendingHistory[index] = null;
+        panes[index] = { ...panes[index], path, title };
+    }
+
+    function traversePane(index: 0 | 1, direction: -1 | 1) {
+        if (frameLoading[index] || visitLoading[index] || pendingHistory[index] !== null) return;
+        const target = histories[index].cursor + direction;
+        const path = histories[index].entries[target];
+        if (!allowedPath(path)) return;
+        const frame = document.getElementById(`workspace-pane-${index}`);
+        if (!(frame instanceof HTMLIFrameElement) || !frame.contentWindow) return;
+        activePane = index;
+        pendingHistory[index] = target;
+        visitLoading[index] = true;
+        frame.contentWindow.postMessage({ type: 'workspace-pane-visit', pane: frame.id, path }, window.location.origin);
     }
 
     function movePaneTo(source: 0 | 1, target: 0 | 1) {
@@ -203,8 +234,9 @@
     function onFrameLoad(index: 0 | 1, frame: HTMLIFrameElement) {
         frameLoading[index] = false;
         try {
-            const path = frame.contentWindow?.location.pathname;
-            if (path) panes[index] = { ...panes[index], path, title: frame.contentDocument?.title || titleFor(path) };
+            const location = frame.contentWindow?.location;
+            const path = location && localUrl(location.pathname + location.search + location.hash, window.location.origin);
+            if (path && location?.origin === window.location.origin) commitNavigation(index, path, frame.contentDocument?.title || titleFor(path));
         } catch {
             // The frame remains usable if a future route redirects off origin.
         }
@@ -228,16 +260,22 @@
             class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-muted/30 px-3 pb-3"
         >
             <div class="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-2 lg:grid-rows-1">
-                {#each paneOrder as paneIndex (paneIndex)}
+                {#each [0, 1] as index (index)}
+                    {@const paneIndex = index as 0 | 1}
                     {@const pane = panes[paneIndex]}
                     <WorkspacePane
                         index={paneIndex}
+                        position={paneOrder.indexOf(paneIndex)}
                         path={pane.path}
                         title={pane.title}
                         source={pane.source}
                         loading={frameLoading[paneIndex] || visitLoading[paneIndex]}
                         active={activePane === paneIndex}
                         {pageOptions}
+                        canBack={histories[paneIndex].cursor > 0}
+                        canForward={histories[paneIndex].cursor < histories[paneIndex].entries.length - 1}
+                        onBack={() => traversePane(paneIndex, -1)}
+                        onForward={() => traversePane(paneIndex, 1)}
                         onSelect={(path) => setPanePath(paneIndex, path)}
                         onActivate={() => (activePane = paneIndex)}
                         onReorder={() => movePaneTo(paneIndex, paneIndex === 0 ? 1 : 0)}

@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Message Scroller", href: "/admin/ui/message-scroller" }] };
+</script>
+
 <script lang="ts">
     import * as MessageScroller from '@/components/ui/message-scroller';
     import * as Bubble from '@/components/ui/bubble';

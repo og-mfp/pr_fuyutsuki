@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Alert Dialog", href: "/admin/ui/alert-dialog" }] };
+</script>
+
 <script lang="ts">
     import BluetoothIcon from '@lucide/svelte/icons/bluetooth';
     import CircleHelpIcon from '@lucide/svelte/icons/circle-help';

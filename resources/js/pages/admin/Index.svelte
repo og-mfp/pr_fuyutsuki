@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "Administration", href: "/admin" }] };
+</script>
+
 <script lang="ts">
     import { Link, page } from "@inertiajs/svelte";
     import AppHead from "@/components/AppHead.svelte";

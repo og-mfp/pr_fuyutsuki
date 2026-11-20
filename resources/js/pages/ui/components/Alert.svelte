@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Alert", href: "/admin/ui/alert" }] };
+</script>
+
 <script lang="ts">
     import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
     import CircleCheckIcon from '@lucide/svelte/icons/circle-check';

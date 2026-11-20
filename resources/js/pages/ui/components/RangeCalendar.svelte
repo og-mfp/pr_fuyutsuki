@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Range Calendar", href: "/admin/ui/range-calendar" }] };
+</script>
+
 <script lang="ts">
     import CalendarIcon from '@lucide/svelte/icons/calendar';
     import {

@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "Activity Logs", href: "/admin/activity-logs" }] };
+</script>
+
 <script lang="ts">
     import { page, router } from '@inertiajs/svelte';
     import { columnVisibilityFeature, createTable, tableFeatures, type ColumnDef } from '@tanstack/svelte-table';

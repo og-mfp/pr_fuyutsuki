@@ -2,50 +2,30 @@ import { expect, test, type Page } from '@playwright/test';
 
 async function login(page: Page) {
     await page.goto('/login');
-    await page.getByLabel('Email address').fill('catalog@example.test');
+    await page
+        .getByLabel('Email', { exact: true })
+        .fill('catalog@example.test');
     await page
         .getByLabel('Password', { exact: true })
         .fill('catalog-test-password');
-    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await page.getByRole('button', { name: 'Login', exact: true }).click();
     await expect(page).toHaveURL(/dashboard/);
 }
 
 test.beforeEach(async ({ page }) => login(page));
 
-test('security settings stay locked until password confirmation', async ({
+test('security settings render before action-specific security confirmation', async ({
     page,
 }) => {
     await page.goto('/settings/profile');
     await page.getByRole('link', { name: 'Security' }).click();
-
-    const dialog = page.getByRole('dialog');
-    await expect(dialog).toBeVisible();
-    await expect(
-        page.getByRole('heading', { name: 'Security settings locked' }),
-    ).toBeVisible();
     await expect(
         page.getByRole('heading', { name: 'Update password' }),
+    ).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(
+        page.getByRole('button', { name: 'Unlock security settings' }),
     ).toHaveCount(0);
-
-    await dialog.getByLabel('Password', { exact: true }).fill('discard-me');
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
-    await expect(dialog).toHaveCount(0);
-    await expect(
-        page.getByRole('heading', { name: 'Security settings locked' }),
-    ).toBeVisible();
-
-    await page
-        .getByRole('button', { name: 'Unlock security settings' })
-        .click();
-    const password = page.getByLabel('Password', { exact: true });
-    await expect(password).toHaveValue('');
-    await password.fill('catalog-test-password');
-    await page.getByRole('button', { name: 'Confirm password' }).click();
-
-    await expect(
-        page.getByRole('heading', { name: 'Update password' }),
-    ).toBeVisible();
-    await expect(dialog).toHaveCount(0);
 });
 
 test('admin authorization failures show a Sonner error toast', async ({
@@ -174,7 +154,7 @@ test('form field links validation and submits native form data; migrated pages r
     await expect(
         page.getByRole('textbox', { name: 'Email address' }),
     ).toBeVisible();
-    await expect(page.getByText('Email address verified.')).toBeVisible();
+    await expect(page.getByText('Email address is verified.')).toBeVisible();
     await page.goto('/admin/groups');
     await expect(
         page.getByRole('heading', { name: 'Groups', level: 1 }),
@@ -194,5 +174,6 @@ test('form field links validation and submits native form data; migrated pages r
         page.locator('table [data-slot="badge"]').first(),
     ).toBeVisible();
     await page.goto('/admin/activity-logs');
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'Event' })).toBeVisible();
 });

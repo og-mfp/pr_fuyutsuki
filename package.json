@@ -20,6 +20,7 @@
         "@shadcn-svelte/primitives": "^0.0.1",
         "@sveltejs/vite-plugin-svelte": "^7.3.1",
         "@tanstack/svelte-table": "^9.3.1",
+        "@we-are-singular/svelte-chop-chop": "^1.1.1",
         "bits-ui": "^2.21.0",
         "clsx": "^2.1.1",
         "embla-carousel-svelte": "^8.6.0",

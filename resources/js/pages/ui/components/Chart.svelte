@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Chart", href: "/admin/ui/chart" }] };
+</script>
+
 <script lang="ts">
     import { BarChart } from 'layerchart';
     import * as Chart from '@/components/ui/chart';

@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Collapsible", href: "/admin/ui/collapsible" }] };
+</script>
+
 <script lang="ts">
     import { Button } from '@/components/ui/button';
     import * as Collapsible from '@/components/ui/collapsible';

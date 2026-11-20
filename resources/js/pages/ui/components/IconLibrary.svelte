@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Icon Library", href: "/admin/ui/icon-library" }] };
+</script>
+
 <script lang="ts">
     import IconBrowser from '@/components/features/ui/IconBrowser.svelte';
     import Showcase from '@/components/features/ui/Showcase.svelte';

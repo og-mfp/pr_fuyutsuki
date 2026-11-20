@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Combobox", href: "/admin/ui/combobox" }] };
+</script>
+
 <script lang="ts">
     import * as Select from '@/components/ui/select';
     import Showcase from '@/components/features/ui/Showcase.svelte';

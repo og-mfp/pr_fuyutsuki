@@ -4,11 +4,12 @@ import {
     router,
 } from '@inertiajs/svelte';
 import type AppLayout from '@/layouts/AppLayout.svelte';
+import { localUrl, paneIndexFor } from '@/components/workspace/navigation';
 import { initializeFlashToast } from '@/lib/flash-toast';
 import { initializeTheme } from '@/lib/theme.svelte';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
-const embedded = window.self !== window.top;
+const embedded = typeof window !== 'undefined' && window.self !== window.top;
 const pages = import.meta.glob<{
     default: import('svelte').Component;
 }>('./pages/**/*.svelte');
@@ -20,7 +21,7 @@ if (embedded) {
         'pointerdown',
         () => {
             const pane = window.frameElement?.id;
-            if (!pane) return;
+            if (paneIndexFor(pane) === null) return;
             window.parent.postMessage(
                 { type: 'workspace-pane-activate', pane },
                 window.location.origin,
@@ -29,6 +30,7 @@ if (embedded) {
         true,
     );
     const reportLoading = () => {
+        if (paneIndexFor(window.frameElement?.id) === null) return;
         window.parent.postMessage(
             {
                 type: 'workspace-pane-loading',
@@ -46,17 +48,48 @@ if (embedded) {
         activeVisits = Math.max(0, activeVisits - 1);
         reportLoading();
     });
-    router.on('navigate', (event) => {
-        const url = new URL(event.detail.page.url, window.location.origin);
+    const reportNavigation = () => {
+        if (paneIndexFor(window.frameElement?.id) === null) return;
+        const path = localUrl(
+            window.location.pathname +
+                window.location.search +
+                window.location.hash,
+            window.location.origin,
+        );
+        if (!path) return;
         window.parent.postMessage(
             {
                 type: 'workspace-pane-navigation',
                 pane: window.frameElement?.id,
-                path: url.pathname,
+                path,
                 title: document.title,
             },
             window.location.origin,
         );
+    };
+    // Replace visits skip `navigate`; rendered pages emit `success` or, when
+    // validation errors are present, `error`. Both must update window history.
+    router.on('success', reportNavigation);
+    router.on('error', reportNavigation);
+    router.on('navigate', () => {
+        reportNavigation();
+        queueMicrotask(reportNavigation);
+    });
+    window.addEventListener('hashchange', reportNavigation);
+    window.addEventListener('message', (event: MessageEvent) => {
+        const pane = window.frameElement?.id;
+        if (
+            event.origin !== window.location.origin ||
+            event.source !== window.parent ||
+            paneIndexFor(pane) === null ||
+            event.data?.pane !== pane ||
+            event.data?.type !== 'workspace-pane-visit'
+        )
+            return;
+        const path = localUrl(event.data.path, window.location.origin);
+        if (!path) return;
+        // Explicit visits never traverse the browser's joint iframe history.
+        router.visit(path, { replace: true });
     });
 }
 
@@ -73,11 +106,15 @@ async function resolve(name: string) {
           ? [import('@/layouts/AuthLayout.svelte')]
           : name.startsWith('settings/')
             ? [
-                  ...(!embedded ? [import('@/layouts/AppLayout.svelte')] : []),
+                  ...(embedded
+                      ? [
+                            import('@/components/workspace/WorkspaceLayout.svelte'),
+                        ]
+                      : [import('@/layouts/AppLayout.svelte')]),
                   import('@/layouts/settings/Layout.svelte'),
               ]
             : embedded
-              ? []
+              ? [import('@/components/workspace/WorkspaceLayout.svelte')]
               : [import('@/layouts/AppLayout.svelte')];
 
     const [page, loadedLayouts] = await Promise.all([

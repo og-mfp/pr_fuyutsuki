@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "Groups", href: "/admin/groups" }] };
+</script>
+
 <script lang="ts">
     import { Form, Link, page, router } from "@inertiajs/svelte";
     import {

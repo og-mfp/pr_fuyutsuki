@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Aspect Ratio", href: "/admin/ui/aspect-ratio" }] };
+</script>
+
 <script lang="ts">
     import { AspectRatio } from '@/components/ui/aspect-ratio';
 

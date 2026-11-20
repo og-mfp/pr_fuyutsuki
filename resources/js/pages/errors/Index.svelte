@@ -39,9 +39,9 @@
         <p class="mt-4 max-w-md leading-7 text-muted-foreground">{description}</p>
         {#if referenceId}<p class="mt-3 text-sm text-muted-foreground">Reference: <code>{referenceId}</code></p>{/if}
         <div class="mt-9 flex flex-col gap-3 border-t pt-6 sm:flex-row sm:items-center">
-            <a href="/" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+            <Button href="/">
                 Return to the home page
-            </a>
+            </Button>
             <Button type="button" variant="outline" onclick={() => window.history.back()}>
                 Go back
             </Button>

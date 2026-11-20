@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Tabs", href: "/admin/ui/tabs" }] };
+</script>
+
 <script lang="ts">
     import AppWindowIcon from '@lucide/svelte/icons/app-window';
     import CodeIcon from '@lucide/svelte/icons/code';

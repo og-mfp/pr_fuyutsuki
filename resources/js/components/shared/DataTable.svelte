@@ -87,8 +87,9 @@
         return () => media.removeEventListener('change', update);
     });
     onDestroy(() => clearTimeout(searchTimeout));
+    const serverSearch = $derived(server?.search ?? '');
     $effect(() => {
-        searchText = server?.search ?? '';
+        searchText = serverSearch;
     });
     const page = () =>
         ((
@@ -97,8 +98,11 @@
     const pageSize = () =>
         (table.atoms as { pagination?: { get: () => PaginationState } })
             .pagination?.get().pageSize ?? 10;
-    const pageSizes = [5, 10, 20, 50, 100];
-    const pageSizeItems = pageSizes.map((size) => ({ value: String(size), label: `${size} rows` }));
+    const pageSizes = $derived(
+        [...new Set([5, 10, 20, 25, 50, 100, server?.perPage ?? pageSize()])]
+            .sort((a, b) => a - b),
+    );
+    const pageSizeItems = $derived(pageSizes.map((size) => ({ value: String(size), label: `${size} rows` })));
     const pageSizeId = `${filterId}-page-size`;
     const paginationPages = (current: number, last: number): (number | 'ellipsis')[] => {
         const visible = [...new Set([1, current - 1, current, current + 1, last])]
@@ -121,6 +125,7 @@
 
                     <Input
                         id={`${filterId}-${filterColumn}`}
+                        aria-label={filterLabel ?? filterPlaceholder ?? 'Filter rows'}
                         value={server ? searchText : column && 'getFilterValue' in column ? String(column.getFilterValue() ?? '') : ''}
                         placeholder={filterPlaceholder}
                         oninput={(event) => {
@@ -271,7 +276,7 @@
         <div class="flex items-center gap-3">
             <div class="flex items-center gap-2">
                 <Select.Root type="single" items={pageSizeItems} value={String(server.perPage)} onValueChange={(value) => server.onPerPageChange(Number(value))}>
-                    <Select.Trigger id={pageSizeId} class="w-28"><Select.Value /></Select.Trigger>
+                    <Select.Trigger id={pageSizeId} aria-label="Rows per page" class="w-28"><Select.Value /></Select.Trigger>
                     <Select.Content><Select.Group>{#each pageSizes as size}<Select.Item value={String(size)} label={`${size} rows`}>{size} rows</Select.Item>{/each}</Select.Group></Select.Content>
                 </Select.Root>
                 <span>of {server.total} in total</span>
@@ -293,7 +298,7 @@
     >
         <div class="flex items-center gap-3">
             <Select.Root type="single" items={pageSizeItems} value={String(pageSize())} onValueChange={(value) => { table.setPageSize(Number(value)); if ('firstPage' in table) table.firstPage(); }}>
-                <Select.Trigger id={pageSizeId} class="w-28"><Select.Value /></Select.Trigger>
+                <Select.Trigger id={pageSizeId} aria-label="Rows per page" class="w-28"><Select.Value /></Select.Trigger>
                 <Select.Content><Select.Group>{#each pageSizes as size}<Select.Item value={String(size)} label={`${size} rows`}>{size} rows</Select.Item>{/each}</Select.Group></Select.Content>
             </Select.Root>
             <span>of {table.getRowCount()} in total</span>

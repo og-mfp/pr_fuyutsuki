@@ -1,3 +1,7 @@
+<script module lang="ts">
+    export const layout = { breadcrumbs: [{ title: "UI component catalog", href: "/admin/ui" }, { title: "Shared Status Badge", href: "/admin/ui/shared-status-badge" }] };
+</script>
+
 <script lang="ts">
     import StatusBadge from '@/components/shared/StatusBadge.svelte';
     import Showcase from '@/components/features/ui/Showcase.svelte';
