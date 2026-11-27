@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\MaintenanceWindowController;
 use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\FirstTimeSetupController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Settings\SecurityChallengeController;
 use App\Services\DiagnosticEventService;
 use App\Services\InstallationService;
@@ -54,7 +55,8 @@ Route::get('security-challenges/report/{id}/{token}', [SecurityChallengeControll
 Route::post('security-challenges/report/{id}/{token}', [SecurityChallengeController::class, 'report'])->name('security-challenges.report');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'Dashboard')->name('dashboard');
+    Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::put('dashboard', [DashboardController::class, 'update'])->name('dashboard.update');
 
     $catalogJson = file_get_contents(resource_path('js/lib/ui-catalog.json'));
     if ($catalogJson === false) {

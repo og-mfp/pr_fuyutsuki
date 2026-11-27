@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Dashboard\WidgetRegistry;
 use App\Events\HighRiskAuthenticationDetected;
 use App\Listeners\AuditAuthentication;
 use App\Listeners\GuardRiskChallenge;
@@ -43,6 +44,13 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(SettingsService::class);
+        $this->app->singleton(WidgetRegistry::class, function () {
+            $widgets = new WidgetRegistry;
+            $widgets->register('account', 'Your account', 'Manage your profile and account settings.', fn (User $user) => true);
+            $widgets->register('administration', 'Administration', 'Access the tools available to your account.', fn (User $user) => $user->can('access-admin'));
+
+            return $widgets;
+        });
     }
 
     /**

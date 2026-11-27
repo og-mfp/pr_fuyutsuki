@@ -10,6 +10,7 @@ use App\Services\AdminAccessGuard;
 use App\Services\InstallationIntegrityService;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -517,9 +518,11 @@ class RoleBasedAccessTest extends TestCase
         $owner->groups()->attach($legacyOwner);
         $other->groups()->attach($legacyAdmin);
         DB::table('installation_metadata')->insert(['id' => 1, 'installed_at' => now()]);
+        Cache::put('app-settings:non-sensitive:v1', ['users.default_role' => 'std-user'], 60);
 
         $migration->up();
 
+        $this->assertFalse(Cache::has('app-settings:non-sensitive:v1'));
         $this->assertDatabaseHas('installation_metadata', ['id' => 1, 'owner_id' => $owner->id]);
         $this->assertTrue($owner->groups()->where('slug', 'owner')->exists());
         $this->assertTrue($owner->groups()->whereKey($legacyOwner->id)->exists());

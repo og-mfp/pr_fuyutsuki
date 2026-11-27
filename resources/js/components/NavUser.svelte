@@ -37,7 +37,7 @@
                     {/snippet}
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
-                    class="w-full min-w-0 rounded-lg"
+                    class="w-(--bits-dropdown-menu-anchor-width) min-w-56 rounded-lg"
                     side={sidebar.state === 'collapsed' && !sidebar.isMobile
                         ? 'left'
                         : 'top'}

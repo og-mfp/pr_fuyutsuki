@@ -284,6 +284,7 @@ test('pane navigation is independent and closing returns to the active pane', as
 test('sidebar navigation targets the active pane only while split view is open', async ({
     page,
 }) => {
+    await page.waitForLoadState('networkidle');
     await page.getByRole('button', { name: 'Open split view' }).click();
     await page.getByRole('combobox', { name: 'Window B' }).click();
     await expect(
@@ -303,6 +304,13 @@ test('sidebar navigation targets the active pane only while split view is open',
     await expect(
         page.locator('section[aria-label="Window B"]'),
     ).toHaveAttribute('aria-current', 'true');
+    if (
+        (await page
+            .getByRole('button', { name: 'RBAC', exact: true })
+            .getAttribute('aria-expanded')) === 'false'
+    ) {
+        await page.getByRole('button', { name: 'RBAC', exact: true }).click();
+    }
     await page.getByRole('link', { name: 'Users', exact: true }).click();
     await expect(page).toHaveURL(/dashboard/);
     await expect(page.locator('#workspace-pane-1')).toHaveAttribute(
@@ -322,6 +330,13 @@ test('sidebar navigation targets the active pane only while split view is open',
     );
 
     await page.getByRole('button', { name: 'Close split view' }).click();
+    if (
+        (await page
+            .getByRole('button', { name: 'RBAC', exact: true })
+            .getAttribute('aria-expanded')) === 'false'
+    ) {
+        await page.getByRole('button', { name: 'RBAC', exact: true }).click();
+    }
     await page.getByRole('link', { name: 'Users', exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/users$/);
 });

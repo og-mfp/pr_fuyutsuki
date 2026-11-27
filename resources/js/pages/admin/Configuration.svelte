@@ -47,6 +47,7 @@
     let values = $state<Record<string, Value>>({});
     let changed = $state(false);
     let discardDialogOpen = $state(false);
+    let saveDialogOpen = $state(false);
     let pendingCategory = $state<string | null>(null);
     let passwordDialogOpen = $state(false);
     let passwordConfirmedUntil = $state(0);
@@ -122,6 +123,17 @@
         if (pendingCategory) applyCategory(pendingCategory);
         pendingCategory = null;
     }
+    function confirmSave() {
+        if (
+            sensitive &&
+            (Number(settings?.authentication?.reauthentication_minutes) === 0 ||
+                Date.now() >= passwordConfirmedUntil)
+        ) {
+            passwordDialogOpen = true;
+            return;
+        }
+        (document.getElementById("configuration-form") as HTMLFormElement)?.requestSubmit();
+    }
     $effect(() => {
         if (!changed && settings) values = { ...settings[category] };
     });
@@ -148,6 +160,13 @@
         variant="destructive"
         bind:open={discardDialogOpen}
         onConfirm={discardChanges}
+    />
+    <ConfirmDialog
+        title="Save configuration changes?"
+        description="This will update the application configuration."
+        confirmLabel="Save changes"
+        bind:open={saveDialogOpen}
+        onConfirm={confirmSave}
     />
     <div class="flex flex-col gap-6 p-1">
         <Form
@@ -1273,25 +1292,8 @@
                     {/if}
                     {#if changed}<p class="text-sm">Unsaved changes</p>{/if}
                     <Button
-                        type={sensitive ? "button" : "submit"}
-                        onclick={sensitive
-                            ? () => {
-                                  if (
-                                      Number(
-                                          settings.authentication
-                                              .reauthentication_minutes,
-                                      ) === 0 ||
-                                      Date.now() >= passwordConfirmedUntil
-                                  )
-                                      passwordDialogOpen = true;
-                                  else
-                                      (
-                                          document.getElementById(
-                                              "configuration-form",
-                                          ) as HTMLFormElement
-                                      )?.requestSubmit();
-                              }
-                            : undefined}
+                        type="button"
+                        onclick={() => (saveDialogOpen = true)}
                         disabled={processing || !changed}
                         ><SaveIcon /> Save changes</Button
                     >

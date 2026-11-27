@@ -10,6 +10,7 @@ async function open(page: Page) {
         .fill('catalog-test-password');
     await page.getByRole('button', { name: 'Login', exact: true }).click();
     await expect(page).toHaveURL(/dashboard/);
+    await page.waitForLoadState('networkidle');
     await page.getByRole('button', { name: 'Open split view' }).click();
     for (const index of [0, 1]) {
         await expect(
@@ -99,6 +100,7 @@ test('mobile sidebar navigation works while split is suspended and windows resum
     await page
         .getByRole('button', { name: 'Toggle Sidebar', exact: true })
         .click();
+    await page.getByRole('button', { name: 'RBAC', exact: true }).click();
     await page.getByRole('link', { name: 'Groups', exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/groups$/);
     await expect(

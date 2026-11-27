@@ -5,15 +5,7 @@
     import NavFooter from '@/components/NavFooter.svelte';
     import NavMain from '@/components/NavMain.svelte';
     import NavUser from '@/components/NavUser.svelte';
-    import {
-        Sidebar,
-        SidebarContent,
-        SidebarFooter,
-        SidebarHeader,
-        SidebarMenu,
-        SidebarMenuButton,
-        SidebarMenuItem,
-    } from '@/components/ui/sidebar';
+    import * as Sidebar from '@/components/ui/sidebar';
     import { toUrl } from '@/lib/utils';
     import { dashboard } from '@/routes';
     import { appNavigation } from '@/lib/app-navigation';
@@ -25,17 +17,19 @@
     } = $props();
 
     const mainNavItems = $derived(appNavigation(page.props.auth.user));
+    const platformNavItems = $derived(mainNavItems.filter((item) => item.group !== 'system'));
+    const systemNavItems = $derived(mainNavItems.filter((item) => item.group === 'system'));
 
     const footerNavItems = [
         // Old footer
     ];
 </script>
 
-<Sidebar collapsible="icon" variant="inset">
-    <SidebarHeader>
-        <SidebarMenu>
-            <SidebarMenuItem>
-                <SidebarMenuButton size="lg">
+<Sidebar.Root collapsible="icon" variant="inset">
+    <Sidebar.Header>
+        <Sidebar.Menu>
+            <Sidebar.MenuItem>
+                <Sidebar.MenuButton size="lg">
                     {#snippet child({ props })}
                         <Link
                             {...props}
@@ -45,18 +39,31 @@
                             <AppLogo />
                         </Link>
                     {/snippet}
-                </SidebarMenuButton>
-            </SidebarMenuItem>
-        </SidebarMenu>
-    </SidebarHeader>
+                </Sidebar.MenuButton>
+            </Sidebar.MenuItem>
+        </Sidebar.Menu>
+    </Sidebar.Header>
 
-    <SidebarContent>
-        <NavMain items={mainNavItems} />
-    </SidebarContent>
+    <Sidebar.Content>
+        <Sidebar.Group class="px-2 py-0">
+            <Sidebar.GroupLabel>Platform</Sidebar.GroupLabel>
+            <Sidebar.GroupContent>
+                <NavMain items={platformNavItems} />
+            </Sidebar.GroupContent>
+        </Sidebar.Group>
+        {#if systemNavItems.length}
+            <Sidebar.Group class="px-2 py-0">
+                <Sidebar.GroupLabel>System</Sidebar.GroupLabel>
+                <Sidebar.GroupContent>
+                    <NavMain items={systemNavItems} />
+                </Sidebar.GroupContent>
+            </Sidebar.Group>
+        {/if}
+    </Sidebar.Content>
 
-    <SidebarFooter>
+    <Sidebar.Footer>
         <NavFooter items={footerNavItems} />
         <NavUser />
-    </SidebarFooter>
-</Sidebar>
+    </Sidebar.Footer>
+</Sidebar.Root>
 {@render children?.()}

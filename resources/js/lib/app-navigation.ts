@@ -16,19 +16,47 @@ export function appNavigation(user: User): NavItem[] {
             : []),
         ...(can(user.permissions, 'admin.access') &&
         can(user.permissions, 'users.view')
-            ? [{ title: 'Users', href: users(), icon: Users }]
+            ? [
+                  {
+                      title: 'Users',
+                      href: users(),
+                      icon: Users,
+                      group: 'rbac' as const,
+                  },
+              ]
             : []),
         ...(can(user.permissions, 'admin.access') &&
         can(user.permissions, 'groups.view')
-            ? [{ title: 'Groups', href: groups(), icon: Users }]
+            ? [
+                  {
+                      title: 'Groups',
+                      href: groups(),
+                      icon: Users,
+                      group: 'rbac' as const,
+                  },
+              ]
             : []),
         ...(can(user.permissions, 'admin.access') &&
         can(user.permissions, 'permissions.view')
-            ? [{ title: 'Permissions', href: permissions(), icon: Users }]
+            ? [
+                  {
+                      title: 'Permissions',
+                      href: permissions(),
+                      icon: Users,
+                      group: 'rbac' as const,
+                  },
+              ]
             : []),
         ...(can(user.permissions, 'admin.access') &&
         can(user.permissions, 'audit.view')
-            ? [{ title: 'Activity Logs', href: activityLogs(), icon: Users }]
+            ? [
+                  {
+                      title: 'Activity Logs',
+                      href: activityLogs(),
+                      icon: Users,
+                      group: 'rbac' as const,
+                  },
+              ]
             : []),
         ...(user.groups.includes('owner')
             ? [
@@ -36,11 +64,13 @@ export function appNavigation(user: User): NavItem[] {
                       title: 'Configuration',
                       href: '/admin/configuration',
                       icon: Users,
+                      group: 'system' as const,
                   },
                   {
                       title: 'System Health & Maintenance',
                       href: '/admin/maintenance',
                       icon: LayoutGrid,
+                      group: 'system' as const,
                   },
               ]
             : []),

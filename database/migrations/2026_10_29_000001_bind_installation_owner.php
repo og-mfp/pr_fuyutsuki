@@ -55,7 +55,11 @@ return new class extends Migration
         } else {
             $roleSetting->where('value', '"std-user"')->update(['value' => '"std-usr"']);
         }
-        Cache::forget('app-setting:users.default_role');
+        try {
+            Cache::forget('app-settings:non-sensitive:v1');
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
         DB::table('groups')->insertOrIgnore(['name' => 'Owner', 'slug' => 'owner', 'created_at' => now(), 'updated_at' => now()]);
         $ownerGroupId = DB::table('groups')->where('slug', 'owner')->value('id');
         if (Schema::hasTable('rbac_roles')) {

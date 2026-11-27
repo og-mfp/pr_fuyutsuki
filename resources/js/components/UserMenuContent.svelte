@@ -19,13 +19,6 @@
     }: {
         user: User;
     } = $props();
-
-    function handleLogout(propsOnClick?: () => void) {
-        return () => {
-            propsOnClick?.();
-            router.flushAll();
-        };
-    }
 </script>
 
 <DropdownMenuLabel class="p-0 font-normal">
@@ -38,10 +31,9 @@
     <DropdownMenuItem>
         {#snippet child({ props })}
             <Link
-                class={props.class as string}
+                {...props}
                 href={toUrl(edit())}
                 prefetch
-                onclick={props.onClick as (() => void) | undefined}
             >
                 <Settings class="mr-2 h-4 w-4" />
                 Settings
@@ -50,13 +42,12 @@
     </DropdownMenuItem>
 </DropdownMenuGroup>
 <DropdownMenuSeparator />
-<DropdownMenuItem>
+<DropdownMenuItem onSelect={() => router.flushAll()}>
     {#snippet child({ props })}
         <Link
-            class={props.class as string}
+            {...props}
             href={logout()}
             as="button"
-            onclick={handleLogout(props.onClick as (() => void) | undefined)}
             data-test="logout-button"
         >
             <LogOut class="mr-2 h-4 w-4" />

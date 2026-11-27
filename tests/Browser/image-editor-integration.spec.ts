@@ -59,6 +59,7 @@ test('edited branding images persist after submitting and reloading', async ({
 }) => {
     await login(page);
     await page.goto('/admin/configuration');
+    await page.getByLabel('Application name').fill('Browser saved configuration');
     await page.getByRole('button', { name: 'Edit logo' }).click();
     const dialog = page.getByRole('dialog', { name: 'Edit logo' });
     await dialog
@@ -82,9 +83,13 @@ test('edited branding images persist after submitting and reloading', async ({
             response.url().includes('/admin/configuration/general') &&
             response.request().method() === 'PUT',
     );
-    await page.getByRole('button', { name: 'Save changes' }).click();
+    await page.locator('#configuration-form').getByRole('button', { name: 'Save changes' }).click();
+    const confirmation = page.getByRole('alertdialog');
+    await expect(confirmation).toContainText('Save configuration changes?');
+    await confirmation.getByRole('button', { name: 'Save changes' }).click();
     expect((await response).status()).toBeLessThan(400);
     await page.reload();
+    await expect(page.getByLabel('Application name')).toHaveValue('Browser saved configuration');
     await expect(page.getByAltText('Preview of Logo').first()).toBeVisible();
     await expect(
         page.getByAltText('Preview of Authentication panel image').first(),

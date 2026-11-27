@@ -1,9 +1,9 @@
 <script lang="ts">
+    import { page } from '@inertiajs/svelte';
     import type { Snippet } from 'svelte';
-    import AppContent from '@/components/AppContent.svelte';
-    import AppShell from '@/components/AppShell.svelte';
     import AppSidebar from '@/components/AppSidebar.svelte';
     import AppSidebarHeader from '@/components/AppSidebarHeader.svelte';
+    import * as Sidebar from '@/components/ui/sidebar';
     import { Toaster } from '@/components/ui/sonner';
     import { themeState } from '@/lib/theme.svelte';
     const { resolvedAppearance } = themeState();
@@ -22,10 +22,9 @@
     } = $props();
 </script>
 
-<AppShell variant="sidebar">
+<Sidebar.Provider open={page.props.sidebarOpen} data-main-layout>
     <AppSidebar />
-    <AppContent
-        variant="sidebar"
+    <Sidebar.Inset
         class="min-w-0 overflow-x-clip bg-muted/30 {workspaceMode ? 'flex h-svh flex-col overflow-hidden' : ''}"
     >
         <AppSidebarHeader {breadcrumbs} actions={headerActions} />
@@ -35,6 +34,6 @@
         >
             {@render children?.()}
         </div>
-    </AppContent>
+    </Sidebar.Inset>
     <Toaster theme={resolvedAppearance()} richColors />
-</AppShell>
+</Sidebar.Provider>
