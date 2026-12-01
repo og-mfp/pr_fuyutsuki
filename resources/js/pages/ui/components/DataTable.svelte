@@ -17,6 +17,8 @@
         type ColumnDef,
     } from '@tanstack/svelte-table';
     import DataTable from '@/components/shared/DataTable.svelte';
+    import { Button } from '@/components/ui/button';
+    let actionCount = $state(0);
     type Row = { name: string; status: string };
     const features = tableFeatures({
         columnFilteringFeature,
@@ -42,6 +44,7 @@
         { name: 'Linus', status: 'Active' },
         { name: 'Margaret', status: 'Archived' },
         { name: 'Alan', status: 'Active' },
+        { name: '=1+1', status: 'Pending, "review"' },
     ];
     const table = createTable({
         features,
@@ -68,6 +71,8 @@
         type ColumnDef,
     } from '@tanstack/svelte-table';
     import DataTable from '@/components/shared/DataTable.svelte';
+    import { Button } from '@/components/ui/button';
+    let actionCount = $state(0);
     type Row = { name: string; status: string };
     const features = tableFeatures({
         columnFilteringFeature,
@@ -93,6 +98,7 @@
         { name: 'Linus', status: 'Active' },
         { name: 'Margaret', status: 'Archived' },
         { name: 'Alan', status: 'Active' },
+        { name: '=1+1', status: 'Pending, "review"' },
     ];
     const table = createTable({
         features,
@@ -108,7 +114,9 @@
     filterLabel="Filter names"
     filterPlaceholder="Search names"
     emptyMessage="No matching names."
+    exportCsv="names.csv"
 >
+    {#snippet actions()}<Button onclick={() => actionCount++}>Example action</Button>{/snippet}
     {#snippet header(header)}<FlexRender {header} />{/snippet}{#snippet cell(
         cell,
     )}{cell.getValue()}{/snippet}
@@ -126,9 +134,12 @@
         filterLabel="Filter names"
         filterPlaceholder="Search names"
         emptyMessage="No matching names."
+        exportCsv="names.csv"
     >
+        {#snippet actions()}<Button onclick={() => actionCount++}>Example action</Button>{/snippet}
         {#snippet header(header)}<FlexRender
                 {header}
             />{/snippet}{#snippet cell(cell)}{cell.getValue()}{/snippet}
     </DataTable>
+    <p role="status">Example action used {actionCount} times.</p>
 </Showcase>

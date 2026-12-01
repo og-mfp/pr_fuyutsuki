@@ -27,6 +27,19 @@ class ApplicationConfigurationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_default_favicon_uses_display_name_initials_and_custom_favicon_takes_precedence(): void
+    {
+        AppSetting::updateOrCreate(['key' => 'general.display_name'], ['value' => 'Carrefour Store']);
+        $response = $this->get('/setup')->assertOk();
+        preg_match('/id="app-favicon"[^>]*base64,([^\"]+)/', $response->getContent(), $matches);
+        $this->assertNotEmpty($matches[1] ?? null);
+        $this->assertStringContainsString('>CS</text>', base64_decode($matches[1]));
+
+        AppSetting::updateOrCreate(['key' => 'general.favicon'], ['value' => '/custom.ico']);
+        app()->forgetInstance(SettingsService::class);
+        $this->get('/setup')->assertOk()->assertSee('href="/custom.ico"', false);
+    }
+
     public function test_settings_bulk_load_once_and_reuse_values_within_a_request(): void
     {
         $queries = 0;

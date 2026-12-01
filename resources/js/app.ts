@@ -7,6 +7,30 @@ import type AppLayout from '@/layouts/AppLayout.svelte';
 import { localUrl, paneIndexFor } from '@/components/workspace/navigation';
 import { initializeFlashToast } from '@/lib/flash-toast';
 import { initializeTheme } from '@/lib/theme.svelte';
+import { getInitials } from '@/lib/initials';
+
+router.on('navigate', ({ detail: { page } }) => {
+    const icon = document.querySelector<HTMLLinkElement>('#app-favicon');
+    if (!icon) return;
+    const initials = getInitials(page.props.name) || 'F';
+    const text = initials.replace(
+        /[&<>"']/g,
+        (character) =>
+            ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&apos;',
+            })[character] ?? character,
+    );
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="8" fill="#18181b"/><text x="20" y="21" text-anchor="middle" dominant-baseline="central" fill="white" font-family="sans-serif" font-weight="700" font-size="${Array.from(initials).length > 1 ? 21 : 28}">${text}</text></svg>`;
+    const branding = page.props.branding as { favicon?: string } | undefined;
+    icon.href =
+        branding?.favicon ||
+        `data:image/svg+xml,${encodeURIComponent(svg)}`;
+    icon.removeAttribute('type');
+});
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 const embedded = typeof window !== 'undefined' && window.self !== window.top;

@@ -14,7 +14,7 @@
     } from "@tanstack/svelte-table";
     import AppHead from "@/components/AppHead.svelte";
     import InputError from "@/components/InputError.svelte";
-    import { Button } from "@/components/ui/button";
+    import { Button, buttonVariants } from "@/components/ui/button";
     import DataTable from "@/components/shared/DataTable.svelte";
     import PageHeader from "@/components/shared/PageHeader.svelte";
     import FormField from "@/components/shared/FormField.svelte";
@@ -164,7 +164,7 @@
             {#if cell.column.id === "actions"}<div
                     class="flex flex-wrap justify-end gap-2"
                 >
-                    <Link href={`/admin/groups/${group.id}`} class="inline-flex items-center rounded-md border px-3 text-sm">Details</Link>
+                    <Link href={`/admin/groups/${group.id}`} class={buttonVariants({ variant: "outline", size: "sm" })}>Details</Link>
                     {#if group.slug !== "owner" && can(abilities, "groups.update")}
                         <Dialog>
                             <DialogTrigger

@@ -14,6 +14,20 @@ async function login(page: Page) {
 
 test.beforeEach(async ({ page }) => login(page));
 
+test('users group filter can return to all groups', async ({ page }) => {
+    await page.goto('/admin/users');
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
+    await page.getByLabel('Group', { exact: true }).click();
+    await page.getByRole('option').filter({ hasNotText: 'All groups' }).first().click();
+    await page.getByRole('button', { name: 'Apply filters' }).click();
+    await expect(page).toHaveURL(/group_id=/);
+    await page.getByRole('button', { name: 'Filters, 1 active' }).click();
+    await page.getByLabel('Group', { exact: true }).click();
+    await page.getByRole('option', { name: 'All groups' }).click();
+    await page.getByRole('button', { name: 'Apply filters' }).click();
+    await expect(page).not.toHaveURL(/group_id=/);
+});
+
 test('security settings render before action-specific security confirmation', async ({
     page,
 }) => {

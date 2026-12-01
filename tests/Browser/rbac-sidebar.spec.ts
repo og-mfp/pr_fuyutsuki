@@ -21,6 +21,10 @@ test('RBAC expands with keyboard and highlights the current page', async ({
     await rbac.focus();
     await page.keyboard.press('Enter');
     await expect(rbac).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#rbac-navigation')).toHaveCSS(
+        'animation-name',
+        'collapsible-down',
+    );
     for (const name of ['Users', 'Groups', 'Permissions', 'Activity Logs']) {
         await expect(
             page.getByRole('link', { name, exact: true }),
@@ -32,19 +36,60 @@ test('RBAC expands with keyboard and highlights the current page', async ({
         page
             .locator('#rbac-navigation')
             .getByRole('link', { name: 'Users', exact: true }),
-    ).toHaveAttribute('data-active', 'true');
+    ).toHaveAttribute('aria-current', 'page');
 });
 
-test('collapsed desktop sidebar opens RBAC with keyboard', async ({ page }) => {
-    await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
-    const rbac = page.getByRole('button', { name: 'RBAC', exact: true });
-    await expect(rbac).toHaveAttribute('aria-expanded', 'false');
-    await rbac.focus();
-    await page.keyboard.press('Enter');
-    await expect(rbac).toHaveAttribute('aria-expanded', 'true');
+test('submenu respects reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.getByRole('button', { name: 'RBAC', exact: true }).click();
+    await expect(page.locator('#rbac-navigation')).toHaveCSS(
+        'animation-name',
+        'none',
+    );
     await expect(
         page.locator('#rbac-navigation').getByRole('link', { name: 'Groups' }),
     ).toBeVisible();
+});
+
+test('collapsed sidebar opens the RBAC popup with keyboard and navigates', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 900, height: 800 });
+    const sidebar = page.locator('[data-slot="sidebar"][data-state]');
+    await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
+    const rbac = page.getByRole('button', { name: 'RBAC', exact: true });
+    await expect(rbac).not.toHaveAttribute('data-active');
+    await rbac.hover();
+    await expect(
+        page.locator('[data-slot="tooltip-content"]').getByText('RBAC'),
+    ).toBeVisible();
+    await page.mouse.move(0, 0);
+    await rbac.focus();
+    await page.keyboard.press('Enter');
+    const menu = page.getByRole('menu');
+    await expect(rbac).toHaveAttribute('data-active', '');
+    await expect(menu.getByRole('menuitem', { name: 'Groups' })).toBeVisible();
+    await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(rbac).not.toHaveAttribute('data-active');
+    await expect(rbac).toBeFocused();
+    await rbac.click();
+    await menu.getByRole('menuitem', { name: 'Groups' }).click();
+    await expect(page).toHaveURL(/\/admin\/groups$/);
+    await rbac.click();
+    const current = menu.getByRole('menuitem', { name: 'Groups' });
+    const other = menu.getByRole('menuitem', { name: 'Users' });
+    await expect(current).toHaveAttribute('aria-current', 'page');
+    await expect(other).not.toHaveAttribute('aria-current');
+    await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+    const currentBackground = await current.evaluate(
+        (el) => getComputedStyle(el).backgroundColor,
+    );
+    const otherBackground = await other.evaluate(
+        (el) => getComputedStyle(el).backgroundColor,
+    );
+    expect(currentBackground).not.toBe(otherBackground);
 });
 
 test('mobile sidebar opens the submenu and navigates', async ({ page }) => {

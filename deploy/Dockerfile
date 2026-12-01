@@ -1,8 +1,8 @@
 FROM php:8.4-fpm-alpine AS php-base
 
-RUN apk add --no-cache icu-libs libpq libzip \
-    && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev libpq-dev libzip-dev \
-    && docker-php-ext-install -j"$(nproc)" intl opcache pdo_pgsql zip \
+RUN apk add --no-cache icu-libs libpq libzip libpng freetype libjpeg-turbo \
+    && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev libpq-dev libzip-dev libpng-dev freetype-dev libjpeg-turbo-dev \
+    && docker-php-ext-install -j"$(nproc)" intl opcache pdo_pgsql zip gd \
     && apk del .build-deps
 
 FROM php-base AS vendor

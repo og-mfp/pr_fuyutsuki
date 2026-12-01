@@ -20,7 +20,7 @@ import { Form, Link, page, router } from "@inertiajs/svelte";
     import AppHead from "@/components/AppHead.svelte";
     import InputError from "@/components/InputError.svelte";
     import PasswordInput from "@/components/PasswordInput.svelte";
-    import { Button } from "@/components/ui/button";
+    import { Button, buttonVariants } from "@/components/ui/button";
     import { Checkbox } from "@/components/ui/checkbox";
     import DataTable from "@/components/shared/DataTable.svelte";
     import FormField from "@/components/shared/FormField.svelte";
@@ -313,7 +313,7 @@ import { Form, Link, page, router } from "@inertiajs/svelte";
                 <div class="grid gap-3">
                 <div class="grid gap-1"><div class="flex items-center justify-between"><Label for="user-group-filter">Group</Label>{#if filters.group_id}<span class="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">Active</span>{/if}</div>
                     <Select.Root type="single" items={[{ value: "all", label: "All groups" }, ...groups.map((group) => ({ value: String(group.id), label: group.name }))]} bind:value={groupFilter}>
-                        <Select.Trigger id="user-group-filter" class="w-full"><Select.Value /></Select.Trigger><Select.Content><Select.Group>{#each groups as group (group.id)}<Select.Item value={String(group.id)} label={group.name}>{group.name}</Select.Item>{/each}</Select.Group></Select.Content>
+                        <Select.Trigger id="user-group-filter" class="w-full"><Select.Value /></Select.Trigger><Select.Content><Select.Group><Select.Item value="all">All groups</Select.Item>{#each groups as group (group.id)}<Select.Item value={String(group.id)} label={group.name}>{group.name}</Select.Item>{/each}</Select.Group></Select.Content>
                     </Select.Root>
                 </div>
                 <div class="grid gap-1"><div class="flex items-center justify-between"><Label for="user-frozen-filter">Account status</Label>{#if filters.frozen && filters.frozen !== "all"}<span class="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">Active</span>{/if}</div>
@@ -342,7 +342,7 @@ import { Form, Link, page, router } from "@inertiajs/svelte";
             {@const user = cell.row.original}
             {#if cell.column.id === "actions"}
                 <div class="flex justify-end gap-2">
-                    <Link href={`/admin/users/${user.id}`}><Button variant="outline" size="sm">Details</Button></Link>
+                    <Link href={`/admin/users/${user.id}`} class={buttonVariants({ variant: "outline", size: "sm" })}>Details</Link>
                     <DropdownMenu>
                         <DropdownMenuTrigger>
                             {#snippet child({ props })}

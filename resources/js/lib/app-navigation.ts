@@ -11,6 +11,9 @@ import type { User, NavItem } from '@/types';
 export function appNavigation(user: User): NavItem[] {
     return [
         { title: 'Dashboard', href: dashboard(), icon: LayoutGrid },
+        ...(can(user.permissions, 'finance.view')
+            ? [{ title: 'Finance', href: '/finance', icon: LayoutGrid }]
+            : []),
         ...(can(user.permissions, 'admin.access')
             ? [{ title: 'UI components', href: '/admin/ui', icon: LayoutGrid }]
             : []),

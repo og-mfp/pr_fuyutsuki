@@ -5,7 +5,8 @@
     import ArrowDownIcon from '@lucide/svelte/icons/arrow-down';
     import ArrowDownUpIcon from '@lucide/svelte/icons/arrow-down-up';
     import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
-    import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
+    import Columns3Icon from '@lucide/svelte/icons/columns-3';
+    import ListFilterIcon from '@lucide/svelte/icons/list-filter';
     import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
     import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
     import ChevronsLeftIcon from '@lucide/svelte/icons/chevrons-left';
@@ -47,6 +48,9 @@
         activeFilterCount = 0,
         server,
         filterControls: renderFilters,
+        actions: renderActions,
+        exportCsv,
+        exportLinks = [],
     }: {
         table: SvelteTable<TFeatures, TData>;
         emptyMessage: string;
@@ -74,6 +78,9 @@
             onSort: (column: string) => void;
         };
         filterControls?: Snippet;
+        actions?: Snippet;
+        exportCsv?: string;
+        exportLinks?: { label: string; href: string }[];
     } = $props();
     let searchText = $state('');
     let smallScreen = $state(false);
@@ -114,14 +121,33 @@
                 : [value],
         );
     };
+    function downloadCsv() {
+        const columns = ('getVisibleLeafColumns' in table ? table.getVisibleLeafColumns() : table.getAllLeafColumns()).filter((column) => column.accessorFn);
+        const rows = table.getPrePaginatedRowModel().rows;
+        const escape = (value: unknown) => {
+            let text = String(value ?? '');
+            if (/^[\s\u0000-\u001f]*[=+\-@\t\r]/.test(text)) text = `'${text}`;
+            return `"${text.replaceAll('"', '""')}"`;
+        };
+        const csv = [
+            columns.map((column) => escape(typeof column.columnDef.header === 'string' ? column.columnDef.header : column.id)).join(','),
+            ...rows.map((row) => columns.map((column) => escape(row.getValue(column.id))).join(',')),
+        ].join('\r\n');
+        const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = exportCsv ?? 'export.csv';
+        link.click();
+        URL.revokeObjectURL(url);
+    }
 </script>
 
-{#if filterColumn || renderFilters || 'getVisibleLeafColumns' in table}
-    <div class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-end gap-3">
+{#if filterColumn || renderFilters || renderActions || exportCsv || exportLinks.length || 'getVisibleLeafColumns' in table}
+    <div class="flex flex-wrap items-end gap-3">
         {#if filterColumn}
             {@const column = table.getColumn(filterColumn)}
             {#if server || (column && 'setFilterValue' in column && 'getFilterValue' in column)}
-                <div class="grid min-w-0 gap-1">
+                <div class="grid min-w-0 max-w-sm flex-1 basis-48 gap-1">
 
                     <Input
                         id={`${filterId}-${filterColumn}`}
@@ -142,11 +168,12 @@
                 </div>
             {/if}
         {/if}
+        <div class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-3">
         {#if renderFilters}
             {#if smallScreen}
                 <Drawer.Root>
                     <Drawer.Trigger>
-                        {#snippet child({ props })}<Button {...props} variant="outline" class="whitespace-nowrap">Filters {#if activeFilterCount > 0}<span class="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs text-primary-foreground" aria-hidden="true">{activeFilterCount}</span><span class="sr-only">{activeFilterCount} active filters</span>{/if}</Button>{/snippet}
+                        {#snippet child({ props })}<Button {...props} variant="outline" size={activeFilterCount > 0 ? 'default' : 'icon'} aria-label={activeFilterCount > 0 ? `Filters, ${activeFilterCount} active` : 'Filters'}><ListFilterIcon />{#if activeFilterCount > 0}<span class="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs text-primary-foreground" aria-hidden="true">{activeFilterCount}</span>{/if}</Button>{/snippet}
                     </Drawer.Trigger>
                     <Drawer.Content class="max-h-[85dvh] w-full overflow-y-auto">
                         <Drawer.Header><Drawer.Title>Filters</Drawer.Title></Drawer.Header>
@@ -156,7 +183,7 @@
             {:else}
                 <Popover.Root>
                     <Popover.Trigger>
-                        {#snippet child({ props })}<Button {...props} variant="outline" class="whitespace-nowrap">Filters {#if activeFilterCount > 0}<span class="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs text-primary-foreground" aria-hidden="true">{activeFilterCount}</span><span class="sr-only">{activeFilterCount} active filters</span>{/if}<ChevronDownIcon /></Button>{/snippet}
+                        {#snippet child({ props })}<Button {...props} variant="outline" size={activeFilterCount > 0 ? 'default' : 'icon'} aria-label={activeFilterCount > 0 ? `Filters, ${activeFilterCount} active` : 'Filters'}><ListFilterIcon />{#if activeFilterCount > 0}<span class="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs text-primary-foreground" aria-hidden="true">{activeFilterCount}</span>{/if}</Button>{/snippet}
                     </Popover.Trigger>
                     <Popover.Content align="end" class="w-[min(22rem,calc(100vw-2rem))]">
                         {@render renderFilters()}
@@ -164,15 +191,18 @@
                 </Popover.Root>
             {/if}
         {/if}
+        {#if exportCsv && !server}<Button variant="outline" onclick={downloadCsv}>Export CSV</Button>{/if}
+        {#each exportLinks as exportLink}<Button variant="outline" href={exportLink.href}>{exportLink.label}</Button>{/each}
         {#if 'getVisibleLeafColumns' in table}
         <DropdownMenu>
             <DropdownMenuTrigger>
                 {#snippet child({ props })}<Button
                         {...props}
                         variant="outline"
-                        class="whitespace-nowrap"
+                        size="icon"
+                        aria-label="Columns"
                     >
-                        Columns
+                        <Columns3Icon />
                     </Button>{/snippet}
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -194,6 +224,8 @@
             </DropdownMenuContent>
         </DropdownMenu>
         {/if}
+        {#if renderActions}{@render renderActions()}{/if}
+        </div>
     </div>
 {/if}
 <Card class="py-0">

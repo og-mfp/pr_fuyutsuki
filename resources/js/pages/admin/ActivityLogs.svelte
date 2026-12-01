@@ -67,8 +67,8 @@
             return activity
                 ? [...new Set([...Object.keys(activity.old), ...Object.keys(activity.new)])].map((field) => ({
                     field,
-                    before: JSON.stringify(activity.old[field] ?? '—'),
-                    after: JSON.stringify(activity.new[field] ?? '—'),
+                    before: Object.hasOwn(activity.old, field) ? JSON.stringify(activity.old[field]) : '—',
+                    after: Object.hasOwn(activity.new, field) ? JSON.stringify(activity.new[field]) : '—',
                 }))
                 : [];
         },
@@ -106,9 +106,9 @@
                 <div class="grid gap-1"><FormField id="audit-to" name="to" label="To" type="date" value={filters.to ?? ''} />{#if filters.to}<span class="text-xs text-muted-foreground">Active filter</span>{/if}</div>
                 <div class="grid gap-1"><FormField id="audit-actor" name="actor" label="Actor ID" type="number" min="1" value={filters.actor ?? ''} />{#if filters.actor}<span class="text-xs text-muted-foreground">Active filter</span>{/if}</div>
                 <div class="grid gap-1"><FormField id="audit-event" name="event" label="Event" value={filters.event ?? ''} />{#if filters.event}<span class="text-xs text-muted-foreground">Active filter</span>{/if}</div>
-                <div class="grid gap-1"><div class="flex items-center justify-between"><Label for="audit-category">Category</Label>{#if filters.category && filters.category !== 'all'}<span class="text-xs text-muted-foreground">Active</span>{/if}</div><input type="hidden" name="category" value={category === 'all' ? '' : category} /><Select.Root type="single" bind:value={category}><Select.Trigger id="audit-category" class="w-full"><Select.Value /></Select.Trigger><Select.Content><Select.Group><Select.Item value="all">All</Select.Item><Select.Item value="users">users</Select.Item><Select.Item value="security">security</Select.Item><Select.Item value="authorization">authorization</Select.Item><Select.Item value="system">system</Select.Item></Select.Group></Select.Content></Select.Root></div>
+                <div class="grid gap-1"><div class="flex items-center justify-between"><Label for="audit-category">Category</Label>{#if filters.category && filters.category !== 'all'}<span class="text-xs text-muted-foreground">Active</span>{/if}</div><input type="hidden" name="category" value={category === 'all' ? '' : category} /><Select.Root type="single" bind:value={category}><Select.Trigger id="audit-category" class="w-full"><Select.Value /></Select.Trigger><Select.Content><Select.Group><Select.Item value="all">All</Select.Item><Select.Item value="users">users</Select.Item><Select.Item value="security">security</Select.Item><Select.Item value="authorization">authorization</Select.Item><Select.Item value="system">system</Select.Item><Select.Item value="finance">finance</Select.Item></Select.Group></Select.Content></Select.Root></div>
                 <div class="grid gap-1"><div class="flex items-center justify-between"><Label for="audit-risk-level">Security severity</Label>{#if filters.risk_level && filters.risk_level !== 'all'}<span class="text-xs text-muted-foreground">Active</span>{/if}</div><input type="hidden" name="risk_level" value={riskLevel === 'all' ? '' : riskLevel} /><Select.Root type="single" bind:value={riskLevel}><Select.Trigger id="audit-risk-level" class="w-full"><Select.Value /></Select.Trigger><Select.Content><Select.Group><Select.Item value="all">All severities</Select.Item><Select.Item value="medium">Medium</Select.Item><Select.Item value="high">High</Select.Item></Select.Group></Select.Content></Select.Root></div>
-                <div class="grid gap-1"><div class="flex items-center justify-between"><Label for="audit-subject">Target type</Label>{#if filters.subject && filters.subject !== 'all'}<span class="text-xs text-muted-foreground">Active</span>{/if}</div><input type="hidden" name="subject" value={subject === 'all' ? '' : subject} /><Select.Root type="single" bind:value={subject}><Select.Trigger id="audit-subject" class="w-full"><Select.Value /></Select.Trigger><Select.Content><Select.Group><Select.Item value="all">All</Select.Item><Select.Item value="user">user</Select.Item><Select.Item value="group">group</Select.Item><Select.Item value="permission">permission</Select.Item></Select.Group></Select.Content></Select.Root></div>
+                <div class="grid gap-1"><div class="flex items-center justify-between"><Label for="audit-subject">Target type</Label>{#if filters.subject && filters.subject !== 'all'}<span class="text-xs text-muted-foreground">Active</span>{/if}</div><input type="hidden" name="subject" value={subject === 'all' ? '' : subject} /><Select.Root type="single" bind:value={subject}><Select.Trigger id="audit-subject" class="w-full"><Select.Value /></Select.Trigger><Select.Content><Select.Group><Select.Item value="all">All</Select.Item><Select.Item value="user">user</Select.Item><Select.Item value="group">group</Select.Item><Select.Item value="permission">permission</Select.Item><Select.Item value="finance">finance</Select.Item></Select.Group></Select.Content></Select.Root></div>
                 <div class="grid gap-1"><FormField id="audit-subject-id" name="subject_id" label="Target ID" type="number" min="1" value={filters.subject_id ?? ''} />{#if filters.subject_id}<span class="text-xs text-muted-foreground">Active filter</span>{/if}</div>
                 </div>
                 <div class="flex gap-2"><Button type="submit" disabled={loading}>Apply filters</Button><Button type="button" variant="outline" onclick={resetFilters}>Reset</Button></div>
@@ -120,12 +120,14 @@
             {:else}{cell.getValue()}{/if}
         {/snippet}
     </DataTable>
-    <Dialog bind:open={detailOpen}><DialogContent class="max-h-[85vh] overflow-hidden">
+    <Dialog bind:open={detailOpen}><DialogContent class="max-h-[85vh] overflow-hidden sm:max-w-3xl">
         <ScrollArea.Root viewportClass="max-h-[calc(85vh-2rem)]">
         {#if selected}
+            <div class="space-y-4 pr-2">
             <DialogTitle>Activity #{selected.id}</DialogTitle><DialogDescription>{selected.event} · {new Date(selected.timestamp).toLocaleString()}</DialogDescription>
             <dl class="grid grid-cols-2 gap-2 text-sm"><dt>Actor</dt><dd>{selected.actor?.name ?? 'System / unknown'}</dd><dt>Target</dt><dd>{selected.subject ? `${selected.subject} #${selected.subject_id}` : '—'}</dd><dt>Category</dt><dd>{selected.category}</dd><dt>IP</dt><dd>{selected.ip ?? '—'}</dd>{#if selected.risk_level}<dt>Risk</dt><dd>{selected.risk_level} · {selected.risk_score ?? 'score unavailable'}</dd><dt>Signals</dt><dd>{selected.risk_signals.join(', ') || '—'}</dd>{/if}</dl>
             <DataTable table={changeTable} emptyMessage="No field changes." />
+            </div>
         {/if}
         </ScrollArea.Root>
     </DialogContent></Dialog>

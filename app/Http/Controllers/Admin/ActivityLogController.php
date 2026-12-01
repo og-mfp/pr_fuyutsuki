@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Finance\Entry;
 use App\Http\Controllers\Controller;
 use App\Models\Group;
 use App\Models\Permission;
@@ -17,7 +18,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ActivityLogController extends Controller
 {
-    private const SUBJECTS = ['user' => User::class, 'group' => Group::class, 'permission' => Permission::class];
+    private const SUBJECTS = ['user' => User::class, 'group' => Group::class, 'permission' => Permission::class, 'finance' => Entry::class];
 
     /** @return array<string, mixed> */
     private function filters(Request $request): array
@@ -28,7 +29,7 @@ class ActivityLogController extends Controller
             'actor' => ['nullable', 'integer', 'min:1'],
             'event' => ['nullable', 'string', 'max:80', 'regex:/^[a-z.]+$/'],
             'risk_level' => ['nullable', Rule::in(['medium', 'high'])],
-            'category' => ['nullable', Rule::in(['users', 'security', 'authorization', 'system'])],
+            'category' => ['nullable', Rule::in(['users', 'security', 'authorization', 'system', 'finance'])],
             'subject' => ['nullable', Rule::in(array_keys(self::SUBJECTS))],
             'subject_id' => ['nullable', 'integer', 'min:1', 'required_with:subject'],
             'page' => ['nullable', 'integer', 'min:1'],
@@ -57,12 +58,13 @@ class ActivityLogController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function safe(Activity $activity): array
+    private function safe(Activity $activity, bool $canViewFinance): array
     {
         $props = $activity->properties;
         $allowed = match ($activity->subject_type) {
             User::class => ['name', 'email', 'email_verified_at', 'frozen_at'],
             Group::class, Permission::class => ['name', 'slug', 'description'],
+            Entry::class => $canViewFinance ? ['type', 'date', 'description', 'amount_cents'] : [],
             default => [],
         };
         $old = array_intersect_key((array) $props->get('old', []), array_flip($allowed));
@@ -78,7 +80,8 @@ class ActivityLogController extends Controller
             'actor' => $activity->causer instanceof User ? ['id' => $activity->causer->id, 'name' => $activity->causer->name] : null,
             'event' => $activity->event,
             'category' => $activity->log_name,
-            'subject' => array_search($activity->subject_type, self::SUBJECTS, true) ?: null,
+            'subject' => $activity->subject_type === Entry::class && ! $canViewFinance
+                ? null : (array_search($activity->subject_type, self::SUBJECTS, true) ?: null),
             'subject_id' => $activity->subject_id,
             'ip' => $activity->log_name === 'security' ? $props->get('ip') : null,
             'risk_level' => $activity->log_name === 'security' ? $props->get('level') : null,
@@ -93,9 +96,11 @@ class ActivityLogController extends Controller
     {
         Gate::authorize('audit.view');
         $filters = $this->filters($request);
-        return Inertia::render('admin/ActivityLogs', ['activities' => Inertia::defer(function () use ($filters) {
+        $canViewFinance = $request->user()->hasPermission('finance.view');
+
+        return Inertia::render('admin/ActivityLogs', ['activities' => Inertia::defer(function () use ($filters, $canViewFinance) {
             $activities = $this->query($filters)->paginate($filters['per_page'])->withQueryString();
-            $activities->through(fn (Activity $activity) => $this->safe($activity));
+            $activities->through(fn (Activity $activity) => $this->safe($activity, $canViewFinance));
 
             return $activities;
         }), 'filters' => $filters,
@@ -103,29 +108,30 @@ class ActivityLogController extends Controller
     }
 
     /** @return array<string, mixed> */
-    public function show(Activity $activity): array
+    public function show(Request $request, Activity $activity): array
     {
         Gate::authorize('audit.view');
         $activity->load('causer:id,name');
 
-        return $this->safe($activity);
+        return $this->safe($activity, $request->user()->hasPermission('finance.view'));
     }
 
     public function export(Request $request): StreamedResponse
     {
         Gate::authorize('audit.export');
         $query = $this->query($this->filters($request));
+        $canViewFinance = $request->user()->hasPermission('finance.view');
         $maxId = (clone $query)->max('id');
         $query->where('id', '<=', $maxId ?? 0);
 
-        return response()->streamDownload(function () use ($query) {
+        return response()->streamDownload(function () use ($query, $canViewFinance) {
             $output = fopen('php://output', 'w');
             if ($output === false) {
                 throw new \RuntimeException('Could not open CSV output.');
             }
             fputcsv($output, ['Timestamp', 'Actor ID', 'Actor', 'Event', 'Category', 'Subject', 'Subject ID', 'IP', 'Before', 'After']);
             foreach ($query->lazyByIdDesc(500, 'id', 'id') as $activity) {
-                $row = $this->safe($activity);
+                $row = $this->safe($activity, $canViewFinance);
                 $actor = $row['actor']['name'] ?? '';
                 if (preg_match('/^[=+@\-\t\r]/', $actor)) {
                     $actor = "'".$actor;

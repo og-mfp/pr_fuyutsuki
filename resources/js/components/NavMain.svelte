@@ -1,7 +1,8 @@
 <script lang="ts">
     import { Link } from '@inertiajs/svelte';
     import * as Collapsible from '@/components/ui/collapsible';
-    import ChevronDown from '@lucide/svelte/icons/chevron-down';
+    import * as DropdownMenu from '@/components/ui/dropdown-menu';
+    import ChevronRight from '@lucide/svelte/icons/chevron-right';
     import Users from '@lucide/svelte/icons/users';
     import {
         SidebarMenu,
@@ -26,6 +27,7 @@
         return url.currentUrl === path || url.currentUrl.startsWith(`${path}/`);
     }));
     let rbacOpen = $state(false);
+    let rbacMenuOpen = $state(false);
 
     $effect(() => {
         if (activeRbac) rbacOpen = true;
@@ -35,12 +37,6 @@
         if (!sidebar.isMobile && sidebar.state === 'collapsed') rbacOpen = false;
     });
 
-    function setRbacOpen(value: boolean) {
-        rbacOpen = value;
-        if (value && !sidebar.isMobile && sidebar.state === 'collapsed') {
-            sidebar.setOpen(true);
-        }
-    }
 </script>
 
 <SidebarMenu>
@@ -48,7 +44,31 @@
             {#if item.group === 'rbac'}
                 {#if item === rbacItems[0]}
                     <SidebarMenuItem class="py-1">
-                        <Collapsible.Root bind:open={() => rbacOpen, setRbacOpen} class="group/collapsible">
+                        {#if !sidebar.isMobile && sidebar.state === 'collapsed'}
+                            <DropdownMenu.Root bind:open={rbacMenuOpen}>
+                                <DropdownMenu.Trigger>
+                                    {#snippet child({ props })}
+                                        <SidebarMenuButton {...props} isActive={activeRbac || rbacMenuOpen} aria-label="RBAC" tooltipContent="RBAC">
+                                            <Users class="size-4 shrink-0" />
+                                            <span>RBAC</span>
+                                        </SidebarMenuButton>
+                                    {/snippet}
+                                </DropdownMenu.Trigger>
+                                <DropdownMenu.Content side="right" align="start" sideOffset={4}>
+                                    {#each rbacItems as entry (toUrl(entry.href))}
+                                        {@const active = url.currentUrl === toUrl(entry.href) || url.currentUrl.startsWith(`${toUrl(entry.href)}/`)}
+                                        <DropdownMenu.Item class="aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground">
+                                            {#snippet child({ props })}
+                                                <Link {...props} href={toUrl(entry.href)} aria-current={active ? 'page' : undefined}>
+                                                    {entry.title}
+                                                </Link>
+                                            {/snippet}
+                                        </DropdownMenu.Item>
+                                    {/each}
+                                </DropdownMenu.Content>
+                            </DropdownMenu.Root>
+                        {:else}
+                        <Collapsible.Root bind:open={rbacOpen} class="group/collapsible">
                             <Collapsible.Trigger>
                                 {#snippet child({ props })}
                                     <SidebarMenuButton
@@ -58,11 +78,11 @@
                                     >
                                         <Users class="size-4 shrink-0" />
                                         <span>RBAC</span>
-                                        <ChevronDown class="ml-auto size-4 transition-transform group-data-[state=open]/collapsible:rotate-180" />
+                                        <ChevronRight class="ml-auto size-4 transition-transform group-data-[state=open]/collapsible:rotate-90" />
                                     </SidebarMenuButton>
                                 {/snippet}
                             </Collapsible.Trigger>
-                            <Collapsible.Content id="rbac-navigation">
+                            <Collapsible.Content id="rbac-navigation" class="overflow-hidden motion-safe:data-[state=open]:animate-collapsible-down motion-safe:data-[state=closed]:animate-collapsible-up">
                                 <SidebarMenuSub>
                                     {#each rbacItems as entry (toUrl(entry.href))}
                                         {@const active = url.currentUrl === toUrl(entry.href) || url.currentUrl.startsWith(`${toUrl(entry.href)}/`)}
@@ -79,6 +99,7 @@
                                 </SidebarMenuSub>
                             </Collapsible.Content>
                         </Collapsible.Root>
+                        {/if}
                     </SidebarMenuItem>
                 {/if}
             {:else}

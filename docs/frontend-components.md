@@ -92,7 +92,7 @@ Import only icons used by the page so unrelated icons stay out of its bundle. Gi
 
 ## Reviewed registry differences
 
-The installed Bits UI 2 release emits `data-state` and `data-orientation` attributes. Keep the existing selector corrections for overlay transitions, switch state, separators, sliders, tabs (orientation and selected state) and toggle groups until upstream registry output matches those attributes. Keep the sidebar's presence-only `data-active` correction so inactive entries are not highlighted. Type-only corrections in Chart and Toggle preserve type checking; they do not change interactions.
+The installed Bits UI 2 release emits `data-state` and `data-orientation` attributes. Keep the existing selector corrections for overlay transitions, switch state, separators, sliders, tabs (orientation and selected state) and toggle groups until upstream registry output matches those attributes. Keep the sidebar's presence-only `data-active` correction so inactive entries are not highlighted, and disable pointer events on hidden collapsed group labels so they do not block menu buttons. Type-only corrections in Chart and Toggle preserve type checking; they do not change interactions.
 
 Calendar month/year controls, Button, Alert, Input, Input Group and Sonner have been restored from the official snapshot. Dialog content is official with the same Bits UI state-selector correction. Application layouts pass the existing theme's resolved appearance into Sonner; do not initialize a second global theme manager.
 

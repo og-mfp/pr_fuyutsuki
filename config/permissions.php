@@ -5,5 +5,6 @@ return [
     'users' => ['users.view', 'users.create', 'users.update', 'users.delete'],
     'groups' => ['groups.view', 'groups.create', 'groups.update', 'groups.delete'],
     'permissions' => ['permissions.view', 'permissions.assign'],
+    'finance' => ['finance.view', 'finance.create', 'finance.update', 'finance.delete', 'finance.export'],
     'audit' => ['audit.view', 'audit.export', 'audit.manage-retention'],
 ];

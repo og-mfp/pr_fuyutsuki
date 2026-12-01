@@ -18,6 +18,5 @@
 <svelte:head>
     <title>{fullTitle}</title>
     {#if branding?.description}<meta name="description" content={branding.description} />{/if}
-    {#if branding?.favicon}<link rel="icon" href={branding.favicon} />{/if}
     {@render children?.()}
 </svelte:head>

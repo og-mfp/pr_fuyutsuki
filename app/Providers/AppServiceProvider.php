@@ -87,6 +87,9 @@ class AppServiceProvider extends ServiceProvider
         });
         Gate::define('manage-system-settings', fn (User $user) => ! $user->frozen_at && app(AdminAccessGuard::class)->isOwner($user));
         Gate::define('access-admin', fn (User $user) => $user->hasPermission('admin.access'));
+        foreach (['view', 'create', 'update', 'delete', 'export'] as $action) {
+            Gate::define('finance.'.$action, fn (User $user) => $user->hasPermission('finance.'.$action));
+        }
         Gate::define('audit.view', fn (User $user) => $user->hasPermission('audit.view'));
         Gate::define('audit.export', fn (User $user) => $user->hasPermission('audit.export'));
         Gate::define('audit.manage-retention', fn (User $user) => $user->hasPermission('audit.manage-retention'));

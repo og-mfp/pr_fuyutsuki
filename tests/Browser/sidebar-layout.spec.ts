@@ -37,3 +37,31 @@ test('sidebar state persists after reload and responds to the keyboard shortcut'
         page.getByRole('button', { name: 'RBAC', exact: true }),
     ).toBeVisible();
 });
+
+test('sidebar adapts to desktop, tablet, and mobile widths', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/login');
+    await page
+        .getByLabel('Email', { exact: true })
+        .fill('catalog@example.test');
+    await page
+        .getByLabel('Password', { exact: true })
+        .fill('catalog-test-password');
+    await page.getByRole('button', { name: 'Login', exact: true }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+
+    const sidebar = page.locator('[data-slot="sidebar"][data-state]');
+    await expect(sidebar).toHaveAttribute('data-state', 'expanded');
+    await page.setViewportSize({ width: 900, height: 800 });
+    await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
+    await page.setViewportSize({ width: 700, height: 800 });
+    await expect(sidebar).toHaveCount(0);
+    await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+    await expect(
+        page.locator('[data-sidebar="sidebar"][data-mobile="true"]'),
+    ).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(sidebar).toHaveAttribute('data-state', 'expanded');
+});

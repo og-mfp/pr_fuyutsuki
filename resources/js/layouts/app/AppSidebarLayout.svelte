@@ -1,12 +1,19 @@
 <script lang="ts">
     import { page } from '@inertiajs/svelte';
     import type { Snippet } from 'svelte';
+    import { MediaQuery } from 'svelte/reactivity';
     import AppSidebar from '@/components/AppSidebar.svelte';
     import AppSidebarHeader from '@/components/AppSidebarHeader.svelte';
     import * as Sidebar from '@/components/ui/sidebar';
     import { Toaster } from '@/components/ui/sonner';
     import { themeState } from '@/lib/theme.svelte';
     const { resolvedAppearance } = themeState();
+    const compact = new MediaQuery('(min-width: 768px) and (max-width: 1023px)');
+    let sidebarOpen = $state(page.props.sidebarOpen);
+
+    $effect(() => {
+        sidebarOpen = compact.current ? false : page.props.sidebarOpen;
+    });
     import type { BreadcrumbItem } from '@/types';
 
     let {
@@ -22,7 +29,7 @@
     } = $props();
 </script>
 
-<Sidebar.Provider open={page.props.sidebarOpen} data-main-layout>
+<Sidebar.Provider bind:open={sidebarOpen} data-main-layout>
     <AppSidebar />
     <Sidebar.Inset
         class="min-w-0 overflow-x-clip bg-muted/30 {workspaceMode ? 'flex h-svh flex-col overflow-hidden' : ''}"

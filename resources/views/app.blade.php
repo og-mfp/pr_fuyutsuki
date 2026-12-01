@@ -8,6 +8,10 @@
             return app(\App\Services\SettingsRegistry::class)->definition($key)['default'];
         }
     };
+    $words = preg_split('/\s+/u', trim($setting('general.display_name')), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    $initials = mb_strtoupper(mb_substr($words[0] ?? 'F', 0, 1).(count($words) > 1 ? mb_substr(end($words), 0, 1) : ''));
+    $iconText = htmlspecialchars($initials, ENT_QUOTES | ENT_XML1, 'UTF-8');
+    $icon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="8" fill="#18181b"/><text x="20" y="21" text-anchor="middle" dominant-baseline="central" fill="white" font-family="sans-serif" font-weight="700" font-size="'.(mb_strlen($initials) > 1 ? 21 : 28).'">'.$iconText.'</text></svg>';
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-default-theme="{{ $setting('general.admin_theme') }}" @class(['dark' => ($appearance ?? $setting('general.admin_theme')) == 'dark'])>
@@ -31,11 +35,9 @@
         </script>
 
         @if ($setting('general.favicon'))
-            <link rel="icon" href="{{ $setting('general.favicon') }}">
+            <link id="app-favicon" rel="icon" href="{{ $setting('general.favicon') }}">
         @else
-        <link rel="icon" href="/favicon.ico" sizes="any">
-        <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+        <link id="app-favicon" rel="icon" href="data:image/svg+xml;base64,{{ base64_encode($icon) }}" type="image/svg+xml">
         @endif
 
         @fonts

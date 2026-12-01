@@ -222,6 +222,52 @@ test('table controls and preserved application pages render', async ({
     }
 });
 
+test('data table actions and CSV export use filtered rows across pages', async ({
+    page,
+}) => {
+    await page.goto('/admin/ui/data-table');
+    const action = page.getByRole('button', { name: 'Example action' });
+    const columns = page.getByRole('button', { name: 'Columns' });
+    const search = page.getByLabel('Filter names');
+    const toolbar = search.locator('..').locator('..');
+    await expect(columns).toHaveText('');
+    expect((await action.boundingBox())!.x).toBeGreaterThan(
+        (await columns.boundingBox())!.x,
+    );
+    for (const width of [1280, 375]) {
+        await page.setViewportSize({ width, height: 800 });
+        const toolbarBox = (await toolbar.boundingBox())!;
+        const searchBox = (await search.boundingBox())!;
+        const actionBox = (await action.boundingBox())!;
+        expect(Math.abs(searchBox.x - toolbarBox.x)).toBeLessThan(1);
+        expect(
+            Math.abs(
+                actionBox.x + actionBox.width - toolbarBox.x - toolbarBox.width,
+            ),
+        ).toBeLessThan(1);
+    }
+    await page.getByRole('button', { name: 'Example action' }).click();
+    await expect(page.getByRole('status')).toContainText(
+        'Example action used 1 times.',
+    );
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export CSV' }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe('names.csv');
+    const csv = readFileSync((await download.path())!, 'utf8');
+    expect(csv).toContain('"\'=1+1","Pending, ""review"""');
+    expect(csv).toContain('"Margaret","Archived"');
+    await page.getByLabel('Filter names').fill('Grace');
+    const filteredDownload = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export CSV' }).click();
+    const filteredCsv = readFileSync(
+        (await (await filteredDownload).path())!,
+        'utf8',
+    );
+    expect(filteredCsv).toContain('"Grace","Pending"');
+    expect(filteredCsv).not.toContain('Margaret');
+});
+
 test('tabs show the selected state and place horizontal content below the list', async ({
     page,
 }) => {

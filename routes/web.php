@@ -1,14 +1,15 @@
 <?php
 
 use App\Enums\InstallationStatus;
+use App\Finance\FinanceController;
 use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\ConfigurationController;
 use App\Http\Controllers\Admin\GroupController;
 use App\Http\Controllers\Admin\MaintenanceWindowController;
 use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\UserController;
-use App\Http\Controllers\FirstTimeSetupController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FirstTimeSetupController;
 use App\Http\Controllers\Settings\SecurityChallengeController;
 use App\Services\DiagnosticEventService;
 use App\Services\InstallationService;
@@ -55,6 +56,11 @@ Route::get('security-challenges/report/{id}/{token}', [SecurityChallengeControll
 Route::post('security-challenges/report/{id}/{token}', [SecurityChallengeController::class, 'report'])->name('security-challenges.report');
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('finance', [FinanceController::class, 'index'])->middleware('can:finance.view')->name('finance.index');
+    Route::post('finance', [FinanceController::class, 'store'])->middleware('can:finance.create')->name('finance.store');
+    Route::put('finance/{entry}', [FinanceController::class, 'update'])->middleware('can:finance.update')->name('finance.update');
+    Route::delete('finance/{entry}', [FinanceController::class, 'destroy'])->middleware('can:finance.delete')->name('finance.destroy');
+    Route::get('finance/export/{format}', [FinanceController::class, 'export'])->whereIn('format', ['pdf', 'xlsx'])->middleware(['can:finance.view', 'can:finance.export'])->name('finance.export');
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::put('dashboard', [DashboardController::class, 'update'])->name('dashboard.update');
 
