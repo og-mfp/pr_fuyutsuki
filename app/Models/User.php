@@ -36,13 +36,12 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'password', 'full_name', 'date_of_birth', 'address', 'primary_phone', 'secondary_phone', 'language', 'timezone', 'date_format', 'time_format', 'number_format', 'currency', 'currency_display'])]
+#[Fillable(['name', 'email', 'password', 'full_name', 'date_of_birth', 'address', 'primary_phone', 'secondary_phone', 'language', 'timezone', 'date_format', 'time_format'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     protected $attributes = [
         'language' => 'en', 'timezone' => 'UTC', 'date_format' => 'Y-m-d', 'time_format' => 'H:i',
-        'number_format' => '1,234.56', 'currency' => 'USD', 'currency_display' => 'symbol',
     ];
 
     /** @use HasFactory<UserFactory> */

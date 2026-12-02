@@ -41,7 +41,8 @@ test('RBAC expands with keyboard and highlights the current page', async ({
 
 test('submenu respects reduced motion', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.getByRole('button', { name: 'RBAC', exact: true }).click();
+    await page.getByRole('button', { name: 'RBAC', exact: true }).focus();
+    await page.keyboard.press('Enter');
     await expect(page.locator('#rbac-navigation')).toHaveCSS(
         'animation-name',
         'none',
@@ -123,8 +124,6 @@ for (const [permissions, expected] of [
             name: 'RBAC',
             exact: true,
         });
-        await expect(groupToggle).toHaveAttribute('aria-expanded', 'true');
-        await groupToggle.click();
         await expect(groupToggle).toHaveAttribute('aria-expanded', 'false');
         await page.route('**/dashboard', async (route) => {
             expect(route.request().headers()['x-inertia']).toBeTruthy();
@@ -160,3 +159,115 @@ for (const [permissions, expected] of [
         }
     });
 }
+
+test('the RBAC submenu card opens only when selected', async ({ page }) => {
+    const rbac = page.getByRole('button', { name: 'RBAC', exact: true });
+    await rbac.hover();
+    await expect(rbac).toHaveAttribute('aria-expanded', 'false');
+    await rbac.click();
+    await expect(rbac).toHaveAttribute('aria-expanded', 'true');
+    const card = rbac.locator('xpath=ancestor::*[@data-slot="collapsible"]');
+    await expect(card).toBeVisible();
+    await expect(card).toContainText('Users');
+    await expect(card).toHaveCSS(
+        'background-color',
+        await rbac.evaluate((element) => {
+            const probe = document.createElement('div');
+            probe.style.backgroundColor = 'var(--sidebar-accent)';
+            element.appendChild(probe);
+            const color = getComputedStyle(probe).backgroundColor;
+            probe.remove();
+            return color;
+        }),
+    );
+    await expect(page.locator('#rbac-navigation')).toHaveCSS(
+        'animation-name',
+        'collapsible-down',
+    );
+    await page.mouse.move(0, 0);
+    await expect(rbac).toHaveAttribute('aria-expanded', 'true');
+    const closing = await rbac.evaluate(async (element) => {
+        element.click();
+        await new Promise(requestAnimationFrame);
+        const card = element.closest('[data-slot="collapsible"]')!;
+        return {
+            background: getComputedStyle(card).backgroundColor,
+            animation: getComputedStyle(
+                card.querySelector('[data-slot="collapsible-content"]')!,
+            ).animationName,
+        };
+    });
+    expect(closing.background).not.toBe('rgba(0, 0, 0, 0)');
+    expect(closing.animation).toBe('collapsible-up');
+    await expect(rbac).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('active submenu contrasts with its card in light and dark themes', async ({
+    page,
+}) => {
+    const rbac = page.getByRole('button', { name: 'RBAC', exact: true });
+    await rbac.click();
+    await page
+        .locator('#rbac-navigation')
+        .getByRole('link', { name: 'Users' })
+        .click();
+    const active = page
+        .locator('#rbac-navigation')
+        .getByRole('link', { name: 'Users' });
+    const card = rbac.locator('xpath=ancestor::*[@data-slot="collapsible"]');
+    for (const dark of [false, true]) {
+        await page.evaluate(
+            (dark) => document.documentElement.classList.toggle('dark', dark),
+            dark,
+        );
+        const colors = await active.evaluate((element) => ({
+            item: getComputedStyle(element).backgroundColor,
+            card: getComputedStyle(
+                element.closest('[data-slot="collapsible"]')!,
+            ).backgroundColor,
+        }));
+        expect(colors.item).not.toBe(colors.card);
+        await expect(card).toBeVisible();
+    }
+});
+
+test('submenu hover contrasts with the expanded card in both themes', async ({
+    page,
+}) => {
+    const rbac = page.getByRole('button', { name: 'RBAC', exact: true });
+    await rbac.click();
+    const item = page
+        .locator('#rbac-navigation')
+        .getByRole('link', { name: 'Groups' });
+    for (const dark of [false, true]) {
+        await page.evaluate(
+            (dark) => document.documentElement.classList.toggle('dark', dark),
+            dark,
+        );
+        await item.hover();
+        const colors = await item.evaluate((element) => ({
+            item: getComputedStyle(element).backgroundColor,
+            card: getComputedStyle(
+                element.closest('[data-slot="collapsible"]')!,
+            ).backgroundColor,
+        }));
+        expect(colors.item).not.toBe(colors.card);
+    }
+});
+
+test('RBAC title is active when a child page is active', async ({ page }) => {
+    await page.goto('/admin/users');
+    const rbac = page.getByRole('button', { name: 'RBAC', exact: true });
+    await expect(rbac).toHaveAttribute('aria-expanded', 'false');
+    await expect(rbac).toHaveAttribute('data-active', '');
+    const card = rbac.locator('xpath=ancestor::*[@data-slot="collapsible"]');
+    await expect(card).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await rbac.click();
+    await expect(rbac).toHaveAttribute('aria-expanded', 'true');
+    await expect(
+        page.locator('#rbac-navigation').getByRole('link', { name: 'Users' }),
+    ).toHaveAttribute('aria-current', 'page');
+    await rbac.click();
+    await expect(rbac).toHaveAttribute('data-active', '');
+    await expect(card).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+});

@@ -19,11 +19,13 @@ import { Form, Link, router } from "@inertiajs/svelte";
     import AppHead from "@/components/AppHead.svelte";
     import InputError from "@/components/InputError.svelte";
     import DataTable from "@/components/shared/DataTable.svelte";
+    import DatePickerInput from "@/components/shared/DatePickerInput.svelte";
     import FormField from "@/components/shared/FormField.svelte";
     import PageHeader from "@/components/shared/PageHeader.svelte";
     import { Button, buttonVariants } from "@/components/ui/button";
     import * as Card from "@/components/ui/card";
     import * as Dialog from "@/components/ui/dialog";
+    import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
     import * as Field from "@/components/ui/field";
     import { Input } from "@/components/ui/input";
     import { Textarea } from "@/components/ui/textarea";
@@ -111,7 +113,7 @@ import { Form, Link, router } from "@inertiajs/svelte";
         },
         { accessorKey: "http_status", header: "Status" },
         { accessorKey: "summary", header: "Summary" },
-        { id: "details", header: "Action", enableHiding: false, enableSorting: false },
+        { id: "details", header: "Actions", enableHiding: false, enableSorting: false },
     ];
     const diagnosticTable = createTable({
         features: diagnosticFeatures,
@@ -132,9 +134,16 @@ import { Form, Link, router } from "@inertiajs/svelte";
     }
 
     function confirmCreate(form: HTMLFormElement) {
-        const start = form.elements.namedItem("scheduled_start_at") as HTMLInputElement;
-        const end = form.elements.namedItem("scheduled_end_at") as HTMLInputElement;
-        end.setCustomValidity(start.value && end.value && end.value <= start.value ? "Estimated completion must be after the scheduled start." : "");
+        const start = [...form.querySelectorAll<HTMLInputElement>('input[name="scheduled_start_at"]')].find((input) => input.value) ?? null;
+        const end = [...form.querySelectorAll<HTMLInputElement>('input[name="scheduled_end_at"]')].find((input) => input.value) ?? null;
+        const endField = document.getElementById("scheduled_end_at") as HTMLInputElement | null;
+        const orderError = "Estimated completion must be after the scheduled start.";
+        if (start?.value && end?.value && end.value <= start.value) {
+            endField?.setCustomValidity(orderError);
+            endField?.reportValidity();
+            return;
+        }
+        if (endField?.validationMessage === orderError) endField.setCustomValidity("");
         if (form.reportValidity()) createConfirmOpen = true;
     }
 </script>
@@ -142,7 +151,7 @@ import { Form, Link, router } from "@inertiajs/svelte";
 <AppHead title="System Health & Maintenance" />
 {#if windows}
 <main class="space-y-6 p-4 md:p-6">
-    <PageHeader title="System Health & Maintenance" description="Maintenance activation remains CLI-controlled.">{#snippet actions()}<Link href="/admin/configuration"><Button variant="outline">Configuration</Button></Link>{/snippet}</PageHeader>
+    <PageHeader title="System Health & Maintenance" description="Maintenance activation remains CLI-controlled.">{#snippet actions()}<Link href="/admin/configuration" class={buttonVariants({ variant: "outline" })}>Configuration</Link>{/snippet}</PageHeader>
     <Card.Root><Card.Header><Card.Title>System health check</Card.Title><Card.Description>Checks run when this page loads. Cache is read-only; queue workers are not monitored.</Card.Description></Card.Header><Card.Content class="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
         <p>Application: <strong>{health.application}</strong></p><p>Database: <strong>{health.database}</strong></p><p>Cache: <strong>{health.cache}</strong></p><p>Queue driver: <strong>{health.queue.driver}</strong></p><p>Queue backend: <strong>{health.queue.backend_status.replaceAll('_', ' ')}</strong></p><p>Queue worker: <strong>{health.queue.worker_status.replaceAll('_', ' ')}</strong></p><p>Installation owner: <strong>{health.installation_owner}</strong></p><p>Maintenance driver / store: <strong>{health.maintenance.driver} / {health.maintenance.store}</strong></p>
     </Card.Content></Card.Root>
@@ -182,9 +191,9 @@ import { Form, Link, router } from "@inertiajs/svelte";
     </Card.Content></Card.Root>
 
     <Card.Root><Card.Header><Card.Title>Recorded application errors</Card.Title><Card.Description>Latest 25 events. Technical logs remain restricted to server-side log access.</Card.Description></Card.Header><Card.Content>
-        <DataTable table={diagnosticTable} emptyMessage="No recorded errors." filterColumn="error_code" filterLabel="Search errors" filterPlaceholder="Code, summary, route, or reference">
+        <DataTable table={diagnosticTable} emptyMessage="No recorded errors." filterColumn="error_code" filterLabel="Search errors" filterPlaceholder="Code, summary, route, or reference" headClass={(id) => id === 'details' ? 'text-right' : ''} cellClass={(id) => id === 'details' ? 'text-right' : ''}>
             {#snippet cell(cell)}
-                {#if cell.column.id === "details"}<Button variant="outline" size="sm" onclick={() => { diagnosticSelected = cell.row.original; diagnosticOpen = true; }}>View details</Button>
+                {#if cell.column.id === "details"}<Button variant="outline" size="sm" onclick={() => { diagnosticSelected = cell.row.original; diagnosticOpen = true; }}>Details</Button>
                 {:else if cell.column.id === "error_code"}<span class="font-mono">{cell.getValue()}</span>
                 {:else}{cell.getValue()}{/if}
             {/snippet}
@@ -356,9 +365,9 @@ import { Form, Link, router } from "@inertiajs/svelte";
         </Dialog.Root>
     </section>
 
-    <Card.Root><Card.Header><Card.Title>Maintenance history</Card.Title></Card.Header><Card.Content class="space-y-4">
+    <Card.Root><Card.Header><Card.Title>Maintenance history</Card.Title></Card.Header><Card.Content>
         {#if windows}
-        <DataTable {table} emptyMessage="No maintenance windows found." filterColumn="title" filterLabel="Search schedules" filterPlaceholder="Title, type, reason, or status" server={{ currentPage: windows.current_page, lastPage: windows.last_page, perPage: windows.per_page, total: windows.total, search: filters.search, sort: filters.sort, direction: filters.direction, sortableColumns: ["id", "title", "reason", "schedule", "status", "reference"], onSearch: (search) => visit({ search, page: 1 }), onPageChange: (page) => visit({ page }), onPerPageChange: (per_page) => visit({ per_page, page: 1 }), onSort: (sort) => visit({ sort, direction: filters.sort === sort && filters.direction === "asc" ? "desc" : "asc", page: 1 })}} cellClass={(id) => id === 'title' ? 'font-medium' : id === 'reason' ? 'max-w-64 truncate' : ''} cellTitle={(cell) => cell.column.id === 'reason' ? String(cell.getValue()) : undefined}>
+        <DataTable {table} emptyMessage="No maintenance windows found." filterColumn="title" filterLabel="Search schedules" filterPlaceholder="Title, type, reason, or status" server={{ currentPage: windows.current_page, lastPage: windows.last_page, perPage: windows.per_page, total: windows.total, search: filters.search, sort: filters.sort, direction: filters.direction, sortableColumns: ["id", "title", "reason", "schedule", "status", "reference"], onSearch: (search) => visit({ search, page: 1 }), onPageChange: (page) => visit({ page }), onPerPageChange: (per_page) => visit({ per_page, page: 1 }), onSort: (sort) => visit({ sort, direction: filters.sort === sort && filters.direction === "asc" ? "desc" : "asc", page: 1 })}} headClass={(id) => id === 'actions' ? 'text-right' : ''} cellClass={(id) => id === 'title' ? 'font-medium' : id === 'reason' ? 'max-w-64 truncate' : id === 'actions' ? 'text-right' : ''} cellTitle={(cell) => cell.column.id === 'reason' ? String(cell.getValue()) : undefined}>
             {#snippet cell(cell)}
                 {@const row = cell.row.original}
                 {#if cell.column.id === 'id'}{row.id}
@@ -366,7 +375,13 @@ import { Form, Link, router } from "@inertiajs/svelte";
                 {:else if cell.column.id === 'schedule'}{row.scheduled_display}<br /><span class="text-muted-foreground">Actual: {row.actual_display}{#if row.recovery_display}<br />Recovery observed: {row.recovery_display}{/if}{#if row.closed_display}<br />Record closed: {row.closed_display}{/if}</span>
                 {:else if cell.column.id === 'created_by'}{row.creator?.name ?? 'CLI / deleted user'}<br /><span class="text-muted-foreground">Started: {row.starter?.name ?? row.started_by_operator ?? '—'} · Completed: {row.completer?.name ?? row.completed_by_operator ?? '—'}</span>
                 {:else if cell.column.id === 'actions'}
-                    <div class="flex gap-2"><Button variant="outline" size="sm" disabled={row.status !== 'scheduled'} onclick={() => open(row, 'edit')}>Edit</Button><Button variant="destructive" size="sm" disabled={row.status !== 'scheduled'} onclick={() => open(row, 'cancel')}>Cancel</Button></div>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger>{#snippet child({ props })}<Button {...props} variant="outline" size="sm" disabled={row.status !== 'scheduled'}>Actions</Button>{/snippet}</DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuItem onclick={() => open(row, 'edit')}>Edit</DropdownMenuItem>
+                            <DropdownMenuItem variant="destructive" onclick={() => open(row, 'cancel')}>Cancel</DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 {:else}{cell.getValue()}{/if}
             {/snippet}
         </DataTable>
@@ -460,8 +475,9 @@ import { Form, Link, router } from "@inertiajs/svelte";
                                 <Field.Field
                                     ><Field.Label for="edit-start"
                                         >Scheduled start</Field.Label
-                                    ><Input
+                                    ><DatePickerInput
                                         id="edit-start"
+                                        label="Scheduled start"
                                         type="datetime-local"
                                         name="scheduled_start_at"
                                         value={selectedWindow.start_local}
@@ -473,8 +489,9 @@ import { Form, Link, router } from "@inertiajs/svelte";
                                 <Field.Field
                                     ><Field.Label for="edit-end"
                                         >Estimated completion</Field.Label
-                                    ><Input
+                                    ><DatePickerInput
                                         id="edit-end"
+                                        label="Estimated completion"
                                         type="datetime-local"
                                         name="scheduled_end_at"
                                         value={selectedWindow.end_local}

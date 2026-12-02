@@ -24,6 +24,7 @@ class SettingsRegistry
                 'support_contact' => ['string', '', ['nullable', 'string', 'max:255']],
                 'default_landing_page' => ['string', 'welcome', ['required', Rule::in(['welcome', 'dashboard'])]],
                 'admin_theme' => ['string', 'system', ['required', Rule::in(['light', 'dark', 'system'])]],
+                'split_view_enabled' => ['boolean', true, ['required', 'boolean']],
             ],
             'authentication' => [
                 'mfa_enabled' => ['boolean', true, ['required', 'boolean']],
@@ -86,6 +87,10 @@ class SettingsRegistry
                 $this->register($category.'.'.$key, $category, $type, $default, $rules, in_array($category, ['authentication', 'users', 'security', 'health_maintenance', 'smtp'], true));
             }
         }
+        $this->register('finance_extension.enabled', 'finance_extension', 'boolean', true, ['required', 'boolean'], true);
+        $this->register('finance_extension.default_period', 'finance_extension', 'string', 'monthly', ['required', Rule::in(['weekly', 'monthly', 'yearly'])], true);
+        $this->register('finance_extension.number_format', 'finance_extension', 'string', '1,234.56', ['required', Rule::in(['1,234.56', '1.234,56', '1 234,56'])], true);
+        $this->register('finance_extension.currency', 'finance_extension', 'string', 'USD', ['required', 'regex:/^[A-Z]{3}$/'], true);
     }
 
     /** @param array<int, mixed> $rules */

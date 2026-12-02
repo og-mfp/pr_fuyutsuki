@@ -46,6 +46,11 @@ $user = User::factory()->create([
     'password' => Hash::make('catalog-test-password'),
 ]);
 $user->groups()->attach(Group::where('slug', 'owner')->firstOrFail());
+$standardUser = User::factory()->create([
+    'email' => 'split-user@example.test',
+    'password' => Hash::make('catalog-test-password'),
+]);
+$standardUser->groups()->attach(Group::where('slug', 'std-usr')->firstOrFail());
 DB::table('installation_metadata')->insert(['id' => 1, 'owner_id' => $user->id, 'installed_at' => now()]);
 passthru(PHP_BINARY.' -S 127.0.0.1:8765 -t public tests/Browser/router.php', $status);
 exit($status);

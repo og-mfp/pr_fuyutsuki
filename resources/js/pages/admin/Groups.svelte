@@ -25,6 +25,7 @@
         DialogTitle,
         DialogTrigger,
     } from "@/components/ui/dialog";
+    import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
     import { can } from "@/lib/can";
     import { Spinner } from "@/components/ui/spinner";
     import {
@@ -51,6 +52,9 @@
     }
     const abilities = $derived(page.props.auth.user.permissions);
     let createOpen = $state(false);
+    let editOpen = $state(false);
+    let deleteOpen = $state(false);
+    let selectedGroup = $state<Group | null>(null);
     const features = tableFeatures({
         columnVisibilityFeature,
         rowSortingFeature,
@@ -165,90 +169,55 @@
                     class="flex flex-wrap justify-end gap-2"
                 >
                     <Link href={`/admin/groups/${group.id}`} class={buttonVariants({ variant: "outline", size: "sm" })}>Details</Link>
-                    {#if group.slug !== "owner" && can(abilities, "groups.update")}
-                        <Dialog>
-                            <DialogTrigger
-                                >{#snippet child({ props })}<Button
-                                        {...props}
-                                        variant="outline"
-                                        size="sm">Edit</Button
-                                    >{/snippet}</DialogTrigger
-                            >
-                            <DialogContent class="sm:max-w-md">
-                                <DialogTitle>Edit {group.name}</DialogTitle>
-                                <Form
-                                    {...update.form(group.id)}
-                                    class="grid gap-5"
-                                >
-                                    {#snippet children({ errors, processing })}
-                                        <FormField
-                                            id="name-{group.id}"
-                                            name="name"
-                                            label="Name"
-                                            value={group.name}
-                                            required
-                                            error={errors.name}
-                                        />
-                                        <FormField
-                                            id="slug-{group.id}"
-                                            name="slug"
-                                            label="Slug"
-                                            value={group.slug}
-                                            readonly={group.slug === "std-usr"}
-                                            required
-                                            error={errors.slug}
-                                        />
-                                        <FormField
-                                            id="description-{group.id}"
-                                            name="description"
-                                            label="Description"
-                                            value={group.description ?? ""}
-                                            error={errors.description}
-                                        />
-                                        <DialogFooter>
-                                            <Button type="submit" disabled={processing}>Save</Button>
-                                        </DialogFooter>
-                                    {/snippet}
-                                </Form>
-                            </DialogContent>
-                        </Dialog>
-                    {/if}
-                    {#if can(abilities, "groups.delete") && !["owner", "std-usr"].includes(group.slug)}
-                        <Dialog>
-                            <DialogTrigger
-                                >{#snippet child({ props })}<Button
-                                        {...props}
-                                        variant="destructive"
-                                        size="sm">Delete</Button
-                                    >{/snippet}</DialogTrigger
-                            >
-                            <DialogContent>
-                                <DialogTitle>Delete {group.name}?</DialogTitle>
-                                <DialogDescription
-                                    >Users assigned to this group will lose its
-                                    permissions.</DialogDescription
-                                >
-                                <Form {...destroy.form(group.id)}
-                                    >{#snippet children({
-                                        errors,
-                                        processing,
-                                    })}<InputError
-                                            message={errors.groups}
-                                        /><Button
-                                            type="submit"
-                                            variant="destructive"
-                                            disabled={processing}
-                                            >Delete group</Button
-                                        >{/snippet}</Form
-                                >
-                            </DialogContent>
-                        </Dialog>
+                    {#if (group.slug !== "owner" && can(abilities, "groups.update")) || (can(abilities, "groups.delete") && !["owner", "std-usr"].includes(group.slug))}
+                        <DropdownMenu>
+                            <DropdownMenuTrigger>{#snippet child({ props })}<Button {...props} variant="outline" size="sm">Actions</Button>{/snippet}</DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                {#if group.slug !== "owner" && can(abilities, "groups.update")}
+                                    <DropdownMenuItem onclick={() => { selectedGroup = group; editOpen = true; }}>Edit</DropdownMenuItem>
+                                {/if}
+                                {#if can(abilities, "groups.delete") && !["owner", "std-usr"].includes(group.slug)}
+                                    <DropdownMenuItem variant="destructive" onclick={() => { selectedGroup = group; deleteOpen = true; }}>Delete</DropdownMenuItem>
+                                {/if}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                     {/if}
                 </div>
             {:else if cell.column.id === "slug"}<code>{group.slug}</code>
             {:else}{cell.getValue() ?? "—"}{/if}
         {/snippet}
     </DataTable>
+
+    <Dialog bind:open={editOpen}>
+        <DialogContent class="sm:max-w-md">
+            {#if selectedGroup}
+                {@const group = selectedGroup}
+                <DialogTitle>Edit {group.name}</DialogTitle>
+                <Form {...update.form(group.id)} class="grid gap-5" onSuccess={() => (editOpen = false)}>
+                    {#snippet children({ errors, processing })}
+                        <FormField id="name-{group.id}" name="name" label="Name" value={group.name} required error={errors.name} />
+                        <FormField id="slug-{group.id}" name="slug" label="Slug" value={group.slug} readonly={group.slug === "std-usr"} required error={errors.slug} />
+                        <FormField id="description-{group.id}" name="description" label="Description" value={group.description ?? ""} error={errors.description} />
+                        <DialogFooter><Button type="submit" disabled={processing}>Save</Button></DialogFooter>
+                    {/snippet}
+                </Form>
+            {/if}
+        </DialogContent>
+    </Dialog>
+    <Dialog bind:open={deleteOpen}>
+        <DialogContent>
+            {#if selectedGroup}
+                <DialogTitle>Delete {selectedGroup.name}?</DialogTitle>
+                <DialogDescription>Users assigned to this group will lose its permissions.</DialogDescription>
+                <Form {...destroy.form(selectedGroup.id)} onSuccess={() => (deleteOpen = false)}>
+                    {#snippet children({ errors, processing })}
+                        <InputError message={errors.groups} />
+                        <Button type="submit" variant="destructive" disabled={processing}>Delete group</Button>
+                    {/snippet}
+                </Form>
+            {/if}
+        </DialogContent>
+    </Dialog>
     {:else}
         <div class="flex min-h-56 items-center justify-center">
             <Spinner aria-label="Loading groups" class="size-7" />

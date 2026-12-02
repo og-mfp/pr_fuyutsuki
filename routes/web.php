@@ -4,6 +4,8 @@ use App\Enums\InstallationStatus;
 use App\Finance\FinanceController;
 use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\ConfigurationController;
+use App\Http\Controllers\Admin\ExtensionController;
+use App\Http\Middleware\EnsureFinanceEnabled;
 use App\Http\Controllers\Admin\GroupController;
 use App\Http\Controllers\Admin\MaintenanceWindowController;
 use App\Http\Controllers\Admin\PermissionController;
@@ -56,11 +58,13 @@ Route::get('security-challenges/report/{id}/{token}', [SecurityChallengeControll
 Route::post('security-challenges/report/{id}/{token}', [SecurityChallengeController::class, 'report'])->name('security-challenges.report');
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::middleware(EnsureFinanceEnabled::class)->group(function () {
     Route::get('finance', [FinanceController::class, 'index'])->middleware('can:finance.view')->name('finance.index');
     Route::post('finance', [FinanceController::class, 'store'])->middleware('can:finance.create')->name('finance.store');
     Route::put('finance/{entry}', [FinanceController::class, 'update'])->middleware('can:finance.update')->name('finance.update');
     Route::delete('finance/{entry}', [FinanceController::class, 'destroy'])->middleware('can:finance.delete')->name('finance.destroy');
     Route::get('finance/export/{format}', [FinanceController::class, 'export'])->whereIn('format', ['pdf', 'xlsx'])->middleware(['can:finance.view', 'can:finance.export'])->name('finance.export');
+    });
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::put('dashboard', [DashboardController::class, 'update'])->name('dashboard.update');
 
@@ -101,6 +105,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         })->name('ui.error-preview');
         // REMOVE BEFORE PRODUCTION // End UI error simulation route.
         Route::inertia('/', 'admin/Index')->name('index');
+        Route::get('extensions', [ExtensionController::class, 'index'])->middleware('can:manage-system-settings')->name('extensions.index');
+        Route::put('extensions/finance', [ExtensionController::class, 'update'])->middleware(['can:manage-system-settings', 'throttle:6,1'])->name('extensions.finance.update');
         Route::get('configuration', [ConfigurationController::class, 'index'])->middleware('can:manage-system-settings')->name('configuration.index');
         Route::put('configuration/{category}', [ConfigurationController::class, 'update'])->middleware(['can:manage-system-settings', 'throttle:6,1'])->name('configuration.update');
         Route::get('maintenance', [MaintenanceWindowController::class, 'index'])->middleware('can:manage-system-settings')->name('maintenance.index');

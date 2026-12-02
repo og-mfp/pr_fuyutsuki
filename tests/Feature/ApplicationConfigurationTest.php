@@ -220,6 +220,21 @@ class ApplicationConfigurationTest extends TestCase
         $this->assertSame('Fuyutsuki', $settings->get('general.display_name'));
     }
 
+    public function test_split_view_setting_defaults_to_enabled_and_is_shared_after_update(): void
+    {
+        $settings = app(SettingsService::class);
+        $this->assertTrue($settings->get('general.split_view_enabled'));
+        $this->actingAs($this->installationOwner());
+        $this->put(route('admin.configuration.update', 'general'), ['split_view_enabled' => 'invalid'])
+            ->assertSessionHasErrors('split_view_enabled');
+        $this->put(route('admin.configuration.update', 'general'), ['split_view_enabled' => '0'])
+            ->assertSessionHasNoErrors();
+        $this->get('/dashboard')->assertInertia(fn ($page) => $page->where('branding.split_view_enabled', false));
+        $this->put(route('admin.configuration.update', 'general'), ['split_view_enabled' => '1'])
+            ->assertSessionHasNoErrors();
+        $this->get('/dashboard')->assertInertia(fn ($page) => $page->where('branding.split_view_enabled', true));
+    }
+
     public function test_login_panel_settings_are_validated_and_shared_with_guests(): void
     {
         $settings = app(SettingsService::class);
@@ -297,8 +312,7 @@ class ApplicationConfigurationTest extends TestCase
 
         $this->patch(route('localization.update'), [
             'language' => 'id', 'timezone' => 'Asia/Jakarta', 'date_format' => 'd/m/Y',
-            'time_format' => 'H:i', 'number_format' => '1.234,56', 'currency' => 'IDR',
-            'currency_display' => 'code',
+            'time_format' => 'H:i',
         ])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('Asia/Jakarta', $user->fresh()->timezone);
         $other = User::factory()->create();

@@ -18,7 +18,7 @@ const events = Array.from({ length: 13 }, (_, index) => ({
     occured_at: `2026-11-${String(20 - index).padStart(2, '0')} 12:00 UTC`,
 }));
 
-async function openMaintenance(page: Page) {
+async function openMaintenance(page: Page, withWindows = false) {
     // The fixture server can coexist with a developer's Vite server and public/hot.
     // Force the existing production manifest assets without touching either server or files.
     const manifest = JSON.parse(
@@ -68,7 +68,36 @@ async function openMaintenance(page: Page) {
             data.props.diagnosticEvents = events;
             injected++;
         }
-        if ('windows' in data.props) deferred++;
+        if ('windows' in data.props) {
+            deferred++;
+            if (withWindows)
+                data.props.windows = {
+                    data: [
+                        {
+                            id: 1,
+                            title: 'Scheduled test',
+                            type: 'planned',
+                            reason: 'Test',
+                            scheduled_display: 'Tomorrow',
+                            actual_display: '—',
+                            status: 'scheduled',
+                        },
+                        {
+                            id: 2,
+                            title: 'Completed test',
+                            type: 'planned',
+                            reason: 'Test',
+                            scheduled_display: 'Yesterday',
+                            actual_display: 'Yesterday',
+                            status: 'completed',
+                        },
+                    ],
+                    current_page: 1,
+                    last_page: 1,
+                    per_page: 25,
+                    total: 2,
+                };
+        }
         return route.fulfill({ response, json: data });
     });
     await page
@@ -86,6 +115,159 @@ async function openMaintenance(page: Page) {
         0,
     );
 }
+
+test('maintenance actions open dialogs only for scheduled windows', async ({
+    page,
+}) => {
+    await openMaintenance(page, true);
+    const scheduled = page
+        .getByRole('row')
+        .filter({ hasText: 'Scheduled test' });
+    const completed = page
+        .getByRole('row')
+        .filter({ hasText: 'Completed test' });
+    for (const [title, label] of [
+        ['Recorded application errors', 'Search errors'],
+        ['Maintenance history', 'Search schedules'],
+    ]) {
+        const card = page
+            .locator('[data-slot="card"]')
+            .filter({ hasText: title });
+        const search = await card.getByLabel(label).boundingBox();
+        const table = await card.locator('table').boundingBox();
+        const pagination = await card.getByLabel('Rows per page').boundingBox();
+        expect(table!.y - (search!.y + search!.height)).toBeGreaterThanOrEqual(
+            16,
+        );
+        expect(
+            pagination!.y - (table!.y + table!.height),
+        ).toBeGreaterThanOrEqual(16);
+    }
+    await expect(
+        completed.getByRole('button', { name: 'Actions' }),
+    ).toBeDisabled();
+    await scheduled.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
+    await expect(
+        page.getByRole('dialog', { name: 'Edit Scheduled test' }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await scheduled.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'Cancel' }).click();
+    await expect(
+        page.getByRole('dialog', { name: 'Cancel Scheduled test?' }),
+    ).toBeVisible();
+});
+
+test('maintenance date and time pickers preserve values through create and edit validation', async ({
+    page,
+}) => {
+    await openMaintenance(page);
+    await page.goto('/settings/localization');
+    await page.getByLabel('Language').click();
+    await page.getByRole('option', { name: 'Bahasa Indonesia' }).click();
+    await page.getByLabel('Date format').click();
+    await page.getByRole('option', { name: 'DD/MM/YYYY' }).click();
+    await page.getByLabel('Time format').click();
+    await page.getByRole('option', { name: '12-hour (AM & PM)' }).click();
+    await page.getByRole('button', { name: 'Save localization' }).click();
+    await page.goto('/admin/maintenance');
+    await page.getByRole('button', { name: 'Schedule maintenance' }).click();
+
+    const start = page.getByLabel('Scheduled start', { exact: true });
+    const end = page.getByLabel('Estimated completion', { exact: true });
+    await start.fill('');
+    await start.pressSequentially('02/01/2030');
+    const startTime = page.getByLabel('Scheduled start time');
+    await start.fill('03/99/2030');
+    await startTime.pressSequentially('10:30 AM');
+    await expect(startTime).toHaveValue('10:30 AM');
+    await expect(start).toHaveValue('03/99/2030');
+    await expect(start).toHaveJSProperty(
+        'validationMessage',
+        'Enter a valid date in the displayed format.',
+    );
+    await start.fill('02/01/2030');
+    await page
+        .getByRole('button', { name: 'Open date picker for Scheduled start' })
+        .click();
+    await page.getByRole('button', { name: 'Kamis, 3 Januari 2030' }).click();
+    await expect(start).toHaveValue('03/01/2030');
+    await expect(
+        page.locator('input[type="hidden"][name="scheduled_start_at"]'),
+    ).toHaveValue('2030-01-03T10:30');
+
+    await end.fill('02/01/2030');
+    await page.getByLabel('Estimated completion time').fill('09:30 AM');
+    await page
+        .getByLabel('Title', { exact: true })
+        .fill('Date picker schedule');
+    await page
+        .getByLabel('Internal reason', { exact: true })
+        .fill('Verify date and time fields');
+    await page
+        .getByLabel('Public announcement', { exact: true })
+        .fill('Planned maintenance');
+    await expect(
+        page.locator('input[type="hidden"][name="scheduled_start_at"]'),
+    ).toHaveValue('2030-01-03T10:30');
+    await expect(
+        page.locator('input[type="hidden"][name="scheduled_end_at"]'),
+    ).toHaveValue('2030-01-02T09:30');
+    await page.getByRole('button', { name: 'Schedule', exact: true }).click();
+    await expect
+        .poll(() =>
+            end.evaluate((input: HTMLInputElement) => input.validationMessage),
+        )
+        .toContain('Estimated completion must be after');
+    await expect(
+        page.getByRole('dialog', { name: 'Confirm schedule' }),
+    ).toHaveCount(0);
+    await expect
+        .poll(() =>
+            end.evaluate((input: HTMLInputElement) => input.validationMessage),
+        )
+        .toContain('Estimated completion must be after');
+
+    await end.fill('04/01/2030');
+    await page.getByLabel('Estimated completion time').fill('11:30 AM');
+    await page.getByRole('button', { name: 'Schedule', exact: true }).click();
+    await page
+        .getByLabel('Confirm current password', { exact: true })
+        .fill('catalog-test-password');
+    await page.getByRole('button', { name: 'Confirm schedule' }).click();
+
+    const row = page
+        .getByRole('row')
+        .filter({ hasText: 'Date picker schedule' });
+    await expect(row).toBeVisible();
+    await row.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
+    const editStart = page.getByLabel('Scheduled start', { exact: true });
+    const editEnd = page.getByLabel('Estimated completion', { exact: true });
+    await expect(editStart).toHaveValue('03/01/2030');
+    await expect(page.getByLabel('Scheduled start time')).toHaveValue(
+        '10:30 AM',
+    );
+    await page
+        .getByRole('button', { name: 'Open date picker for Scheduled start' })
+        .click();
+    await page.getByRole('button', { name: 'Jumat, 4 Januari 2030' }).click();
+    await expect(editStart).toHaveValue('04/01/2030');
+    await expect(editEnd).toHaveValue('04/01/2030');
+    await expect(
+        page.locator('input[type="hidden"][name="scheduled_end_at"]'),
+    ).toHaveValue('2030-01-04T11:30');
+    await editEnd.fill('05/01/2030');
+    await page.getByLabel('Estimated completion time').fill('11:30 AM');
+    await page
+        .getByLabel('Confirm current password', { exact: true })
+        .fill('catalog-test-password');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(
+        page.getByRole('dialog', { name: 'Edit Date picker schedule' }),
+    ).toBeHidden();
+});
 
 function diagnostics(page: Page) {
     return page
@@ -131,7 +313,7 @@ test('diagnostic details stay scrollable and reachable in a short mobile viewpor
     await page.setViewportSize({ width: 320, height: 480 });
     await openMaintenance(page);
     const trigger = diagnostics(page)
-        .getByRole('button', { name: 'View details' })
+        .getByRole('button', { name: 'Details' })
         .first();
     await trigger.click();
     const dialog = page.getByRole('dialog', {
@@ -169,7 +351,7 @@ test('short mobile dialog allows scrolling to the last detail and Close', async 
     await page.setViewportSize({ width: 320, height: 480 });
     await openMaintenance(page);
     const trigger = diagnostics(page)
-        .getByRole('button', { name: 'View details' })
+        .getByRole('button', { name: 'Details' })
         .nth(1);
     await trigger.click();
     const dialog = page.getByRole('dialog', {
@@ -195,7 +377,7 @@ test('Escape closes diagnostic details and restores focus to its invoking button
 }) => {
     await openMaintenance(page);
     const trigger = diagnostics(page)
-        .getByRole('button', { name: 'View details' })
+        .getByRole('button', { name: 'Details' })
         .first();
     await trigger.focus();
     await page.keyboard.press('Enter');

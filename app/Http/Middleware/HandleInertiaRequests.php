@@ -61,6 +61,7 @@ class HandleInertiaRequests extends Middleware
                 'health_maintenance.announcement_lead_hours',
                 'users.registration_mode',
                 'authentication.authentication_lockdown',
+                'finance_extension.enabled',
             ]);
             $lead = (int) $sharedSettings['health_maintenance.announcement_lead_hours'];
             $announcements = MaintenanceWindow::where('status', 'scheduled')->where('published', true)
@@ -70,11 +71,13 @@ class HandleInertiaRequests extends Middleware
             $branding = $general;
             $canRegister = $sharedSettings['users.registration_mode'] === 'public'
                 && ! $sharedSettings['authentication.authentication_lockdown'];
+            $financeEnabled = $sharedSettings['finance_extension.enabled'];
         } catch (Throwable) {
             $announcements = collect();
             $name = config('app.name');
             $branding = [];
             $canRegister = false;
+            $financeEnabled = false;
         }
 
         return [
@@ -92,11 +95,12 @@ class HandleInertiaRequests extends Middleware
                     'name' => $user->name,
                     'email' => $user->email,
                     'avatar' => $user->avatar_path ? route('profile.avatar.show') : null,
-                    'localization' => $user->only(['language', 'timezone', 'date_format', 'time_format', 'number_format', 'currency', 'currency_display']),
+                    'localization' => $user->only(['language', 'timezone', 'date_format', 'time_format']),
                     'email_verified_at' => $user->email_verified_at,
                     'two_factor_enabled' => (bool) $user->two_factor_confirmed_at,
                     'groups' => $user->groups()->pluck('slug'),
                     'permissions' => $user->permissionSlugs(),
+                    'finance_enabled' => $financeEnabled,
                 ] : null,
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',

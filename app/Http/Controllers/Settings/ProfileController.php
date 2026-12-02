@@ -14,7 +14,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -42,7 +41,7 @@ class ProfileController extends Controller
     public function editLocalization(Request $request): Response
     {
         return Inertia::render('settings/Localization', [
-            'localization' => Inertia::defer(fn () => $request->user()->only(['language', 'timezone', 'date_format', 'time_format', 'number_format', 'currency', 'currency_display'])),
+            'localization' => Inertia::defer(fn () => $request->user()->only(['language', 'timezone', 'date_format', 'time_format'])),
             'timezones' => \DateTimeZone::listIdentifiers(),
         ]);
     }
@@ -54,9 +53,6 @@ class ProfileController extends Controller
             'timezone' => ['required', 'timezone'],
             'date_format' => ['required', 'in:Y-m-d,d/m/Y,m/d/Y'],
             'time_format' => ['required', 'in:H:i,h:i A'],
-            'number_format' => ['required', Rule::in(['1,234.56', '1.234,56', '1 234,56'])],
-            'currency' => ['required', 'string', 'size:3', 'alpha', 'uppercase'],
-            'currency_display' => ['required', 'in:symbol,code'],
         ]));
 
         return to_route('localization.edit');

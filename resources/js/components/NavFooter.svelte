@@ -1,4 +1,5 @@
 <script lang="ts">
+    import SidebarMenuLabel from '@/components/SidebarMenuLabel.svelte';
     import {
         SidebarGroup,
         SidebarGroupContent,
@@ -37,7 +38,7 @@
                                 {#if item.icon}
                                     <item.icon class="size-4 shrink-0" />
                                 {/if}
-                                <span>{item.title}</span>
+                                <SidebarMenuLabel title={item.title} />
                             </a>
                         {/snippet}
                     </SidebarMenuButton>

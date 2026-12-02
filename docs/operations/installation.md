@@ -21,7 +21,7 @@ After installation, the application verifies database ownership metadata and a p
 
 ## APP_KEY lifecycle
 
-`composer setup` only prepares dependencies, a local `.env` when absent, and frontend assets. It never generates `APP_KEY` or runs migrations. For a verified fresh local environment, run these deliberate commands:
+`composer setup` prepares dependencies, a local `.env` when absent, the public storage link, and frontend assets. It never generates `APP_KEY` or runs migrations. For a verified fresh local environment, run these deliberate commands:
 
 ```sh
 php artisan key:generate
@@ -36,6 +36,7 @@ CI uses the disposable `APP_KEY` in `phpunit.xml`. Staging and production must r
 - Use PostgreSQL with a dedicated least-privileged application role. Keep database access private to the application network and configure persistent backups.
 - Run `composer install --no-dev --optimize-autoloader`, install frontend dependencies from the lockfile, and build assets during the release/image build. Never copy development dependencies or build secrets into a public image.
 - Run `php artisan migrate --force` as an explicit release step before exposing first-time setup. Do not run schema migrations on every web request or independently on every replica.
+- For non-container deployments using local attachment storage, run `php artisan storage:link` and verify the web server can read `storage/app/public`. The container entrypoint creates the link automatically.
 - Ensure the application user can write only the required Laravel `storage/` and `bootstrap/cache/` paths. Keep private uploads and `storage/app/private` outside the web root; publish only intended public assets.
 - Terminate TLS at a trusted proxy, configure `TRUSTED_PROXIES` with only the actual proxy IPs/CIDRs (leave it unset for direct exposure), and ensure the proxy forwards HTTPS metadata correctly. Never use `*` or trust arbitrary client-supplied forwarded headers. Verify `request()->ip()` reports the actual client address.
 - Configure a durable session/cache/queue strategy appropriate to the replica count. Run queue workers and the Laravel scheduler as supervised processes; restart workers after each deployment.

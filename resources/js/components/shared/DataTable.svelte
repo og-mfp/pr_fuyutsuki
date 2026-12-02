@@ -142,6 +142,7 @@
     }
 </script>
 
+<div class="min-w-0 space-y-4">
 {#if filterColumn || renderFilters || renderActions || exportCsv || exportLinks.length || 'getVisibleLeafColumns' in table}
     <div class="flex flex-wrap items-end gap-3">
         {#if filterColumn}
@@ -346,3 +347,4 @@
         </div>
     </div>
 {/if}
+</div>

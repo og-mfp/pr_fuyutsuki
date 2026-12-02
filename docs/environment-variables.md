@@ -409,7 +409,7 @@ Use platform-managed credentials or workload identity where supported.
 
 The application must have sufficient bucket permissions for its upload, retrieval, and deletion operations.
 
-Public branding images may require public-read access or a CDN configuration. Keep private attachments in private storage and deliver them through authorized application endpoints.
+Public branding images may require public-read access or a CDN configuration. For cross-origin branding URLs, configure the bucket or CDN to allow GET requests from the application origin so the image editor can load them. Keep private attachments in private storage and deliver them through authorized application endpoints.
 
 ## 11. Mail configuration
 

@@ -31,6 +31,34 @@ async function noHorizontalOverflow(page: Page) {
 
 test.beforeEach(async ({ page }) => login(page));
 
+test('user dates follow the viewer localization settings', async ({ page }) => {
+    const url = await detailUrl(page);
+    const auth = await page.evaluate(
+        () => window.history.state.page.props.auth,
+    );
+    auth.user.localization.date_format = 'd/m/Y';
+    auth.user.localization.timezone = 'Asia/Jakarta';
+    await page.route('**/admin/users/*', async (route) => {
+        const response = await route.fetch();
+        if (!route.request().headers()['x-inertia'])
+            return route.fulfill({ response });
+        const data = await response.json();
+        if (data.props.user) {
+            data.props.user.date_of_birth = '1990-05-12T00:00:00.000000Z';
+            data.props.user.created_at = '2026-01-02T23:30:00.000000Z';
+            data.props.auth = auth;
+        }
+        await route.fulfill({ response, json: data });
+    });
+    await page.goto(url);
+    await expect(page.getByRole('region', { name: 'Profile' })).toContainText(
+        '12/05/1990',
+    );
+    await expect(page.getByRole('region', { name: 'Account' })).toContainText(
+        '03/01/2026',
+    );
+});
+
 test('user detail has distinct accessible cards and a single native back link', async ({
     page,
 }) => {

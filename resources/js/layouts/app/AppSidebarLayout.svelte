@@ -6,6 +6,7 @@
     import AppSidebarHeader from '@/components/AppSidebarHeader.svelte';
     import * as Sidebar from '@/components/ui/sidebar';
     import { Toaster } from '@/components/ui/sonner';
+    import ScrollToTop from '@/components/shared/ScrollToTop.svelte';
     import { themeState } from '@/lib/theme.svelte';
     const { resolvedAppearance } = themeState();
     const compact = new MediaQuery('(min-width: 768px) and (max-width: 1023px)');
@@ -42,5 +43,6 @@
             {@render children?.()}
         </div>
     </Sidebar.Inset>
+    <ScrollToTop />
     <Toaster theme={resolvedAppearance()} richColors />
 </Sidebar.Provider>

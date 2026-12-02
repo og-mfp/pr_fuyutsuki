@@ -27,6 +27,8 @@
     const dashboardPath = '/dashboard';
     const storageKey = 'ovenoz.workspace-split';
     let splitMode = $state(false);
+    let paneDisabled = $state(false);
+    const splitEnabled = $derived((page.props.branding as { split_view_enabled?: boolean } | undefined)?.split_view_enabled === true && !paneDisabled);
     let wideScreen = $state(false);
     let closingSplit = $state(false);
     let activePane = $state<0 | 1>(0);
@@ -80,7 +82,7 @@
         try {
             const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
             if (saved && typeof saved === 'object') {
-                splitMode = saved.enabled === true;
+                splitMode = splitEnabled && saved.enabled === true;
                 activePane = saved.activePane === 1 ? 1 : 0;
                 if (saved.order?.[0] === 1 && saved.order?.[1] === 0) paneOrder = [1, 0];
                 for (const index of [0, 1] as const) {
@@ -133,10 +135,20 @@
                 return;
             }
             if (!allowedPath(event.data.path)) return;
+            if (event.data.splitViewEnabled === false) {
+                paneDisabled = true;
+                splitMode = false;
+                router.visit(event.data.path, { replace: true, onFinish: () => (paneDisabled = false) });
+                return;
+            }
             commitNavigation(paneIndex, event.data.path, typeof event.data.title === 'string' ? event.data.title : titleFor(event.data.path));
         }
         window.addEventListener('message', onPaneNavigation);
         return () => window.removeEventListener('message', onPaneNavigation);
+    });
+
+    $effect(() => {
+        if (!splitEnabled) splitMode = false;
     });
 
     $effect(() => {
@@ -155,6 +167,7 @@
     });
 
     function openSplit() {
+        if (!splitEnabled) return;
         frameLoading = [true, true];
         visitLoading = [false, false];
         const path = window.location.pathname + window.location.search + window.location.hash;
@@ -243,15 +256,15 @@
     }
 </script>
 
-<AppLayout breadcrumbs={breadcrumbs} workspaceMode={splitMode && wideScreen}>
+<AppLayout breadcrumbs={breadcrumbs} workspaceMode={splitEnabled && splitMode && wideScreen}>
     {#snippet headerActions()}
-        {#if splitMode && wideScreen}
+        {#if splitEnabled && splitMode && wideScreen}
             <Button variant="outline" size="sm" onclick={closeSplit} disabled={closingSplit}>Close split view <Badge variant="secondary">ALPHA</Badge></Button>
-        {:else}
+        {:else if splitEnabled}
             <Button variant="outline" size="sm" onclick={openSplit} class="hidden lg:inline-flex">Open split view <Badge variant="secondary">ALPHA</Badge></Button>
         {/if}
     {/snippet}
-    {#if splitMode && wideScreen}
+    {#if splitEnabled && splitMode && wideScreen}
         <div
             data-slot="workspace-main"
             role="region"

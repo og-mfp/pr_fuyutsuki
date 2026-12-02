@@ -47,6 +47,7 @@
         "setup": [
             "composer install",
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
+            "@php artisan storage:link",
             "pnpm install --frozen-lockfile",
             "pnpm run build"
         ],

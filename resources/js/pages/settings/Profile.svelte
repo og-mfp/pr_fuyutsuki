@@ -35,6 +35,8 @@
     const personalInformation = $derived(page.props.personalInformation);
     let passwordDialogOpen = $state(false);
     let avatarDialogOpen = $state(false);
+    let avatarInput = $state<HTMLInputElement>();
+    let selectedAvatar = $state<File>();
     let challenge = $state<{ authorize: (action: string, payload?: Record<string, string>, target?: string) => Promise<boolean> }>();
     let profileForm = $state<{ submit: () => void }>();
 
@@ -65,6 +67,15 @@
             onError: (errors) => reject(new Error(errors.avatar ?? 'The avatar could not be uploaded.')),
         }));
     }
+
+    function selectAvatar(event: Event) {
+        const input = event.currentTarget as HTMLInputElement;
+        const file = input.files?.[0];
+        input.value = '';
+        if (!file) return;
+        selectedAvatar = file;
+        avatarDialogOpen = true;
+    }
 </script>
 
 <AppHead title="Profile settings" />
@@ -85,16 +96,15 @@
             <AvatarFallback class="text-lg font-semibold">{getInitials(user.name)}</AvatarFallback>
         </Avatar>
         <div class="flex flex-wrap gap-2">
+            <input bind:this={avatarInput} type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" aria-label="Choose profile image" onchange={selectAvatar} />
+            <Button type="button" onclick={() => avatarInput?.click()}>{user.avatar ? 'Change image' : 'Upload image'}</Button>
             <Dialog.Root bind:open={avatarDialogOpen}>
-                <Dialog.Trigger>
-                    {#snippet child({ props })}<Button {...props} type="button">{user.avatar ? 'Change image' : 'Upload image'}</Button>{/snippet}
-                </Dialog.Trigger>
                 <Dialog.Content class="max-h-[90vh] overflow-y-auto">
                     <Dialog.Header>
                         <Dialog.Title>Profile image</Dialog.Title>
-                        <Dialog.Description>Choose and crop a JPEG, PNG, or WebP image. Maximum 2 MB and 1024 × 1024 pixels.</Dialog.Description>
+                        <Dialog.Description>Crop a JPEG, PNG, or WebP image. Maximum 2 MB and 1024 × 1024 pixels.</Dialog.Description>
                     </Dialog.Header>
-                    <AvatarEditor onSave={uploadAvatar} />
+                    {#if selectedAvatar}<AvatarEditor image={selectedAvatar} onSave={uploadAvatar} onCancel={() => avatarDialogOpen = false} />{/if}
                 </Dialog.Content>
             </Dialog.Root>
             {#if user.avatar}

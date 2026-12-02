@@ -8,7 +8,7 @@
 </script>
 
 <script lang="ts">
-    import { Link } from "@inertiajs/svelte";
+    import { Link, page } from "@inertiajs/svelte";
     import AppHead from "@/components/AppHead.svelte";
     import PageHeader from "@/components/shared/PageHeader.svelte";
     import StatusBadge from "@/components/shared/StatusBadge.svelte";
@@ -18,12 +18,14 @@
     import * as Empty from "@/components/ui/empty";
     import { Spinner } from "@/components/ui/spinner";
     import usersRoutes from "@/routes/admin/users";
+    import { formatDate } from "@/lib/date-format";
 
     type Permission = { id: number; name: string; slug: string };
     type Role = { id: number; name: string; slug: string; permissions: Permission[] };
     type Group = { id: number; name: string; slug: string; roles: Role[] };
     type UserInfo = { id: number; name: string; email: string; email_verified_at: string | null; frozen_at: string | null; created_at: string; full_name: string | null; date_of_birth: string | null; primary_phone: string | null; secondary_phone: string | null };
     let { user, groups, permissionSlugs, trustedDeviceCount }: { user?: UserInfo; groups?: Group[]; permissionSlugs?: string[]; trustedDeviceCount?: number } = $props();
+    const localization = $derived(page.props.auth.user.localization as { date_format: string; timezone: string });
 </script>
 
 <AppHead title={user ? `User: ${user.name}` : "User details"} />
@@ -57,7 +59,7 @@
                             </div>
                             <div class="flex min-w-0 flex-col gap-1">
                                 <dt class="text-muted-foreground">Created</dt>
-                                <dd>{user.created_at}</dd>
+                                <dd>{formatDate(new Date(user.created_at).toLocaleDateString('en-CA', { timeZone: localization.timezone }), localization.date_format)}</dd>
                             </div>
                             <div class="flex min-w-0 flex-col gap-1">
                                 <dt class="text-muted-foreground">Trusted devices</dt>
@@ -82,7 +84,7 @@
                             </div>
                             <div class="flex min-w-0 flex-col gap-1">
                                 <dt class="text-muted-foreground">Date of birth</dt>
-                                <dd>{user.date_of_birth || "Not provided"}</dd>
+                                <dd>{user.date_of_birth ? formatDate(user.date_of_birth.slice(0, 10), localization.date_format) : "Not provided"}</dd>
                             </div>
                             <div class="flex min-w-0 flex-col gap-1">
                                 <dt class="text-muted-foreground">Primary phone</dt>

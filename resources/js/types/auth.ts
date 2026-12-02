@@ -7,6 +7,7 @@ export type User = {
     email_verified_at: string | null;
     groups: string[];
     permissions: string[];
+    finance_enabled: boolean;
     created_at?: string;
     updated_at?: string;
     [key: string]: unknown;

@@ -18,7 +18,11 @@ test('users group filter can return to all groups', async ({ page }) => {
     await page.goto('/admin/users');
     await page.getByRole('button', { name: 'Filters', exact: true }).click();
     await page.getByLabel('Group', { exact: true }).click();
-    await page.getByRole('option').filter({ hasNotText: 'All groups' }).first().click();
+    await page
+        .getByRole('option')
+        .filter({ hasNotText: 'All groups' })
+        .first()
+        .click();
     await page.getByRole('button', { name: 'Apply filters' }).click();
     await expect(page).toHaveURL(/group_id=/);
     await page.getByRole('button', { name: 'Filters, 1 active' }).click();
@@ -26,6 +30,25 @@ test('users group filter can return to all groups', async ({ page }) => {
     await page.getByRole('option', { name: 'All groups' }).click();
     await page.getByRole('button', { name: 'Apply filters' }).click();
     await expect(page).not.toHaveURL(/group_id=/);
+});
+
+test('group actions open their confirmation dialogs', async ({ page }) => {
+    await page.goto('/admin/groups');
+    await page.getByRole('button', { name: 'Create group' }).click();
+    await page.getByLabel('Name', { exact: true }).fill('Actions test');
+    await page.getByLabel('Slug', { exact: true }).fill('actions-test');
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+
+    const row = page.getByRole('row').filter({ hasText: 'actions-test' });
+    await row.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
+    await expect(page.getByRole('dialog')).toContainText('Edit Actions test');
+    await page.keyboard.press('Escape');
+    await row.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    await expect(page.getByRole('dialog')).toContainText(
+        'Delete Actions test?',
+    );
 });
 
 test('security settings render before action-specific security confirmation', async ({
@@ -78,12 +101,12 @@ test('unfreeze requires confirmation and stays open when RBAC denies it', async 
 
     const row = page.getByRole('row').filter({ hasText: email });
     await expect(row).toBeVisible();
-    await row.getByRole('button', { name: 'Action' }).click();
+    await row.getByRole('button', { name: 'Actions' }).click();
     await page.getByRole('menuitem', { name: 'Freeze' }).click();
     await page.getByRole('button', { name: 'Freeze account' }).click();
     await expect(page.getByText('Account frozen.')).toBeVisible();
 
-    await row.getByRole('button', { name: 'Action' }).click();
+    await row.getByRole('button', { name: 'Actions' }).click();
     await page.getByRole('menuitem', { name: 'Unfreeze' }).click();
     await expect(
         page.getByRole('heading', { name: 'Unfreeze Unfreeze test?' }),
@@ -91,7 +114,7 @@ test('unfreeze requires confirmation and stays open when RBAC denies it', async 
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(row.getByText('Frozen')).toBeVisible();
 
-    await row.getByRole('button', { name: 'Action' }).click();
+    await row.getByRole('button', { name: 'Actions' }).click();
     await page.getByRole('menuitem', { name: 'Unfreeze' }).click();
     await page.route('**/admin/users/*/freeze**', (route) =>
         route.fulfill({

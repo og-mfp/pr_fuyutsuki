@@ -8,6 +8,9 @@ if [ "${APP_ENV:-production}" = "production" ]; then
     [ "${DB_CONNECTION:-pgsql}" = "pgsql" ] || { echo 'Production deployment requires PostgreSQL' >&2; exit 1; }
 fi
 
-mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs storage/app/private bootstrap/cache
+mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs storage/app/private storage/app/public bootstrap/cache
+if [ ! -e public/storage ] && [ ! -L public/storage ]; then
+    ln -s ../storage/app/public public/storage
+fi
 chown -R app:app storage bootstrap/cache
 exec "$@"

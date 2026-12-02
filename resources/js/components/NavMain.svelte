@@ -1,4 +1,5 @@
 <script lang="ts">
+    import SidebarMenuLabel from '@/components/SidebarMenuLabel.svelte';
     import { Link } from '@inertiajs/svelte';
     import * as Collapsible from '@/components/ui/collapsible';
     import * as DropdownMenu from '@/components/ui/dropdown-menu';
@@ -17,7 +18,7 @@
     import { toUrl } from '@/lib/utils';
     import type { NavItem } from '@/types';
 
-    let { items = [] }: { items: NavItem[] } = $props();
+    let { items = [], followActiveChild = false }: { items: NavItem[]; followActiveChild?: boolean } = $props();
 
     const url = currentUrlState();
     const sidebar = useSidebar();
@@ -28,10 +29,6 @@
     }));
     let rbacOpen = $state(false);
     let rbacMenuOpen = $state(false);
-
-    $effect(() => {
-        if (activeRbac) rbacOpen = true;
-    });
 
     $effect(() => {
         if (!sidebar.isMobile && sidebar.state === 'collapsed') rbacOpen = false;
@@ -48,7 +45,7 @@
                             <DropdownMenu.Root bind:open={rbacMenuOpen}>
                                 <DropdownMenu.Trigger>
                                     {#snippet child({ props })}
-                                        <SidebarMenuButton {...props} isActive={activeRbac || rbacMenuOpen} aria-label="RBAC" tooltipContent="RBAC">
+                                        <SidebarMenuButton {...props} isActive={(followActiveChild && activeRbac) || rbacMenuOpen} aria-label="RBAC" tooltipContent="RBAC">
                                             <Users class="size-4 shrink-0" />
                                             <span>RBAC</span>
                                         </SidebarMenuButton>
@@ -68,12 +65,16 @@
                                 </DropdownMenu.Content>
                             </DropdownMenu.Root>
                         {:else}
-                        <Collapsible.Root bind:open={rbacOpen} class="group/collapsible">
+                        <Collapsible.Root
+                            bind:open={rbacOpen}
+                            class="group/collapsible rounded-md has-[[data-slot=collapsible-content]:not([hidden])]:bg-sidebar-accent has-[[data-slot=collapsible-content]:not([hidden])]:text-sidebar-accent-foreground"
+                        >
                             <Collapsible.Trigger>
                                 {#snippet child({ props })}
                                     <SidebarMenuButton
                                         {...props}
-                                        isActive={activeRbac}
+                                        isActive={followActiveChild && activeRbac}
+                                        class="group-has-[[data-slot=collapsible-content]:not([hidden])]/collapsible:bg-transparent group-has-[[data-slot=collapsible-content]:not([hidden])]/collapsible:hover:bg-transparent"
                                         aria-label="RBAC"
                                     >
                                         <Users class="size-4 shrink-0" />
@@ -83,14 +84,14 @@
                                 {/snippet}
                             </Collapsible.Trigger>
                             <Collapsible.Content id="rbac-navigation" class="overflow-hidden motion-safe:data-[state=open]:animate-collapsible-down motion-safe:data-[state=closed]:animate-collapsible-up">
-                                <SidebarMenuSub>
+                                <SidebarMenuSub class="mx-1 mb-1 translate-x-0 border-0 p-1">
                                     {#each rbacItems as entry (toUrl(entry.href))}
                                         {@const active = url.currentUrl === toUrl(entry.href) || url.currentUrl.startsWith(`${toUrl(entry.href)}/`)}
                                         <SidebarMenuSubItem>
                                             <SidebarMenuSubButton isActive={active} aria-current={active ? 'page' : undefined}>
                                                 {#snippet child({ props })}
                                                     <Link {...props} href={toUrl(entry.href)} class={props.class}>
-                                                        <span>{entry.title}</span>
+                                                        <SidebarMenuLabel title={entry.title} />
                                                     </Link>
                                                 {/snippet}
                                             </SidebarMenuSubButton>
@@ -113,7 +114,7 @@
                                 {#if item.icon}
                                     <item.icon class="size-4 shrink-0" />
                                 {/if}
-                                <span>{item.title}</span>
+                                <SidebarMenuLabel title={item.title} />
                             </Link>
                         {/snippet}
                     </SidebarMenuButton>

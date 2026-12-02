@@ -28,7 +28,7 @@ class ConfigurationController extends Controller
             'settings' => Inertia::defer(function () use ($registry, $settings) {
                 $categories = [];
                 foreach ($registry->all() as $definition) {
-                    if (! in_array($definition['category'], ['health_maintenance', 'notifications'], true)) {
+                    if (! in_array($definition['category'], ['health_maintenance', 'notifications', 'finance_extension'], true)) {
                         $categories[$definition['category']] = true;
                     }
                 }
@@ -60,6 +60,7 @@ class ConfigurationController extends Controller
     public function update(Request $request, string $category, SettingsRegistry $registry, SettingsService $settings): RedirectResponse
     {
         Gate::authorize('manage-system-settings');
+        abort_if($category === 'finance_extension', 404);
         $definitions = array_filter($registry->all(), fn ($definition) => $definition['category'] === $category || ($category === 'smtp' && $definition['category'] === 'notifications'));
         abort_if($definitions === [], 404);
         $allowed = array_map(fn ($key) => substr($key, strlen(explode('.', $key, 2)[0]) + 1), array_keys($definitions));

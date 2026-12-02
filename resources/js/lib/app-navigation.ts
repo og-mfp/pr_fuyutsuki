@@ -11,7 +11,7 @@ import type { User, NavItem } from '@/types';
 export function appNavigation(user: User): NavItem[] {
     return [
         { title: 'Dashboard', href: dashboard(), icon: LayoutGrid },
-        ...(can(user.permissions, 'finance.view')
+        ...(user.finance_enabled && can(user.permissions, 'finance.view')
             ? [{ title: 'Finance', href: '/finance', icon: LayoutGrid }]
             : []),
         ...(can(user.permissions, 'admin.access')
@@ -63,6 +63,12 @@ export function appNavigation(user: User): NavItem[] {
             : []),
         ...(user.groups.includes('owner')
             ? [
+                  {
+                      title: 'Extension Manager',
+                      href: '/admin/extensions',
+                      icon: LayoutGrid,
+                      group: 'system' as const,
+                  },
                   {
                       title: 'Configuration',
                       href: '/admin/configuration',

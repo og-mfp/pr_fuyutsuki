@@ -3,6 +3,7 @@
 namespace App\Finance;
 
 use Barryvdh\DomPDF\Facade\Pdf;
+use App\Services\SettingsService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -18,14 +19,15 @@ use Symfony\Component\HttpFoundation\Response;
 
 class FinanceController
 {
-    /** @return array{query: Builder<Entry>, period: string, date: string, start: string, end: string, summary: array{income: int, expense: int}} */
+    /** @return array{query: Builder<Entry>, period: string, date: string, start: string, end: string, summary: array{income: int, expense: int}, number_format: string, currency: string} */
     private function report(Request $request): array
     {
+        $settings = app(SettingsService::class)->category('finance_extension');
         $filters = $request->validate([
             'period' => ['sometimes', Rule::in(['weekly', 'monthly', 'yearly'])],
             'date' => ['sometimes', 'date_format:Y-m-d'],
         ]);
-        $period = $filters['period'] ?? 'monthly';
+        $period = $filters['period'] ?? $settings['default_period'];
         $date = CarbonImmutable::parse($filters['date'] ?? now()->toDateString());
         $start = match ($period) {
             'weekly' => $date->startOfWeek(),
@@ -42,7 +44,8 @@ class FinanceController
 
         return ['query' => $query, 'period' => $period, 'date' => $date->toDateString(),
             'start' => $start->toDateString(), 'end' => $end->toDateString(),
-            'summary' => ['income' => (int) ($totals['income'] ?? 0), 'expense' => (int) ($totals['expense'] ?? 0)]];
+            'summary' => ['income' => (int) ($totals['income'] ?? 0), 'expense' => (int) ($totals['expense'] ?? 0)],
+            'number_format' => $settings['number_format'], 'currency' => $settings['currency']];
     }
 
     public function index(Request $request): Response
@@ -87,7 +90,14 @@ class FinanceController
             ['Expense', $report['summary']['expense'] / 100],
             ['Balance', ($report['summary']['income'] - $report['summary']['expense']) / 100],
         ]);
-        $summary->getStyle('B4:B6')->getNumberFormat()->setFormatCode('0.00');
+        $locale = match ($report['number_format']) {
+            '1.234,56' => '407',
+            '1 234,56' => '40C',
+            default => '409',
+        };
+        $numberFormat = '[$-'.$locale.']#,##0.00 "'.$report['currency'].'"';
+        $summary->getStyle('B4:B6')->getNumberFormat()->setFormatCode($numberFormat);
+        $sheet->getStyle('D2:D'.max(2, $entries->count() + 1))->getNumberFormat()->setFormatCode($numberFormat);
         $sheet->fromArray(['Date', 'Type', 'Description', 'Amount'], null, 'A1');
         foreach ($entries as $index => $entry) {
             $row = $index + 2;

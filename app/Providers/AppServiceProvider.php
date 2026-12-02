@@ -58,6 +58,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        $this->loadMigrationsFrom(database_path('migrations/extensions/finance'));
         $this->configureDefaults();
         if ($proxies = config('authentication-risk.trusted_proxies')) {
             TrustProxies::at($proxies);

@@ -13,7 +13,20 @@ test('branding editor stages a logo while preserving raw favicon uploads', async
     await page.getByRole('button', { name: 'Login', exact: true }).click();
     await expect(page).toHaveURL(/dashboard/);
     await page.goto('/admin/configuration');
-    await page.getByRole('button', { name: 'Edit logo' }).click();
+    const panelMode = page.getByRole('combobox', {
+        name: 'Authentication panel',
+        exact: true,
+    });
+    await expect(page.getByLabel('Authentication panel color')).toBeVisible();
+    await expect(
+        page.getByRole('button', { name: 'Edit authentication panel image' }),
+    ).toBeHidden();
+    await panelMode.click();
+    await page.getByRole('option', { name: 'Image', exact: true }).click();
+    await expect(page.getByLabel('Authentication panel color')).toBeHidden();
+    await expect(
+        page.getByRole('button', { name: 'Edit authentication panel image' }),
+    ).toBeHidden();
     const dialog = page.getByRole('dialog', { name: 'Edit logo' });
     const image = await page.evaluate(() => {
         const canvas = document.createElement('canvas');
@@ -22,7 +35,7 @@ test('branding editor stages a logo while preserving raw favicon uploads', async
         canvas.getContext('2d')!.fillRect(0, 0, 100, 100);
         return canvas.toDataURL('image/png').split(',')[1];
     });
-    await dialog.locator('input[type=file]').setInputFiles({
+    await page.locator('#logo').setInputFiles({
         name: 'source.png',
         mimeType: 'image/png',
         buffer: Buffer.from(image, 'base64'),
@@ -30,6 +43,21 @@ test('branding editor stages a logo while preserving raw favicon uploads', async
     await dialog.getByRole('button', { name: 'Use this image' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByText('Selected for upload')).toBeVisible();
+    await expect(
+        page.getByRole('button', { name: 'Change logo' }),
+    ).toBeVisible();
+    const stagedLogo = await page
+        .locator('#logo')
+        .evaluate((input: HTMLInputElement) => input.files?.[0].name);
+    await page.getByRole('button', { name: 'Change logo' }).click();
+    await page.locator('#logo').dispatchEvent('cancel');
+    await expect
+        .poll(() =>
+            page
+                .locator('#logo')
+                .evaluate((input: HTMLInputElement) => input.files?.[0].name),
+        )
+        .toBe(stagedLogo);
     await page.locator('#favicon').setInputFiles({
         name: 'favicon.ico',
         mimeType: 'image/x-icon',
@@ -53,17 +81,29 @@ test('branding editor stages a logo while preserving raw favicon uploads', async
         mimeType: 'image/png',
         buffer: Buffer.from(image, 'base64'),
     });
+    await page.keyboard.press('Escape');
+    await panelMode.click();
+    await page
+        .getByRole('option', { name: 'Abstract (static placeholder)' })
+        .click();
+    await expect(page.getByLabel('Authentication panel color')).toBeHidden();
+    await expect(
+        page.getByRole('button', { name: 'Edit authentication panel image' }),
+    ).toBeHidden();
+    await panelMode.click();
+    await page.getByRole('option', { name: 'Image', exact: true }).click();
+    expect(
+        await page
+            .locator('#login_panel_image')
+            .evaluate((input: HTMLInputElement) => input.files?.[0].name),
+    ).toBe('original.png');
     await page
         .getByRole('button', { name: 'Edit authentication panel image' })
         .click();
     const panelEditor = page.getByRole('dialog', {
         name: 'Edit authentication panel image',
     });
-    await panelEditor.locator('input[type=file]').setInputFiles({
-        name: 'source.png',
-        mimeType: 'image/png',
-        buffer: Buffer.from(image, 'base64'),
-    });
+    await expect(panelEditor.locator('input[type=file]')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(panelEditor).toHaveCount(0);
     expect(
@@ -74,11 +114,6 @@ test('branding editor stages a logo while preserving raw favicon uploads', async
     await page
         .getByRole('button', { name: 'Edit authentication panel image' })
         .click();
-    await panelEditor.locator('input[type=file]').setInputFiles({
-        name: 'source.png',
-        mimeType: 'image/png',
-        buffer: Buffer.from(image, 'base64'),
-    });
     await panelEditor.getByRole('button', { name: 'Use this image' }).click();
     await expect(panelEditor).toHaveCount(0);
     expect(

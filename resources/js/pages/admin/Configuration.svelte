@@ -6,6 +6,7 @@
     import { onDestroy } from "svelte";
     import XIcon from "@lucide/svelte/icons/x";
     import UploadIcon from "@lucide/svelte/icons/upload";
+    import ImageOffIcon from "@lucide/svelte/icons/image-off";
     import { SaveIcon } from "@lucide/svelte";
     import { Form } from "@inertiajs/svelte";
     import AppHead from "@/components/AppHead.svelte";
@@ -26,8 +27,10 @@
     import { Input } from "@/components/ui/input";
     import { Label } from "@/components/ui/label";
     import * as Select from "@/components/ui/select";
+    import { Badge } from "@/components/ui/badge";
     import { Progress } from "@/components/ui/progress";
     import { Spinner } from "@/components/ui/spinner";
+    import { Switch } from "@/components/ui/switch";
     import { Textarea } from "@/components/ui/textarea";
     import PasswordInput from "@/components/PasswordInput.svelte";
     import ConfirmDialog from "@/components/shared/ConfirmDialog.svelte";
@@ -54,6 +57,7 @@
     let emergencyAction = $state<"logout" | "lockdown" | "unlock" | null>(null);
     let previews = $state<Record<string, { name: string; url: string }>>({});
     let uploadValues = $state<Record<string, string>>({});
+    let previousUploadFiles: Record<string, File | undefined> = {};
     let editingImage = $state<"logo" | "login_panel_image" | null>(null);
     let testEmail = $state("");
     const sensitive = $derived(
@@ -70,9 +74,26 @@
     function selectImage(key: string, event: Event) {
         const file = (event.currentTarget as HTMLInputElement).files?.[0];
         if (!file) return;
+        delete previousUploadFiles[key];
         if (previews[key]) URL.revokeObjectURL(previews[key].url);
         previews[key] = { name: file.name, url: URL.createObjectURL(file) };
         changed = true;
+        if (key === "logo" || key === "login_panel_image") editingImage = key;
+    }
+    function chooseImage(key: string) {
+        const input = document.getElementById(key) as HTMLInputElement | null;
+        if (!input) return;
+        previousUploadFiles[key] = input.files?.[0];
+        input.value = "";
+        input.click();
+    }
+    function restoreImage(key: string, event: Event) {
+        const file = previousUploadFiles[key];
+        delete previousUploadFiles[key];
+        if (!file) return;
+        const transfer = new DataTransfer();
+        transfer.items.add(file);
+        (event.currentTarget as HTMLInputElement).files = transfer.files;
     }
     function stageEditedImage(key: "logo" | "login_panel_image", blob: Blob) {
         if (blob.type !== "image/png" || blob.size > 2048 * 1024) {
@@ -142,17 +163,6 @@
 <AppHead title="Application configuration" />
 {#if settings && defaultRoleOptions}
 <div class="flex flex-col gap-6 p-4 md:p-6">
-    <PageHeader title="Application configuration" />
-    <nav aria-label="Configuration categories">
-        <ButtonGroup.Responsive
-            items={Object.keys(settings).map((item) => ({
-                value: item,
-                label: labels[item] ?? item,
-            }))}
-            value={category}
-            onValueChange={selectCategory}
-        />
-    </nav>
     <ConfirmDialog
         title="Discard unsaved changes?"
         description="Your changes will be lost if you leave this category."
@@ -168,7 +178,7 @@
         bind:open={saveDialogOpen}
         onConfirm={confirmSave}
     />
-    <div class="flex flex-col gap-6 p-1">
+    <div>
         <Form
             id="configuration-form"
             action={`/admin/configuration/${category}`}
@@ -258,6 +268,7 @@
                             <AspectRatio {ratio} class="w-full">
                                 <Empty.Root class="h-full border">
                                     <Empty.Header>
+                                        <Empty.Media variant="icon"><ImageOffIcon aria-hidden="true" /></Empty.Media>
                                         <Empty.Title
                                             >No {label.toLowerCase()} uploaded</Empty.Title
                                         >
@@ -278,6 +289,7 @@
                             bind:value={uploadValues[key]}
                             aria-invalid={!!errors[key]}
                             onchange={(event) => selectImage(key, event)}
+                            oncancel={(event) => restoreImage(key, event)}
                         />
                         <Button
                             type="button"
@@ -286,30 +298,29 @@
                             aria-describedby={errors[key]
                                 ? `${key}-error`
                                 : undefined}
-                            onclick={() =>
-                                document.getElementById(key)?.click()}
+                            onclick={() => chooseImage(key)}
                         >
                             {#if processing && preview}<Spinner
                                     aria-label={`Uploading ${label.toLowerCase()}`}
                                 />{:else}<UploadIcon aria-hidden="true" />{/if}
-                            {preview
-                                ? preview.name
-                                : `Upload ${label.toLowerCase()}`}
+                            {image ? `Change ${label.toLowerCase()}` : `Upload ${label.toLowerCase()}`}
                         </Button>
                         {#if key !== "favicon"}
-                            <Button
+                            {#if image}<Button
                                 type="button"
                                 variant="outline"
                                 disabled={processing}
                                 onclick={() => (editingImage = key)}
-                            >Edit {label.toLowerCase()}</Button>
+                            >Edit {label.toLowerCase()}</Button>{/if}
                             <Dialog open={editingImage === key} onOpenChange={(open) => { if (!open) editingImage = null; }}>
-                                <DialogContent class="sm:max-w-3xl">
+                                <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
                                     <DialogTitle>Edit {label.toLowerCase()}</DialogTitle>
-                                    <DialogDescription>Choose an image to crop, rotate, or resize before uploading.</DialogDescription>
+                                    <DialogDescription>Crop, rotate, or resize this image before uploading.</DialogDescription>
                                     {#if editingImage === key}
                                         <ImageEditor
                                             onSave={(blob) => stageEditedImage(key, blob)}
+                                            onCancel={() => (editingImage = null)}
+                                            initialImage={image}
                                             aspectRatio={null}
                                             maxFileSize={2048 * 1024}
                                             maxOutputWidth={2048}
@@ -404,6 +415,29 @@
                     </Field.Field>
                 {/snippet}
                 <div class="flex flex-col gap-6">
+                    <PageHeader title="Application configuration">
+                        {#snippet actions()}
+                            <div class="flex flex-wrap items-center gap-3">
+                                {#if changed}<p class="text-sm">Unsaved changes</p>{/if}
+                                <Button
+                                    type="button"
+                                    onclick={() => (saveDialogOpen = true)}
+                                    disabled={processing || !changed}
+                                    ><SaveIcon /> Save changes</Button
+                                >
+                            </div>
+                        {/snippet}
+                    </PageHeader>
+                    <nav aria-label="Configuration categories">
+                        <ButtonGroup.Responsive
+                            items={Object.keys(settings).map((item) => ({
+                                value: item,
+                                label: labels[item] ?? item,
+                            }))}
+                            value={category}
+                            onValueChange={selectCategory}
+                        />
+                    </nav>
                     {#if category === "general"}
                         <div class="columns-1 gap-6 md:columns-2">
                             <Card.Root class="mb-6 w-full break-inside-avoid">
@@ -462,6 +496,16 @@
                                                     >{errors.description}</Field.Error
                                                 >{/if}
                                         </Field.Field>
+                                        <Field.Field data-invalid={!!errors.split_view_enabled}>
+                                            <div class="flex items-center gap-3">
+                                                <Switch id="split_view_enabled" checked={values.split_view_enabled === true || values.split_view_enabled === "1"} onCheckedChange={(checked) => { values.split_view_enabled = checked; changed = true; }} />
+                                                <Field.Label for="split_view_enabled">Enable split view</Field.Label>
+                                                <Badge variant="secondary">ALPHA</Badge>
+                                            </div>
+                                            <input type="hidden" name="split_view_enabled" value={values.split_view_enabled ? "1" : "0"} />
+                                            <Field.Description>Allow users to work in two panes.</Field.Description>
+                                            {#if errors.split_view_enabled}<Field.Error>{errors.split_view_enabled}</Field.Error>{/if}
+                                        </Field.Field>
                                     </Field.Group>
                                 </Card.Content>
                             </Card.Root>
@@ -496,6 +540,7 @@
                                                 ["abstract", "Abstract (static placeholder)"],
                                             ],
                                         )}
+                                        <div hidden={values.login_panel_mode !== "color"}>
                                         <Field.Field data-invalid={!!errors.login_panel_color}>
                                             <Field.Label for="login_panel_color">Authentication panel color</Field.Label>
                                             <Input
@@ -511,12 +556,15 @@
                                             />
                                             {#if errors.login_panel_color}<Field.Error>{errors.login_panel_color}</Field.Error>{/if}
                                         </Field.Field>
+                                        </div>
+                                        <div hidden={values.login_panel_mode !== "image"}>
                                         {@render imageSetting(
                                             "login_panel_image",
                                             "Authentication panel image",
-                                            1,
+                                            2,
                                             "image/png,image/jpeg,image/webp",
                                         )}
+                                        </div>
                                         {#if processing && (previews.logo || previews.favicon || previews.login_panel_image)}
                                             <div
                                                 class="flex flex-col gap-2"
@@ -1290,13 +1338,6 @@
                             </Card.Root>
                         </div>
                     {/if}
-                    {#if changed}<p class="text-sm">Unsaved changes</p>{/if}
-                    <Button
-                        type="button"
-                        onclick={() => (saveDialogOpen = true)}
-                        disabled={processing || !changed}
-                        ><SaveIcon /> Save changes</Button
-                    >
                     {#if sensitive}
                         <Dialog bind:open={passwordDialogOpen}>
                             <DialogContent>

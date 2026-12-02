@@ -535,3 +535,117 @@ test('split state restores after reload and suspends on a narrow viewport', asyn
         page.locator('section[aria-label="Window A"]'),
     ).toHaveAttribute('aria-current', 'true');
 });
+
+test('disabling split view in a pane closes it and prevents restoring it', async ({
+    page,
+}) => {
+    await page.goto('/admin/configuration');
+    await page.getByRole('button', { name: 'Open split view' }).click();
+    const pane = page.frameLocator('#workspace-pane-0');
+    await pane.getByRole('switch', { name: 'Enable split view' }).click();
+    await pane
+        .locator('#configuration-form')
+        .getByRole('button', { name: 'Save changes' })
+        .click();
+    await pane
+        .getByRole('alertdialog')
+        .getByRole('button', { name: 'Save changes' })
+        .click();
+    await expect(page.locator('[data-slot="workspace-main"]')).toHaveCount(0);
+    await expect(
+        page.getByRole('button', { name: 'Open split view' }),
+    ).toHaveCount(0);
+    await page.evaluate(() =>
+        localStorage.setItem(
+            'ovenoz.workspace-split',
+            JSON.stringify({ enabled: true }),
+        ),
+    );
+    await page.reload();
+    await expect(
+        page.getByRole('button', { name: 'Open split view' }),
+    ).toHaveCount(0);
+    await expect(page.locator('[data-slot="workspace-main"]')).toHaveCount(0);
+    await page.getByRole('switch', { name: 'Enable split view' }).click();
+    await page
+        .locator('#configuration-form')
+        .getByRole('button', { name: 'Save changes' })
+        .click();
+    await page
+        .getByRole('alertdialog')
+        .getByRole('button', { name: 'Save changes' })
+        .click();
+    await expect(
+        page.getByRole('button', { name: 'Open split view' }),
+    ).toBeVisible();
+});
+
+test('a setting change reaches other user sessions on reload', async ({
+    page,
+    browser,
+}) => {
+    test.setTimeout(60000);
+    const userContext = await browser.newContext();
+    try {
+        const userPage = await userContext.newPage();
+        await userPage.goto('/login');
+        await userPage
+            .getByLabel('Email', { exact: true })
+            .fill('split-user@example.test');
+        await userPage
+            .getByLabel('Password', { exact: true })
+            .fill('catalog-test-password');
+        await userPage
+            .getByRole('button', { name: 'Login', exact: true })
+            .click();
+        await expect(userPage).toHaveURL(/dashboard/);
+        const closedPage = await userContext.newPage();
+        await closedPage.goto('/dashboard');
+        await userPage.getByRole('button', { name: 'Open split view' }).click();
+        await expect(
+            userPage.locator('[data-slot="workspace-main"]'),
+        ).toBeVisible();
+
+        await page.goto('/admin/configuration');
+        await page.getByRole('switch', { name: 'Enable split view' }).click();
+        await page
+            .locator('#configuration-form')
+            .getByRole('button', { name: 'Save changes' })
+            .click();
+        await page
+            .getByRole('alertdialog')
+            .getByRole('button', { name: 'Save changes' })
+            .click();
+        await userPage.reload();
+        await closedPage.reload();
+        await expect(
+            userPage.locator('[data-slot="workspace-main"]'),
+        ).toHaveCount(0, { timeout: 15000 });
+        await expect(
+            userPage.getByRole('button', { name: 'Open split view' }),
+        ).toHaveCount(0);
+        await expect(
+            closedPage.getByRole('button', { name: 'Open split view' }),
+        ).toHaveCount(0, { timeout: 15000 });
+
+        await page.getByRole('switch', { name: 'Enable split view' }).click();
+        await page
+            .locator('#configuration-form')
+            .getByRole('button', { name: 'Save changes' })
+            .click();
+        await page
+            .getByRole('alertdialog')
+            .getByRole('button', { name: 'Save changes' })
+            .click();
+        await userPage.reload();
+        await closedPage.reload();
+        await expect(
+            userPage.getByRole('button', { name: 'Open split view' }),
+        ).toBeVisible({ timeout: 15000 });
+        await expect(
+            closedPage.getByRole('button', { name: 'Open split view' }),
+        ).toBeVisible({ timeout: 15000 });
+    } finally {
+        await userContext.close();
+    }
+});

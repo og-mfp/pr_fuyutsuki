@@ -343,15 +343,14 @@ import { Form, Link, page, router } from "@inertiajs/svelte";
             {#if cell.column.id === "actions"}
                 <div class="flex justify-end gap-2">
                     <Link href={`/admin/users/${user.id}`} class={buttonVariants({ variant: "outline", size: "sm" })}>Details</Link>
+                    {#if !user.groups.some((group) => group.slug === "owner") && (can(permissions, "users.update") || (can(permissions, "users.delete") && user.id !== page.props.auth.user.id))}
                     <DropdownMenu>
                         <DropdownMenuTrigger>
                             {#snippet child({ props })}
                                 <Button
                                     variant="outline"
-                                    {...props}
-                                    disabled={user.groups.some(
-                                        (group) => group.slug === "owner",
-                                    )}>Action</Button
+                                    size="sm"
+                                    {...props}>Actions</Button
                                 >
                             {/snippet}
                         </DropdownMenuTrigger>
@@ -386,7 +385,7 @@ import { Form, Link, page, router } from "@inertiajs/svelte";
                                     >
                                 {/if}
                             {/if}
-                            <DropdownMenuSeparator />
+                            {#if can(permissions, "users.update") && can(permissions, "users.delete") && user.id !== page.props.auth.user.id}<DropdownMenuSeparator />{/if}
                             {#if !user.groups.some((group) => group.slug === "owner") && can(permissions, "users.delete") && user.id !== page.props.auth.user.id}
                                 <DropdownMenuItem
                                     variant="destructive"
@@ -396,6 +395,7 @@ import { Form, Link, page, router } from "@inertiajs/svelte";
                             {/if}
                         </DropdownMenuContent>
                     </DropdownMenu>
+                    {/if}
                 </div>
             {:else if cell.column.id === "security"}
                 <div class="flex flex-col items-start gap-1">

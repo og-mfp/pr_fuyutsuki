@@ -47,7 +47,7 @@
         { accessorKey: 'event', header: 'Action/Event' },
         { id: 'target', accessorFn: (row) => row.subject ? `${row.subject} #${row.subject_id}` : '—', header: 'Target Entity' },
         { accessorKey: 'category', header: 'Category' },
-        { id: 'details', header: 'Details', enableHiding: false },
+        { id: 'details', header: 'Actions', enableHiding: false },
     ];
     const table = createTable({
         features,
@@ -97,7 +97,7 @@
     {#if loading}<Spinner aria-label="Loading activity" />{/if}
     {#if Object.keys(page.props.errors ?? {}).length}<p role="alert" class="text-destructive">Invalid filters. Check the date range and filter values.</p>{/if}
     {#if activities}
-    <DataTable {table} emptyMessage="No activity found." activeFilterCount={['from', 'to', 'actor', 'event', 'category', 'risk_level', 'subject', 'subject_id'].filter((key) => !!filters[key] && filters[key] !== 'all').length} server={{ currentPage: activities.current_page, lastPage: activities.last_page, perPage: activities.per_page, total: activities.total, search: filters.search ?? '', sort: filters.sort ?? '', direction: 'asc', sortableColumns: [], onSearch: () => {}, onPageChange: (page) => visit({ page }), onPerPageChange: (per_page) => visit({ per_page, page: 1 }), onSort: () => {} }}>
+    <DataTable {table} headClass={(id) => id === 'details' ? 'text-right' : ''} emptyMessage="No activity found." activeFilterCount={['from', 'to', 'actor', 'event', 'category', 'risk_level', 'subject', 'subject_id'].filter((key) => !!filters[key] && filters[key] !== 'all').length} server={{ currentPage: activities.current_page, lastPage: activities.last_page, perPage: activities.per_page, total: activities.total, search: filters.search ?? '', sort: filters.sort ?? '', direction: 'asc', sortableColumns: [], onSearch: () => {}, onPageChange: (page) => visit({ page }), onPerPageChange: (per_page) => visit({ per_page, page: 1 }), onSort: () => {} }}>
         {#snippet filterControls()}
             <form action={index().url} method="get" class="grid gap-3" role="search" onsubmit={() => (loading = true)}>
                 <input type="hidden" name="per_page" value={filters.per_page ?? '25'} />
@@ -115,7 +115,7 @@
             </form>
         {/snippet}
         {#snippet cell(cell)}
-            {#if cell.column.id === 'details'}<Button variant="outline" size="sm" onclick={() => showDetails(cell.row.original)}>View</Button>
+            {#if cell.column.id === 'details'}<div class="flex justify-end"><Button variant="outline" size="sm" onclick={() => showDetails(cell.row.original)}>Details</Button></div>
             {:else if cell.column.id === 'timestamp'}{new Date(cell.row.original.timestamp).toLocaleString()}
             {:else}{cell.getValue()}{/if}
         {/snippet}

@@ -1,7 +1,7 @@
 <script lang="ts">
     import ImageEditor from '@/components/shared/ImageEditor.svelte';
 
-    let { onSave }: { onSave: (blob: Blob) => Promise<void> | void } = $props();
+    let { onSave, onCancel, image }: { onSave: (blob: Blob) => Promise<void> | void; onCancel: () => void; image: File } = $props();
 
     async function saveAvatar(blob: Blob) {
         const image = await createImageBitmap(blob);
@@ -23,6 +23,8 @@
 
 <ImageEditor
     onSave={saveAvatar}
+    {onCancel}
+    initialImage={image}
     aspectRatio={1}
     maxFileSize={2 * 1024 * 1024}
     maxOutputWidth={512}
