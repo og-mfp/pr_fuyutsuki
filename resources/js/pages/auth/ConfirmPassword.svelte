@@ -9,7 +9,7 @@
 <script lang="ts">
     import { Form } from '@inertiajs/svelte';
     import AppHead from '@/components/AppHead.svelte';
-    import InputError from '@/components/InputError.svelte';
+    import * as Field from '@/components/ui/field';
     import PasswordInput from '@/components/PasswordInput.svelte';
     import { Button } from '@/components/ui/button';
     import { Label } from '@/components/ui/label';
@@ -34,7 +34,7 @@
     separator="Or confirm with password"
 />
 
-<Form {...store.form()} resetOnSuccess>
+<Form novalidate {...store.form()} resetOnSuccess>
     {#snippet children({ errors, processing })}
         <div class="space-y-6">
             <div class="grid gap-2">
@@ -45,8 +45,10 @@
                     class="mt-1 block w-full"
                     required
                     autocomplete="current-password"
+                    aria-invalid={!!errors.password}
+                    aria-describedby={errors.password ? "password-error" : undefined}
                 />
-                <InputError message={errors.password} />
+                <Field.Error id="password-error" errors={[{ message: errors.password }]} />
             </div>
 
             <div class="flex items-center">

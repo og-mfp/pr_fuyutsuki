@@ -19,6 +19,7 @@ class SettingsRegistry
                 'logo' => ['string', '', ['nullable', 'string', 'max:2048']],
                 'favicon' => ['string', '', ['nullable', 'string', 'max:2048']],
                 'login_panel_mode' => ['string', 'color', ['required', Rule::in(['abstract', 'color', 'image'])]],
+                'login_panel_abstract' => ['string', 'threads', ['required', Rule::in(['threads'])]],
                 'login_panel_color' => ['string', '#e5e5e5', ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/']],
                 'login_panel_image' => ['string', '', ['nullable', 'string', 'max:2048']],
                 'support_contact' => ['string', '', ['nullable', 'string', 'max:255']],

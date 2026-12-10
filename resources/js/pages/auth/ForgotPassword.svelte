@@ -8,7 +8,7 @@
 <script lang="ts">
     import { Form } from '@inertiajs/svelte';
     import AppHead from '@/components/AppHead.svelte';
-    import InputError from '@/components/InputError.svelte';
+    import * as Field from '@/components/ui/field';
     import TextLink from '@/components/TextLink.svelte';
     import { Button } from '@/components/ui/button';
     import { Input } from '@/components/ui/input';
@@ -33,7 +33,7 @@
 {/if}
 
 <div class="space-y-6">
-    <Form {...email.form()}>
+    <Form novalidate {...email.form()}>
         {#snippet children({ errors, processing })}
             <div class="grid gap-2">
                 <Label for="email">Email address</Label>
@@ -43,8 +43,10 @@
                     name="email"
                     autocomplete="off"
                     placeholder="email@example.com"
+                    aria-invalid={!!errors.email}
+                    aria-describedby={errors.email ? "email-error" : undefined}
                 />
-                <InputError message={errors.email} />
+                <Field.Error id="email-error" errors={[{ message: errors.email }]} />
             </div>
 
             <div class="my-6 flex items-center justify-start">

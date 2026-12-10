@@ -8,7 +8,7 @@
 <script lang="ts">
     import { Form } from '@inertiajs/svelte';
     import AppHead from '@/components/AppHead.svelte';
-    import InputError from '@/components/InputError.svelte';
+    import * as Field from '@/components/ui/field';
     import PasswordInput from '@/components/PasswordInput.svelte';
     import TextLink from '@/components/TextLink.svelte';
     import { Button } from '@/components/ui/button';
@@ -23,7 +23,7 @@
 
 <AppHead title="Register" />
 
-<Form
+<Form novalidate
     {...store.form()}
     resetOnSuccess={['password', 'password_confirmation']}
     class="flex flex-col gap-6"
@@ -39,8 +39,10 @@
                     autocomplete="name"
                     name="name"
                     placeholder="Full name"
+                    aria-invalid={!!errors.name}
+                    aria-describedby={errors.name ? "name-error" : undefined}
                 />
-                <InputError message={errors.name} />
+                <Field.Error id="name-error" errors={[{ message: errors.name }]} />
             </div>
 
             <div class="grid gap-2">
@@ -52,8 +54,10 @@
                     autocomplete="email"
                     name="email"
                     placeholder="email@example.com"
+                    aria-invalid={!!errors.email}
+                    aria-describedby={errors.email ? "email-error" : undefined}
                 />
-                <InputError message={errors.email} />
+                <Field.Error id="email-error" errors={[{ message: errors.email }]} />
             </div>
 
             <div class="grid gap-2">
@@ -65,8 +69,10 @@
                     name="password"
                     placeholder="Password"
                     passwordrules={passwordRules}
+                    aria-invalid={!!errors.password}
+                    aria-describedby={errors.password ? "password-error" : undefined}
                 />
-                <InputError message={errors.password} />
+                <Field.Error id="password-error" errors={[{ message: errors.password }]} />
             </div>
 
             <div class="grid gap-2">
@@ -78,8 +84,10 @@
                     name="password_confirmation"
                     placeholder="Confirm password"
                     passwordrules={passwordRules}
+                    aria-invalid={!!errors.password_confirmation}
+                    aria-describedby={errors.password_confirmation ? "password_confirmation-error" : undefined}
                 />
-                <InputError message={errors.password_confirmation} />
+                <Field.Error id="password_confirmation-error" errors={[{ message: errors.password_confirmation }]} />
             </div>
 
             <Button

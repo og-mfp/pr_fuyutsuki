@@ -8,7 +8,7 @@
 <script lang="ts">
     import { Form, page } from '@inertiajs/svelte';
     import AppHead from '@/components/AppHead.svelte';
-    import InputError from '@/components/InputError.svelte';
+    import * as Field from '@/components/ui/field';
     import PasswordInput from '@/components/PasswordInput.svelte';
     import TextLink from '@/components/TextLink.svelte';
     import { Button } from '@/components/ui/button';
@@ -57,13 +57,13 @@
 
 <PasskeyVerify />
 
-<Form {...store.form()} resetOnSuccess={['password']} class="flex flex-col gap-5">
+<Form novalidate {...store.form()} resetOnSuccess={['password']} class="flex flex-col gap-5">
     {#snippet children({ errors, processing })}
         <div class="grid gap-4">
             <div class="grid gap-2">
                 <Label for="email">Email</Label>
-                <Input id="email" type="email" name="email" required autocomplete="email" placeholder="m@example.com" />
-                <InputError message={errors.email} />
+                <Input id="email" type="email" name="email" required autocomplete="email" placeholder="m@example.com" aria-invalid={!!errors.email} aria-describedby={errors.email ? "email-error" : undefined} />
+                <Field.Error id="email-error" errors={[{ message: errors.email }]} />
             </div>
 
             <div class="grid gap-2">
@@ -73,8 +73,8 @@
                         <TextLink href={request()} class="text-sm">Forgot your password?</TextLink>
                     {/if}
                 </div>
-                <PasswordInput id="password" name="password" required autocomplete="current-password" />
-                <InputError message={errors.password} />
+                <PasswordInput id="password" name="password" required autocomplete="current-password" aria-invalid={!!errors.password} aria-describedby={errors.password ? "password-error" : undefined} />
+                <Field.Error id="password-error" errors={[{ message: errors.password }]} />
             </div>
 
             <Label for="remember" class="flex items-center gap-2 font-normal">

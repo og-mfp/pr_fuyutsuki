@@ -231,11 +231,11 @@ test('maintenance date and time pickers preserve values through create and edit 
 
     await end.fill('04/01/2030');
     await page.getByLabel('Estimated completion time').fill('11:30 AM');
-    await page.getByRole('button', { name: 'Schedule', exact: true }).click();
     await page
         .getByLabel('Confirm current password', { exact: true })
         .fill('catalog-test-password');
-    await page.getByRole('button', { name: 'Confirm schedule' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Schedule', exact: true }).click();
 
     const row = page
         .getByRole('row')

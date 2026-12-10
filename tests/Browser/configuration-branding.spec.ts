@@ -83,9 +83,13 @@ test('branding editor stages a logo while preserving raw favicon uploads', async
     });
     await page.keyboard.press('Escape');
     await panelMode.click();
-    await page
-        .getByRole('option', { name: 'Abstract (static placeholder)' })
-        .click();
+    await page.getByRole('option', { name: 'Abstract', exact: true }).click();
+    await expect(
+        page.getByRole('combobox', { name: 'Abstract type' }),
+    ).toBeVisible();
+    await expect(
+        page.getByRole('combobox', { name: 'Abstract type' }),
+    ).toContainText('Threads');
     await expect(page.getByLabel('Authentication panel color')).toBeHidden();
     await expect(
         page.getByRole('button', { name: 'Edit authentication panel image' }),

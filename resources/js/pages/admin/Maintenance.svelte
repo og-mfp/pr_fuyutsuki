@@ -38,7 +38,8 @@ import { Form, Link, router } from "@inertiajs/svelte";
     let diagnosticSelected = $state<DiagnosticEvent | null>(null);
     let diagnosticOpen = $state(false);
     let createOpen = $state(false);
-    let createConfirmOpen = $state(false);
+    let createProcessing = $state(false);
+    let createForm = $state<{ submit: () => void }>();
     let settingsConfirmOpen = $state(false);
     let reconcileConfirmOpen = $state(false);
     let editOpen = $state(false);
@@ -144,7 +145,7 @@ import { Form, Link, router } from "@inertiajs/svelte";
             return;
         }
         if (endField?.validationMessage === orderError) endField.setCustomValidity("");
-        if (form.reportValidity()) createConfirmOpen = true;
+        if (form.reportValidity()) createForm?.submit();
     }
 </script>
 
@@ -229,15 +230,21 @@ import { Form, Link, router } from "@inertiajs/svelte";
                 >
                     <Form
                         id="maintenance-create-form"
+                        bind:this={createForm}
                         action="/admin/maintenance"
                         method="post"
                         resetOnSuccess
+                        onsubmit={(event) => {
+                            event.preventDefault();
+                            confirmCreate(event.currentTarget as HTMLFormElement);
+                        }}
+                        onStart={() => (createProcessing = true)}
+                        onFinish={() => (createProcessing = false)}
                         onSuccess={() => {
                             createOpen = false;
-                            createConfirmOpen = false;
                         }}
                     >
-                        {#snippet children({ errors, processing })}
+                        {#snippet children({ errors })}
                             <div class="grid gap-4 md:grid-cols-2">
                                 <FormField id="title" name="title" label="Title" required maxlength={160} error={errors.title} />
                                 <Field.Field
@@ -308,46 +315,11 @@ import { Form, Link, router } from "@inertiajs/svelte";
                                     /> Publish announcement</label
                                 >
                             </div>
-                            {#if createConfirmOpen}<Dialog.Root bind:open={createConfirmOpen}>
-                                <Dialog.Content>
-                                    <Dialog.Header
-                                        ><Dialog.Title
-                                            >Confirm schedule</Dialog.Title
-                                        ><Dialog.Description
-                                            >Enter your current password to
-                                            create this maintenance schedule.</Dialog.Description
-                                        ></Dialog.Header
-                                    >
-                                    <Field.Field
-                                        ><Field.Label for="create_password"
-                                            >Confirm current password</Field.Label
-                                        ><Input
-                                            id="create_password"
-                                            form="maintenance-create-form"
-                                            name="current_password"
-                                            type="password"
-                                            autocomplete="current-password"
-                                            required
-                                        /><InputError
-                                            message={errors.current_password}
-                                        /></Field.Field
-                                    >
-                                    <Dialog.Footer
-                                        ><Button
-                                            type="button"
-                                            variant="outline"
-                                            onclick={() =>
-                                                (createConfirmOpen = false)}
-                                            >Back</Button
-                                        ><Button
-                                            type="submit"
-                                            form="maintenance-create-form"
-                                            disabled={processing}
-                                            >Confirm schedule</Button
-                                        ></Dialog.Footer
-                                    >
-                                </Dialog.Content>
-                            </Dialog.Root>{/if}
+                            <Field.Field>
+                                <Field.Label for="create_password">Confirm current password</Field.Label>
+                                <Input id="create_password" name="current_password" type="password" autocomplete="current-password" required />
+                                <InputError message={errors.current_password} />
+                            </Field.Field>
                         {/snippet}
                     </Form>
                 </div>
@@ -357,8 +329,9 @@ import { Form, Link, router } from "@inertiajs/svelte";
                         >Close</Dialog.Close
                     ><Button
                         type="button"
+                        disabled={createProcessing}
                         onclick={() => confirmCreate(document.getElementById("maintenance-create-form") as HTMLFormElement)}
-                        >Schedule</Button
+                        >{createProcessing ? "Scheduling…" : "Schedule"}</Button
                     ></Dialog.Footer
                 >
             </Dialog.Content>

@@ -1,7 +1,7 @@
 <script lang="ts">
     import { Form, setLayoutProps } from '@inertiajs/svelte';
     import AppHead from '@/components/AppHead.svelte';
-    import InputError from '@/components/InputError.svelte';
+    import * as Field from '@/components/ui/field';
     import { Button } from '@/components/ui/button';
     import { Input } from '@/components/ui/input';
     import {
@@ -51,7 +51,7 @@
 
 <div class="space-y-6">
     {#if !showRecoveryInput}
-        <Form
+        <Form novalidate
             {...store.form()}
             class="space-y-4"
             resetOnError
@@ -69,6 +69,8 @@
                             maxlength={6}
                             disabled={processing}
                             autofocus
+                            aria-invalid={!!errors.code}
+                            aria-describedby={errors.code ? "code-error" : undefined}
                         >
                             {#snippet children({ cells })}
                                 <InputOTPGroup>
@@ -79,7 +81,7 @@
                             {/snippet}
                         </InputOTP>
                     </div>
-                    <InputError message={errors.code} />
+                    <Field.Error id="code-error" errors={[{ message: errors.code }]} />
                 </div>
                 <Button type="submit" class="w-full" disabled={processing}
                     >Continue</Button
@@ -97,15 +99,17 @@
             {/snippet}
         </Form>
     {:else}
-        <Form {...store.form()} class="space-y-4" resetOnError>
+        <Form novalidate {...store.form()} class="space-y-4" resetOnError>
             {#snippet children({ errors, processing, clearErrors })}
                 <Input
                     name="recovery_code"
                     type="text"
                     placeholder="Enter recovery code"
                     required
+                    aria-invalid={!!errors.recovery_code}
+                    aria-describedby={errors.recovery_code ? "recovery_code-error" : undefined}
                 />
-                <InputError message={errors.recovery_code} />
+                <Field.Error id="recovery_code-error" errors={[{ message: errors.recovery_code }]} />
                 <Button type="submit" class="w-full" disabled={processing}
                     >Continue</Button
                 >

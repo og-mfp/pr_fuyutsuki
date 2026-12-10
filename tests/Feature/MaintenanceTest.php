@@ -74,9 +74,23 @@ class MaintenanceTest extends TestCase
         try {
             $this->get('/')->assertStatus(503)
                 ->assertHeader('Retry-After', '600')
+                ->assertSee('Please notify your administrator if the problem persists.')
                 ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
                 ->assertDontSee('<script>', false)
                 ->assertDontSee('<img', false);
+        } finally {
+            app()->maintenanceMode()->deactivate();
+        }
+    }
+
+    public function test_native_maintenance_without_a_snapshot_shows_administrator_notice(): void
+    {
+        config(['app.maintenance.driver' => 'array', 'app.debug' => true]);
+        app()->maintenanceMode()->activate([]);
+
+        try {
+            $this->get('/')->assertStatus(503)
+                ->assertSee('Please notify your administrator if the problem persists.');
         } finally {
             app()->maintenanceMode()->deactivate();
         }

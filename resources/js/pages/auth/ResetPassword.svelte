@@ -8,7 +8,7 @@
 <script lang="ts">
     import { Form } from '@inertiajs/svelte';
     import AppHead from '@/components/AppHead.svelte';
-    import InputError from '@/components/InputError.svelte';
+    import * as Field from '@/components/ui/field';
     import PasswordInput from '@/components/PasswordInput.svelte';
     import { Button } from '@/components/ui/button';
     import { Input } from '@/components/ui/input';
@@ -29,7 +29,7 @@
 
 <AppHead title="Reset password" />
 
-<Form
+<Form novalidate
     {...update.form()}
     transform={(data) => ({ ...data, token, email })}
     resetOnSuccess={['password', 'password_confirmation']}
@@ -46,8 +46,10 @@
                     value={email}
                     class="mt-1 block w-full"
                     readonly
+                    aria-invalid={!!errors.email}
+                    aria-describedby={errors.email ? "email-error" : undefined}
                 />
-                <InputError message={errors.email} class="mt-2" />
+                <Field.Error id="email-error" errors={[{ message: errors.email }]} class="mt-2" />
             </div>
 
             <div class="grid gap-2">
@@ -59,8 +61,10 @@
                     class="mt-1 block w-full"
                     placeholder="Password"
                     passwordrules={passwordRules}
+                    aria-invalid={!!errors.password}
+                    aria-describedby={errors.password ? "password-error" : undefined}
                 />
-                <InputError message={errors.password} />
+                <Field.Error id="password-error" errors={[{ message: errors.password }]} />
             </div>
 
             <div class="grid gap-2">
@@ -72,8 +76,10 @@
                     class="mt-1 block w-full"
                     placeholder="Confirm password"
                     passwordrules={passwordRules}
+                    aria-invalid={!!errors.password_confirmation}
+                    aria-describedby={errors.password_confirmation ? "password_confirmation-error" : undefined}
                 />
-                <InputError message={errors.password_confirmation} />
+                <Field.Error id="password_confirmation-error" errors={[{ message: errors.password_confirmation }]} />
             </div>
 
             <Button

@@ -60,11 +60,6 @@
     let previousUploadFiles: Record<string, File | undefined> = {};
     let editingImage = $state<"logo" | "login_panel_image" | null>(null);
     let testEmail = $state("");
-    const sensitive = $derived(
-        category === "authentication" ||
-            category === "users" ||
-            category === "smtp",
-    );
     const labels: Record<string, string> = {
         general: "General",
         authentication: "Authentication & Security",
@@ -144,15 +139,17 @@
         if (pendingCategory) applyCategory(pendingCategory);
         pendingCategory = null;
     }
-    function confirmSave() {
+    function beginSave() {
         if (
-            sensitive &&
-            (Number(settings?.authentication?.reauthentication_minutes) === 0 ||
-                Date.now() >= passwordConfirmedUntil)
+            Number(settings?.authentication?.reauthentication_minutes) === 0 ||
+                Date.now() >= passwordConfirmedUntil
         ) {
             passwordDialogOpen = true;
             return;
         }
+        saveDialogOpen = true;
+    }
+    function confirmSave() {
         (document.getElementById("configuration-form") as HTMLFormElement)?.requestSubmit();
     }
     $effect(() => {
@@ -184,7 +181,7 @@
             action={`/admin/configuration/${category}`}
             method="put"
             novalidate
-            options={{ preserveScroll: true }}
+            options={{ preserveScroll: true, only: ["settings", "defaultRoleOptions", "minimumPasswordLength", "name", "appVersion", "maintenanceActive", "maintenanceWarning", "maintenanceAnnouncements", "branding", "canRegister", "auth", "sidebarOpen"] }}
             onSuccess={() => {
                 if (passwordDialogOpen)
                     passwordConfirmedUntil =
@@ -421,7 +418,7 @@
                                 {#if changed}<p class="text-sm">Unsaved changes</p>{/if}
                                 <Button
                                     type="button"
-                                    onclick={() => (saveDialogOpen = true)}
+                                    onclick={beginSave}
                                     disabled={processing || !changed}
                                     ><SaveIcon /> Save changes</Button
                                 >
@@ -537,9 +534,12 @@
                                             [
                                                 ["color", "Color"],
                                                 ["image", "Image"],
-                                                ["abstract", "Abstract (static placeholder)"],
+                                                ["abstract", "Abstract"],
                                             ],
                                         )}
+                                        <div hidden={values.login_panel_mode !== "abstract"}>
+                                            {@render securitySelect("login_panel_abstract", "Abstract type", [["threads", "Threads"]])}
+                                        </div>
                                         <div hidden={values.login_panel_mode !== "color"}>
                                         <Field.Field data-invalid={!!errors.login_panel_color}>
                                             <Field.Label for="login_panel_color">Authentication panel color</Field.Label>
@@ -1338,7 +1338,6 @@
                             </Card.Root>
                         </div>
                     {/if}
-                    {#if sensitive}
                         <Dialog bind:open={passwordDialogOpen}>
                             <DialogContent>
                                 <div class="space-y-4">
@@ -1385,7 +1384,6 @@
                                 </div>
                             </DialogContent>
                         </Dialog>
-                    {/if}
                 </div>
             {/snippet}
         </Form>

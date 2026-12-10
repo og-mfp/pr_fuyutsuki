@@ -3,7 +3,7 @@
     import { onMount, type Snippet } from 'svelte';
     import { prefersReducedMotion } from 'svelte/motion';
     import { fly } from 'svelte/transition';
-    import ImageIcon from '@lucide/svelte/icons/image';
+    import Threads from '@/components/features/auth/Threads.svelte';
     import AppLogo from '@/components/AppLogo.svelte';
     import { home } from '@/routes';
 
@@ -92,17 +92,8 @@
     >
         {#if branding?.login_panel_mode === 'image' && branding?.login_panel_image}
             <img src={branding.login_panel_image} alt="" class="absolute inset-0 size-full object-cover" />
-        {:else if branding?.login_panel_mode === 'abstract'}
-            <!-- shortcut: abstract panel is static until an animation is designed. -->
-            <div class="relative flex size-44 items-center justify-center rounded-full border border-border/70 bg-background/40 text-muted-foreground/50">
-                <div class="absolute inset-x-0 top-1/2 border-t border-border/60"></div>
-                <div class="absolute inset-y-0 left-1/2 border-l border-border/60"></div>
-                <div class="absolute h-px w-64 rotate-45 bg-border/60"></div>
-                <div class="absolute h-px w-64 -rotate-45 bg-border/60"></div>
-                <span class="relative flex size-16 items-center justify-center rounded-full border border-border bg-background text-muted-foreground/60">
-                    <ImageIcon class="size-6" />
-                </span>
-            </div>
+        {:else if branding?.login_panel_mode === 'abstract' && (branding.login_panel_abstract ?? 'threads') === 'threads'}
+            <Threads />
         {/if}
     </aside>
 </div>

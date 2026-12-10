@@ -97,6 +97,12 @@ class ConfigurationController extends Controller
                 unset($values['password']);
             }
         }
+        $confirmedAt = (int) $request->session()->get('auth.password_confirmed_at', 0);
+        $minutes = (int) $settings->get('authentication.reauthentication_minutes');
+        if ($minutes === 0 || $confirmedAt < time() - $minutes * 60) {
+            $request->validate(['current_password' => ['required', 'current_password']]);
+            $request->session()->put('auth.password_confirmed_at', time());
+        }
         $removedImages = [];
         $attachmentDiskName = config('filesystems.attachment_disk', 'public');
         $attachmentDisk = Storage::disk($attachmentDiskName);
@@ -131,17 +137,6 @@ class ConfigurationController extends Controller
             $mfaRequirement = $values['mfa_requirement'] ?? $settings->get('authentication.mfa_requirement');
             if (! $mfaEnabled && $mfaRequirement === 'required') {
                 throw ValidationException::withMessages(['mfa_requirement' => 'Required MFA needs MFA to be enabled.']);
-            }
-        }
-        $sensitiveCategories = $category === 'smtp' ? ['smtp', 'notifications'] : [$category];
-        if (collect($sensitiveCategories)->contains(fn ($settingCategory) => collect(array_keys($values))->contains(
-            fn ($key) => isset($definitions[$settingCategory.'.'.$key]) && $definitions[$settingCategory.'.'.$key]['sensitive'],
-        ))) {
-            $confirmedAt = (int) $request->session()->get('auth.password_confirmed_at', 0);
-            $minutes = (int) $settings->get('authentication.reauthentication_minutes');
-            if ($minutes === 0 || $confirmedAt < time() - $minutes * 60) {
-                $request->validate(['current_password' => ['required', 'current_password']]);
-                $request->session()->put('auth.password_confirmed_at', time());
             }
         }
         try {

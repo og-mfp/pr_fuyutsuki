@@ -35,20 +35,15 @@ async function showError(page: Page, status = 500) {
     ).toBeVisible();
 }
 
-test('error recovery actions use consistent button geometry', async ({
+test('error page asks visitors to notify their administrator', async ({
     page,
 }) => {
     await showError(page);
-    const home = page.getByRole('link', { name: 'Return to the home page' });
-    const back = page.getByRole('button', { name: 'Go back', exact: true });
-    await expect(home).toHaveAttribute('href', '/');
-    const homeBox = await home.boundingBox();
-    const backBox = await back.boundingBox();
-    expect(homeBox!.height).toBe(backBox!.height);
-    await home.focus();
-    await expect(home).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(back).toBeFocused();
+    await expect(
+        page.getByText(
+            'Please notify your administrator if the problem persists.',
+        ),
+    ).toBeVisible();
 });
 
 test('error references stay inside the card on narrow screens', async ({

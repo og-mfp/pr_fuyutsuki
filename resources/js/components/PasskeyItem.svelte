@@ -1,6 +1,7 @@
 <script lang="ts">
     import KeyRound from '@lucide/svelte/icons/key-round';
     import Trash2 from '@lucide/svelte/icons/trash-2';
+    import { tick } from 'svelte';
     import { Button } from '@/components/ui/button';
     import {
         Dialog,
@@ -22,9 +23,12 @@
     } = $props();
 
     let isDeleting = $state(false);
+    let open = $state(false);
 
-    const handleDelete = () => {
+    const handleDelete = async () => {
         isDeleting = true;
+        open = false;
+        await tick();
         onDelete?.(passkey.id, () => {
             isDeleting = false;
         });
@@ -59,7 +63,7 @@
         </div>
     </div>
 
-    <Dialog>
+    <Dialog bind:open>
         <DialogTrigger>
             {#snippet child({ props })}
                 <Button

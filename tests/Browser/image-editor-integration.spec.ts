@@ -29,6 +29,58 @@ async function imageFile(page: Page) {
     };
 }
 
+test('general configuration save requires a password', async ({ page }) => {
+    await login(page);
+    await page.goto('/admin/configuration');
+    await page
+        .getByLabel('Application name')
+        .fill('Password protected configuration');
+    await page
+        .getByRole('button', { name: 'Save changes', exact: true })
+        .click();
+    const dialog = page.getByRole('dialog', { name: 'Confirm change' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel('Current password').fill('catalog-test-password');
+    await dialog.getByRole('button', { name: 'Confirm and save' }).click();
+    await expect(dialog).toBeHidden();
+    await page.reload();
+    await expect(page.getByLabel('Application name')).toHaveValue(
+        'Password protected configuration',
+    );
+});
+
+test('sensitive configuration save asks for a password only once', async ({
+    page,
+}) => {
+    await login(page);
+    await page.goto('/admin/configuration');
+    await page
+        .getByRole('button', { name: 'SMTP & Notification', exact: true })
+        .click();
+    await page.getByLabel('Host', { exact: true }).fill('mail.example.test');
+    await page
+        .getByRole('button', { name: 'Save changes', exact: true })
+        .click();
+
+    const dialog = page.getByRole('dialog', { name: 'Confirm change' });
+    await expect(dialog).toBeVisible();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await dialog.getByLabel('Current password').fill('wrong-password');
+    await dialog.getByRole('button', { name: 'Confirm and save' }).click();
+    await expect(dialog.getByText('The password is incorrect.')).toBeVisible();
+    await dialog.getByLabel('Current password').fill('catalog-test-password');
+    await dialog.getByRole('button', { name: 'Confirm and save' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText('Unsaved changes')).toBeHidden();
+    await page.reload();
+    await page
+        .getByRole('button', { name: 'SMTP & Notification', exact: true })
+        .click();
+    await expect(page.getByLabel('Host', { exact: true })).toHaveValue(
+        'mail.example.test',
+    );
+});
+
 test('edited avatar is uploaded and persists after reload', async ({
     page,
 }) => {
@@ -101,9 +153,13 @@ test('edited branding images persist after submitting and reloading', async ({
         .locator('#configuration-form')
         .getByRole('button', { name: 'Save changes' })
         .click();
-    const confirmation = page.getByRole('alertdialog');
-    await expect(confirmation).toContainText('Save configuration changes?');
-    await confirmation.getByRole('button', { name: 'Save changes' }).click();
+    const confirmation = page.getByRole('dialog', { name: 'Confirm change' });
+    await confirmation
+        .getByLabel('Current password')
+        .fill('catalog-test-password');
+    await confirmation
+        .getByRole('button', { name: 'Confirm and save' })
+        .click();
     expect((await response).status()).toBeLessThan(400);
     await page.reload();
     await expect(page.getByLabel('Application name')).toHaveValue(

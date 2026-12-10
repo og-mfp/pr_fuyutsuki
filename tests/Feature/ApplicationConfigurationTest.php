@@ -211,7 +211,7 @@ class ApplicationConfigurationTest extends TestCase
         $super = $this->installationOwner();
         $settings = app(SettingsService::class);
         $this->assertSame(config('app.name'), $settings->get('general.display_name'));
-        $this->actingAs($super)->put(route('admin.configuration.update', 'general'), ['display_name' => 'Fuyutsuki'])->assertRedirect();
+        $this->actingAs($super)->put(route('admin.configuration.update', 'general'), ['display_name' => 'Fuyutsuki', 'current_password' => 'password'])->assertRedirect();
         $this->assertSame('Fuyutsuki', $settings->get('general.display_name'));
         $this->assertDatabaseHas('app_settings', ['key' => 'general.display_name', 'updated_by' => $super->id]);
         $this->assertDatabaseHas('activity_log', ['log_name' => 'configuration', 'description' => 'setting changed']);
@@ -227,10 +227,10 @@ class ApplicationConfigurationTest extends TestCase
         $this->actingAs($this->installationOwner());
         $this->put(route('admin.configuration.update', 'general'), ['split_view_enabled' => 'invalid'])
             ->assertSessionHasErrors('split_view_enabled');
-        $this->put(route('admin.configuration.update', 'general'), ['split_view_enabled' => '0'])
+        $this->put(route('admin.configuration.update', 'general'), ['split_view_enabled' => '0', 'current_password' => 'password'])
             ->assertSessionHasNoErrors();
         $this->get('/dashboard')->assertInertia(fn ($page) => $page->where('branding.split_view_enabled', false));
-        $this->put(route('admin.configuration.update', 'general'), ['split_view_enabled' => '1'])
+        $this->put(route('admin.configuration.update', 'general'), ['split_view_enabled' => '1', 'current_password' => 'password'])
             ->assertSessionHasNoErrors();
         $this->get('/dashboard')->assertInertia(fn ($page) => $page->where('branding.split_view_enabled', true));
     }
@@ -239,19 +239,21 @@ class ApplicationConfigurationTest extends TestCase
     {
         $settings = app(SettingsService::class);
         $this->assertSame('color', $settings->get('general.login_panel_mode'));
+        $this->assertSame('threads', $settings->get('general.login_panel_abstract'));
         $this->assertSame('#e5e5e5', $settings->get('general.login_panel_color'));
         $this->assertSame('', $settings->get('general.login_panel_image'));
 
         $this->actingAs($this->installationOwner());
         $this->put(route('admin.configuration.update', 'general'), [
-            'login_panel_mode' => 'video', 'login_panel_color' => 'red',
-        ])->assertSessionHasErrors(['login_panel_mode', 'login_panel_color']);
+            'login_panel_mode' => 'video', 'login_panel_color' => 'red', 'login_panel_abstract' => 'invalid',
+        ])->assertSessionHasErrors(['login_panel_mode', 'login_panel_color', 'login_panel_abstract']);
         $this->put(route('admin.configuration.update', 'general'), [
-            'login_panel_mode' => 'abstract', 'login_panel_color' => '#aAbBcC',
+            'login_panel_mode' => 'abstract', 'login_panel_color' => '#aAbBcC', 'login_panel_abstract' => 'threads', 'current_password' => 'password',
         ])->assertSessionHasNoErrors();
         $this->post(route('logout'));
         $this->get(route('login'))->assertInertia(fn ($page) => $page
             ->where('branding.login_panel_mode', 'abstract')
+            ->where('branding.login_panel_abstract', 'threads')
             ->where('branding.login_panel_color', '#aAbBcC')
             ->where('branding.login_panel_image', ''));
     }
@@ -266,7 +268,7 @@ class ApplicationConfigurationTest extends TestCase
         ])->assertSessionHasErrors('login_panel_image');
 
         $this->put(route('admin.configuration.update', 'general'), [
-            'login_panel_mode' => 'image', 'login_panel_image' => $this->panelImage(),
+            'login_panel_mode' => 'image', 'login_panel_image' => $this->panelImage(), 'current_password' => 'password',
         ])->assertSessionHasNoErrors();
         $firstUrl = app(SettingsService::class)->get('general.login_panel_image');
         $firstPath = 'branding/'.basename($firstUrl);
@@ -278,7 +280,7 @@ class ApplicationConfigurationTest extends TestCase
         $this->assertCount(1, Storage::disk('public')->files('branding'));
         Storage::disk('public')->assertExists($firstPath);
 
-        $this->put(route('admin.configuration.update', 'general'), ['login_panel_image' => $this->panelImage()])
+        $this->put(route('admin.configuration.update', 'general'), ['login_panel_image' => $this->panelImage(), 'current_password' => 'password'])
             ->assertSessionHasNoErrors();
         $secondUrl = app(SettingsService::class)->get('general.login_panel_image');
         $secondPath = 'branding/'.basename($secondUrl);
@@ -290,7 +292,7 @@ class ApplicationConfigurationTest extends TestCase
             ->where('branding.login_panel_mode', 'image')
             ->where('branding.login_panel_image', $secondUrl));
 
-        $this->actingAs($owner)->put(route('admin.configuration.update', 'general'), ['remove_login_panel_image' => '1'])
+        $this->actingAs($owner)->put(route('admin.configuration.update', 'general'), ['remove_login_panel_image' => '1', 'current_password' => 'password'])
             ->assertSessionHasNoErrors();
         $this->assertSame('', app(SettingsService::class)->get('general.login_panel_image'));
         Storage::disk('public')->assertMissing($secondPath);
@@ -335,10 +337,10 @@ class ApplicationConfigurationTest extends TestCase
         $super = $this->installationOwner();
         $settings = app(SettingsService::class);
 
-        $this->actingAs($super)->put(route('admin.configuration.update', 'general'), ['description' => ''])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($super)->put(route('admin.configuration.update', 'general'), ['description' => '', 'current_password' => 'password'])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('', $settings->get('general.description'));
-        $this->actingAs($super)->put(route('admin.configuration.update', 'general'), ['description' => 'Existing description'])->assertRedirect();
-        $this->put(route('admin.configuration.update', 'general'), ['description' => ''])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($super)->put(route('admin.configuration.update', 'general'), ['description' => 'Existing description', 'current_password' => 'password'])->assertRedirect();
+        $this->put(route('admin.configuration.update', 'general'), ['description' => '', 'current_password' => 'password'])->assertRedirect()->assertSessionHasNoErrors();
 
         $this->assertSame('', AppSetting::where('key', 'general.description')->firstOrFail()->value);
         $this->assertSame('', $settings->get('general.description'));
@@ -362,6 +364,22 @@ class ApplicationConfigurationTest extends TestCase
         $settings->initialize();
         $this->assertSame($count, AppSetting::count());
         $this->assertSame('administrator_created', $settings->get('users.registration_mode'));
+    }
+
+    public function test_general_configuration_requires_password_before_storing_images(): void
+    {
+        Storage::fake('public');
+        config(['filesystems.attachment_disk' => 'public']);
+        $this->actingAs($this->installationOwner());
+        $this->put(route('admin.configuration.update', 'general'), ['display_name' => 'Unconfirmed'])
+            ->assertSessionHasErrors('current_password');
+        $this->put(route('admin.configuration.update', 'general'), ['login_panel_image' => $this->panelImage(), 'current_password' => 'wrong'])
+            ->assertSessionHasErrors('current_password');
+        $this->assertSame([], Storage::disk('public')->files('branding'));
+        $this->assertNotSame('Unconfirmed', app(SettingsService::class)->get('general.display_name'));
+        $this->put(route('admin.configuration.update', 'general'), ['display_name' => 'Confirmed', 'current_password' => 'password'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('Confirmed', app(SettingsService::class)->get('general.display_name'));
     }
 
     public function test_authentication_policies_are_validated_and_enforced(): void
@@ -467,6 +485,13 @@ class ApplicationConfigurationTest extends TestCase
         $this->withSession(['auth.password_confirmed_at' => time()])
             ->put(route('admin.configuration.update', 'authentication'), ['login_max_attempts' => 3])
             ->assertSessionHasNoErrors();
+        $this->withSession(['auth.password_confirmed_at' => time()])
+            ->put(route('admin.configuration.update', 'general'), ['display_name' => 'Recently confirmed'])
+            ->assertSessionHasNoErrors();
+        $this->withSession(['auth.password_confirmed_at' => time() - 901])
+            ->put(route('admin.configuration.update', 'general'), ['display_name' => 'Expired confirmation'])
+            ->assertSessionHasErrors('current_password');
+        $this->assertSame('Recently confirmed', app(SettingsService::class)->get('general.display_name'));
         $this->assertSame(3, app(SettingsService::class)->get('authentication.login_max_attempts'));
         $this->post(route('logout'));
         $this->post(route('login.store'), ['email' => $enrolled->email, 'password' => 'password'])
