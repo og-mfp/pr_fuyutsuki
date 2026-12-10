@@ -86,7 +86,7 @@
     </div>
 
     <aside
-        class="relative hidden items-center justify-center overflow-hidden bg-muted lg:flex"
+        class="relative m-4 hidden items-center justify-center overflow-hidden rounded-2xl bg-muted lg:flex"
         style:background-color={branding?.login_panel_mode === 'color' ? branding?.login_panel_color : undefined}
         aria-hidden="true"
     >
