@@ -97,12 +97,6 @@ class ConfigurationController extends Controller
                 unset($values['password']);
             }
         }
-        $confirmedAt = (int) $request->session()->get('auth.password_confirmed_at', 0);
-        $minutes = (int) $settings->get('authentication.reauthentication_minutes');
-        if ($minutes === 0 || $confirmedAt < time() - $minutes * 60) {
-            $request->validate(['current_password' => ['required', 'current_password']]);
-            $request->session()->put('auth.password_confirmed_at', time());
-        }
         $removedImages = [];
         $attachmentDiskName = config('filesystems.attachment_disk', 'public');
         $attachmentDisk = Storage::disk($attachmentDiskName);
@@ -177,7 +171,6 @@ class ConfigurationController extends Controller
         Gate::authorize('manage-system-settings');
         $data = $request->validate([
             'action' => ['required', 'in:logout,lockdown,unlock'],
-            'current_password' => ['required', 'current_password'],
             'reason' => ['required_if:action,lockdown', 'prohibited_unless:action,lockdown', 'string', 'max:500'],
         ]);
         if (in_array($data['action'], ['logout', 'lockdown'], true)) {

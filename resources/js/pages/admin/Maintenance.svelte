@@ -165,7 +165,6 @@ import { Form, Link, router } from "@inertiajs/svelte";
                 <Field.Field><Field.Label for="maintenance-window">Scheduled window</Field.Label><Input id="maintenance-window" name="scheduled_window" value={settings.scheduled_window} maxlength={255} /><InputError message={errors.scheduled_window} /></Field.Field>
                 <Field.Field><Field.Label for="maintenance-retry">Retry interval (seconds; zero omits the header)</Field.Label><Input id="maintenance-retry" name="retry_after" type="number" min={0} max={86400} value={settings.retry_after} required /><InputError message={errors.retry_after} /></Field.Field>
                 <Field.Field><Field.Label for="maintenance-lead">Announcement lead time (hours)</Field.Label><Input id="maintenance-lead" name="announcement_lead_hours" type="number" min={1} max={720} value={settings.announcement_lead_hours} required /><InputError message={errors.announcement_lead_hours} /></Field.Field>
-                <Field.Field><Field.Label for="maintenance-settings-password">Current password</Field.Label><Input id="maintenance-settings-password" name="current_password" type="password" autocomplete="current-password" /><InputError message={errors.current_password} /></Field.Field>
                 <div class="flex items-end"><Button type="submit" disabled={processing}>Save maintenance settings</Button></div>
             {/snippet}
         </Form>
@@ -183,7 +182,6 @@ import { Form, Link, router } from "@inertiajs/svelte";
                 {#snippet children({ errors })}
                     <p>Record an explanation for {nextIncident ? `the ${nextIncident.command} incident observed at ${nextIncident.observed_at}` : 'the current state'}.</p>
                     <Field.Field><Field.Label for="reconcile_explanation">Explain this incident or observed state</Field.Label><Textarea id="reconcile_explanation" name="explanation" required maxlength={4000} /><InputError message={errors.explanation} /></Field.Field>
-                    <Field.Field><Field.Label for="reconcile_password">Confirm current password</Field.Label><Input id="reconcile_password" name="current_password" type="password" autocomplete="current-password" required /><InputError message={errors.current_password} /></Field.Field>
                     <Button type="submit">Record reconciliation</Button>
                 {/snippet}
             </Form>
@@ -222,7 +220,7 @@ import { Form, Link, router } from "@inertiajs/svelte";
                     ><Dialog.Title>Schedule maintenance</Dialog.Title
                     ><Dialog.Description
                         >Set internal details, public announcement, and
-                        schedule. Confirm with your current password.</Dialog.Description
+                        schedule.</Dialog.Description
                     ></Dialog.Header
                 >
                 <div
@@ -315,11 +313,6 @@ import { Form, Link, router } from "@inertiajs/svelte";
                                     /> Publish announcement</label
                                 >
                             </div>
-                            <Field.Field>
-                                <Field.Label for="create_password">Confirm current password</Field.Label>
-                                <Input id="create_password" name="current_password" type="password" autocomplete="current-password" required />
-                                <InputError message={errors.current_password} />
-                            </Field.Field>
                         {/snippet}
                     </Form>
                 </div>
@@ -372,8 +365,7 @@ import { Form, Link, router } from "@inertiajs/svelte";
                 <Dialog.Header
                     ><Dialog.Title>Edit {selectedWindow.title}</Dialog.Title
                     ><Dialog.Description
-                        >Update this scheduled window. Confirm with your current
-                        password.</Dialog.Description
+                        >Update this scheduled window.</Dialog.Description
                     ></Dialog.Header
                 >
                 <div
@@ -505,19 +497,7 @@ import { Form, Link, router } from "@inertiajs/svelte";
                                         checked={selectedWindow.published}
                                     /> Publish announcement</label
                                 >
-                                <Field.Field
-                                    ><Field.Label for="edit-password"
-                                        >Confirm current password</Field.Label
-                                    ><Input
-                                        id="edit-password"
-                                        name="current_password"
-                                        type="password"
-                                        autocomplete="current-password"
-                                        required
-                                    /><InputError
-                                        message={errors.current_password}
-                                    /></Field.Field
-                                >
+
                             </div>
                         {/snippet}
                     </Form>
@@ -550,20 +530,7 @@ import { Form, Link, router } from "@inertiajs/svelte";
                     onSuccess={() => (cancelOpen = false)}
                     class="grid gap-3"
                 >
-                    {#snippet children({ errors, processing })}
-                        <Field.Field
-                            ><Field.Label for="cancel-password"
-                                >Confirm current password</Field.Label
-                            ><Input
-                                id="cancel-password"
-                                name="current_password"
-                                type="password"
-                                autocomplete="current-password"
-                                required
-                            /><InputError
-                                message={errors.current_password}
-                            /></Field.Field
-                        >
+                    {#snippet children({ processing })}
                         <Dialog.Footer
                             ><Dialog.Close
                                 >{#snippet child({ props })}<Button

@@ -61,7 +61,7 @@
 <div data-auth-layout class="grid min-h-svh lg:grid-cols-2">
     <div class="flex flex-col p-6 md:p-10">
         <Link href={home()} class="flex items-center gap-2 self-center font-medium lg:self-start" aria-label={page.props.name}>
-            <AppLogo />
+            <AppLogo boxFallback />
         </Link>
 
         <main class="flex flex-1 items-center justify-center py-10">

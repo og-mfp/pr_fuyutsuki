@@ -65,7 +65,7 @@ For production, PostgreSQL is the recommended database for Fuyutsuki, but it is 
 
 | Variable | Available values / format | Example default | Description |
 |---|---|---|---|
-| `APP_NAME` | Any application name | `Laravel` | Framework application identity. |
+| `APP_NAME` | Any application name | `Fuyutsuki` | Framework application identity. |
 | `APP_ENV` | `local`, `testing`, `staging`, `production`, or a custom environment name | `local` | Determines environment-specific behavior. |
 | `APP_KEY` | Laravel-generated encryption key | Empty | Encryption key for application secrets and encrypted data. |
 | `APP_DEBUG` | `true`, `false` | `true` | Enables detailed exception output. |
@@ -73,8 +73,8 @@ For production, PostgreSQL is the recommended database for Fuyutsuki, but it is 
 | `APP_LOCALE` | Locale with installed translations, such as `en`, `id` | `en` | Framework default language. |
 | `APP_FALLBACK_LOCALE` | Available translation locale | `en` | Fallback when a translation is missing. |
 | `APP_FAKER_LOCALE` | Faker locale, such as `en_US`, `id_ID` | `en_US` | Development and testing data generation. |
-| `APP_MAINTENANCE_DRIVER` | `file`, `cache`, `array` | `file` | Laravel maintenance-state backend. |
-| `APP_MAINTENANCE_STORE` | Configured cache store name | Not set | Cache store used when maintenance mode uses the cache driver. |
+| `APP_MAINTENANCE_DRIVER` | `file`, `cache` | `file` | Laravel maintenance-state backend. |
+| `APP_MAINTENANCE_STORE` | Configured cache store name | `database` fallback | Cache store used when maintenance mode uses the cache driver. |
 | `PHP_CLI_SERVER_WORKERS` | Positive integer, such as `2`, `4`, `8` | Not set | Worker count for PHP's development server. |
 | `BCRYPT_ROUNDS` | Integer work factor; typically `10`–`14` | `12` | Computational cost of bcrypt hashing. |
 | `TRUSTED_PROXIES` | Comma-separated IP addresses or CIDR ranges | Not set | Trusted reverse proxies for forwarded request metadata. |
@@ -85,7 +85,7 @@ These are recognized by the current configuration even though they are not inclu
 
 | Variable | Available values | Fallback | Description |
 |---|---|---|---|
-| `APP_VERSION` | Version string, e.g. `1.2.0` | `dev` | Application version identifier. |
+| `ERROR_CODE_PREFIX` | Prefix string | `FUY` | Prefix used by diagnostic event codes. |
 | `APP_PREVIOUS_KEYS` | Comma-separated previous encryption keys | Empty | Supports decrypting data encrypted with previous keys during a controlled key rotation. |
 
 ### Application security guidance
@@ -94,7 +94,7 @@ These are recognized by the current configuration even though they are not inclu
 - Keep `APP_DEBUG=false` in production.
 - Use `APP_URL=https://...` when the application is publicly deployed over HTTPS.
 - Only trust verified reverse proxy addresses. Do not use a blanket trusted-proxy setting without understanding the deployment network.
-- Prefer `file` maintenance mode on a single server, or a correctly configured shared cache store for multi-instance deployments. The `array` driver is not suitable for persistent production maintenance state.
+- Prefer `file` maintenance mode on a single server, or a correctly configured shared cache store for multi-instance deployments. An in-memory cache store is not suitable for persistent production maintenance state.
 - Benchmark bcrypt cost before increasing `BCRYPT_ROUNDS`.
 
 Fuyutsuki's dashboard localization currently restricts language selection to `en` and `id`. Setting another `APP_LOCALE` value does not automatically create translations for it.
@@ -229,8 +229,8 @@ These values normally do not require changes for a standard installation.
 | `SESSION_ENCRYPT` | `true`, `false` | `false` | Encrypt stored session data. |
 | `SESSION_PATH` | Cookie path | `/` | Session cookie URL scope. |
 | `SESSION_DOMAIN` | `null` or domain, e.g. `.example.com` | `null` | Cookie domain scope. |
-| `SESSION_SECURE_COOKIE` | `true`, `false`, `null` | `null` fallback | Restricts cookies to HTTPS when true. |
-| `SESSION_CONNECTION` | Configured database/Redis connection | `null` | Explicit session connection. |
+| `SESSION_SECURE_COOKIE` | `true`, `false` | `false` fallback outside production | Restricts cookies to HTTPS when true; always enabled when `APP_ENV=production`, even if set to false. |
+| `SESSION_CONNECTION` | Configured database or Redis connection name | `null` | Explicit connection for the selected backend. For database sessions, `null` uses the default database connection; `default` is not a configured database connection name in this project. |
 | `SESSION_TABLE` | Table name | `sessions` | Session database table. |
 | `SESSION_STORE` | Configured cache store | `null` | Cache-backed session store. |
 | `SESSION_EXPIRE_ON_CLOSE` | `true`, `false` | `false` | Requests browser-close session expiration. |
@@ -399,7 +399,7 @@ Do not use this storage location for private documents, confidential exports, or
 |---|---|---|---|
 | `AWS_ACCESS_KEY_ID` | Credential string | Empty | Access key when required. |
 | `AWS_SECRET_ACCESS_KEY` | Credential string | Empty | Secret key when required. |
-| `AWS_DEFAULT_REGION` | Region identifier, e.g. `us-east-1`, `ap-southeast-1` | `us-east-1` | S3 region. |
+| `AWS_DEFAULT_REGION` | Region identifier, e.g. `us-east-1`, `ap-southeast-1` | Unset for filesystem; `us-east-1` for SES, SQS and DynamoDB | AWS service region. Set explicitly for S3. |
 | `AWS_BUCKET` | Bucket name | Empty | Target bucket. |
 | `AWS_URL` | Complete HTTP(S) URL | Empty | Custom object URL or CDN base. |
 | `AWS_ENDPOINT` | Complete HTTP(S) URL | Empty | S3-compatible endpoint. |
@@ -434,7 +434,7 @@ These mailers are declared in `config/mail.php`. Provider-based mailers may requ
 | Variable | Available values / format | Default | Description |
 |---|---|---|---|
 | `MAIL_MAILER` | Configured mailer name | `log` | Default mail delivery transport. |
-| `MAIL_SCHEME` | `null`, `smtp`, `smtps` | `null` | SMTP transport scheme. |
+| `MAIL_SCHEME` | `null`, `smtp`, `smtps` (Compose defaults to `tls`) | `null` | SMTP transport scheme. |
 | `MAIL_HOST` | Hostname or IP | `127.0.0.1` | SMTP server address. |
 | `MAIL_PORT` | Integer; typically `25`, `465`, `587`, `1025`, `2525` | `2525` | SMTP server port. |
 | `MAIL_USERNAME` | String or `null` | `null` | SMTP account username. |
@@ -490,6 +490,50 @@ The implementation enforces a minimum of one day for general retention, and secu
 
 Do not disable security audit logging as a routine performance optimization.
 
+## Additional framework and integration overrides
+
+These options are read by the checked-in configuration but are conditional on the selected driver or integration. Unset means no value is supplied by this repository. A configured driver does not guarantee that its extension, package, service, or credentials are installed.
+
+| Variable | Fallback | Technical effect |
+|---|---|---|
+| `AUTH_GUARD` | `web` | Default Laravel authentication guard; Fortify explicitly uses `web`. |
+| `AUTH_PASSWORD_BROKER` | `users` | Default password broker; Fortify explicitly uses `users`. |
+| `AUTH_MODEL` | `App\Models\User` | Eloquent user provider model class. Changing it requires a compatible model. |
+| `AUTH_PASSWORD_RESET_TOKEN_TABLE` | `password_reset_tokens` | Password-reset token table. |
+| `AUTH_PASSWORD_TIMEOUT` | `10800` seconds | Password-confirmation validity period. |
+| `PASSKEYS_USER_HANDLE_SECRET` | `APP_KEY` | Secret for Fortify passkey user handles; keep stable across deployments and rotations. Passkey relying party and allowed origin derive from `APP_URL`. |
+| `CACHE_STORAGE_DISK` | Unset | Filesystem disk for the `storage` cache store. |
+| `CACHE_STORAGE_PATH` | `framework/cache/data` | Path within that disk for the `storage` cache store. |
+| `REDIS_CACHE_CONNECTION` | `cache` | Redis connection for cache values. |
+| `REDIS_CACHE_LOCK_CONNECTION` | `default` | Redis connection for cache locks. |
+| `DYNAMODB_CACHE_TABLE` | `cache` | DynamoDB cache table name. |
+| `DYNAMODB_ENDPOINT` | Unset | Custom DynamoDB endpoint URL. |
+| `REDIS_CA_FILE` | Unset | CA certificate file supplied in the Redis connection context for both configured connections. |
+| `REDIS_MAX_RETRIES` | `3` | Redis connection retry count. |
+| `REDIS_BACKOFF_ALGORITHM` | `decorrelated_jitter` | Redis client retry backoff algorithm. |
+| `REDIS_BACKOFF_BASE` | `100` | Redis retry backoff base in milliseconds. |
+| `REDIS_BACKOFF_CAP` | `1000` | Redis retry backoff cap in milliseconds. |
+| `BEANSTALKD_QUEUE_HOST` | `localhost` | Beanstalkd host. |
+| `BEANSTALKD_QUEUE` | `default` | Beanstalkd queue tube. |
+| `BEANSTALKD_QUEUE_RETRY_AFTER` | `90` seconds | Beanstalkd job retry interval. |
+| `SQS_PREFIX` | `https://sqs.us-east-1.amazonaws.com/your-account-id` | SQS queue URL prefix; configure for the actual account and region. |
+| `SQS_QUEUE` | `default` | SQS queue name. |
+| `SQS_SUFFIX` | Unset | Optional SQS queue name suffix. |
+| `POSTMARK_API_KEY` | Unset | Postmark service credential. |
+| `RESEND_API_KEY` | Unset | Resend service credential. |
+| `SLACK_BOT_USER_OAUTH_TOKEN` | Unset | Slack notification bot token, separate from the logging webhook. |
+| `SLACK_BOT_USER_DEFAULT_CHANNEL` | Unset | Default Slack notification channel. |
+| `LOG_SLACK_WEBHOOK_URL` | Unset | Slack logging webhook URL. |
+| `LOG_SLACK_USERNAME` | `APP_NAME` or `Laravel` | Slack log sender name. |
+| `LOG_SLACK_EMOJI` | `:boom:` | Slack log sender emoji. |
+| `LOG_PAPERTRAIL_HANDLER` | Monolog `SyslogUdpHandler` class | Handler class for the Papertrail channel. |
+| `PAPERTRAIL_URL` | Unset | Papertrail host used in the TLS connection string. |
+| `PAPERTRAIL_PORT` | Unset | Papertrail port. |
+| `LOG_STDERR_FORMATTER` | Unset | Optional Monolog formatter class for stderr. |
+| `LOG_SYSLOG_FACILITY` | PHP `LOG_USER` | Syslog facility. |
+
+Laravel recognizes reserved `.env` values such as `true`, `false`, `null`, and `empty`; quote values containing spaces. Actual process environment variables can take precedence over `.env`. After configuration is cached, Laravel does not load `.env` on each request, so change the environment and rebuild the configuration cache during deployment.
+
 ## 13. Frontend and deployment configuration
 
 | Variable | Available values / format | Default | Description |
@@ -500,17 +544,19 @@ Variables prefixed with `VITE_` may be exposed to frontend code through Vite. Ne
 
 Changing `VITE_APP_NAME` requires rebuilding frontend assets to update compiled values.
 
-### Deployment-specific variables requiring verification
+### Container and Compose variables
 
-The following variables appear in the proposed documentation but are not confirmed as active on the reviewed repository branch.
+The supplied Compose file passes only its explicitly listed environment entries to the app container. Adding an entry to the host `.env` does not by itself pass it through; extend the Compose environment or configure the deployment platform when another application override is needed. Compose also fixes PostgreSQL, database sessions/cache/queue, and enables both worker and scheduler.
 
-| Variable | Proposed values | Status |
+| Variable | Default / requirement | Technical effect |
 |---|---|---|
-| `ERROR_CODE_PREFIX` | Prefix string, e.g. `FUY-` | Verify the error-code generator before documenting as supported. |
-| `APP_BIND_ADDRESS` | IP address such as `127.0.0.1` or `0.0.0.0` | Only applicable if the deployment tooling consumes it. |
-| `POSTGRES_ADMIN_PASSWORD` | Secret string | Only applicable if a Compose or deployment bootstrap defines it. |
+| `APP_BIND_ADDRESS` | `127.0.0.1` | Host interface for the published container port. |
+| `APP_PORT` | `8080` | Host port mapped to container port 8080. |
+| `POSTGRES_ADMIN_PASSWORD` | Required by Compose | Bootstrap PostgreSQL `postgres` password; distinct from the application role password. Initialization scripts run only on a fresh database volume. |
+| `QUEUE_WORKER_ENABLED` | `false` in supervisor; Compose sets `true` | Starts `queue:work` when exactly `true`. |
+| `SCHEDULER_ENABLED` | `false` in supervisor; Compose sets `true` | Runs `schedule:run` every 60 seconds when exactly `true`. |
 
-These values should not be presented as required configuration until their backend consumers or deployment definitions are confirmed.
+Compose requires `APP_KEY`, `APP_URL`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `MAIL_HOST`, and `MAIL_FROM_ADDRESS`, even if a different mailer is selected. Its app container defaults to SMTP on port 587 with `MAIL_SCHEME=tls`. The production container entrypoint also requires `APP_DEBUG=false`, a persistent key, `DB_HOST`, and PostgreSQL.
 
 ## 14. Recommended environment profiles
 
@@ -528,7 +574,7 @@ These values should not be presented as required configuration until their backe
 | `MAIL_MAILER` | `log` or local `smtp` | Properly configured SMTP/provider |
 | `FILESYSTEM_DISK` | `local` | `local` or `s3` |
 | `ATTACHMENT_STORAGE_MODE` | `LOCAL` | `LOCAL` or `S3` |
-| `SESSION_SECURE_COOKIE` | `null` for local HTTP | `true` |
+| `SESSION_SECURE_COOKIE` | `false` for local HTTP | `true` (enforced in production) |
 
 These are recommended deployment profiles, not hardcoded application modes.
 

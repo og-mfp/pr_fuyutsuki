@@ -19,3 +19,6 @@ minimumReleaseAgeExclude:
 permissions:
   '@tanstack/svelte-table':
     skills: true
+skills:
+  dirs:
+    - .claude/skills

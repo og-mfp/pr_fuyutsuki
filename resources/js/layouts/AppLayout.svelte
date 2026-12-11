@@ -25,7 +25,7 @@
     let warningOpen = $state(Boolean(page.props.maintenanceWarning));
     type Pane = { path: string; source: string; title: string };
     const dashboardPath = '/dashboard';
-    const storageKey = 'ovenoz.workspace-split';
+    const storageKey = 'fuyutsuki.workspace-split';
     let splitMode = $state(false);
     let paneDisabled = $state(false);
     const splitEnabled = $derived((page.props.branding as { split_view_enabled?: boolean } | undefined)?.split_view_enabled === true && !paneDisabled);

@@ -22,7 +22,7 @@ services:
             MAIL_USERNAME: '${MAIL_USERNAME:-}'
             MAIL_PASSWORD: '${MAIL_PASSWORD:-}'
             MAIL_FROM_ADDRESS: '${MAIL_FROM_ADDRESS:?Set MAIL_FROM_ADDRESS}'
-            MAIL_FROM_NAME: '${MAIL_FROM_NAME:-Ovenoz}'
+            MAIL_FROM_NAME: '${MAIL_FROM_NAME:-Fuyutsuki}'
             QUEUE_CONNECTION: database
             SESSION_DRIVER: database
             CACHE_STORE: database

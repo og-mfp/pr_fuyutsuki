@@ -32,7 +32,6 @@
     import { Spinner } from "@/components/ui/spinner";
     import { Switch } from "@/components/ui/switch";
     import { Textarea } from "@/components/ui/textarea";
-    import PasswordInput from "@/components/PasswordInput.svelte";
     import ConfirmDialog from "@/components/shared/ConfirmDialog.svelte";
     import ImageEditor from "@/components/shared/ImageEditor.svelte";
 
@@ -52,8 +51,6 @@
     let discardDialogOpen = $state(false);
     let saveDialogOpen = $state(false);
     let pendingCategory = $state<string | null>(null);
-    let passwordDialogOpen = $state(false);
-    let passwordConfirmedUntil = $state(0);
     let emergencyAction = $state<"logout" | "lockdown" | "unlock" | null>(null);
     let previews = $state<Record<string, { name: string; url: string }>>({});
     let uploadValues = $state<Record<string, string>>({});
@@ -139,16 +136,6 @@
         if (pendingCategory) applyCategory(pendingCategory);
         pendingCategory = null;
     }
-    function beginSave() {
-        if (
-            Number(settings?.authentication?.reauthentication_minutes) === 0 ||
-                Date.now() >= passwordConfirmedUntil
-        ) {
-            passwordDialogOpen = true;
-            return;
-        }
-        saveDialogOpen = true;
-    }
     function confirmSave() {
         (document.getElementById("configuration-form") as HTMLFormElement)?.requestSubmit();
     }
@@ -183,17 +170,7 @@
             novalidate
             options={{ preserveScroll: true, only: ["settings", "defaultRoleOptions", "minimumPasswordLength", "name", "appVersion", "maintenanceActive", "maintenanceWarning", "maintenanceAnnouncements", "branding", "canRegister", "auth", "sidebarOpen"] }}
             onSuccess={() => {
-                if (passwordDialogOpen)
-                    passwordConfirmedUntil =
-                        Date.now() +
-                        Number(
-                            values.reauthentication_minutes ??
-                                settings.authentication
-                                    .reauthentication_minutes,
-                        ) *
-                            60000;
                 changed = false;
-                passwordDialogOpen = false;
                 clearUploads();
             }}
         >
@@ -418,7 +395,7 @@
                                 {#if changed}<p class="text-sm">Unsaved changes</p>{/if}
                                 <Button
                                     type="button"
-                                    onclick={beginSave}
+                                    onclick={() => (saveDialogOpen = true)}
                                     disabled={processing || !changed}
                                     ><SaveIcon /> Save changes</Button
                                 >
@@ -749,13 +726,7 @@
                                                 "Minutes of recent failure evidence.",
                                             )}
                                         </div>
-                                        {@render securityNumber(
-                                            "reauthentication_minutes",
-                                            "Reauthentication for sensitive configuration changes",
-                                            0,
-                                            120,
-                                            "Minutes a password confirmation remains valid; 0 requires it on every save.",
-                                        )}
+                
                                     </Field.Group></Card.Content
                                 >
                             </Card.Root>
@@ -1338,52 +1309,6 @@
                             </Card.Root>
                         </div>
                     {/if}
-                        <Dialog bind:open={passwordDialogOpen}>
-                            <DialogContent>
-                                <div class="space-y-4">
-                                    <DialogTitle>Confirm change</DialogTitle>
-                                    <DialogDescription
-                                        >Enter your current password to save
-                                        these settings.</DialogDescription
-                                    >
-                                    <Field.Field
-                                        data-invalid={!!errors.current_password}
-                                    >
-                                        <Field.Label for="current_password"
-                                            >Current password</Field.Label
-                                        >
-                                        <PasswordInput
-                                            id="current_password"
-                                            name="current_password"
-                                            form="configuration-form"
-                                            autocomplete="current-password"
-                                            required
-                                            aria-invalid={!!errors.current_password}
-                                        />
-                                        {#if errors.current_password}<Field.Error
-                                                >{errors.current_password}</Field.Error
-                                            >{/if}
-                                    </Field.Field>
-                                    <div class="flex justify-end gap-2">
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            onclick={() =>
-                                                (passwordDialogOpen = false)}
-                                            >Cancel</Button
-                                        >
-                                        <Button
-                                            type="submit"
-                                            form="configuration-form"
-                                            disabled={processing}
-                                            >{processing
-                                                ? "Saving…"
-                                                : "Confirm and save"}</Button
-                                        >
-                                    </div>
-                                </div>
-                            </DialogContent>
-                        </Dialog>
                 </div>
             {/snippet}
         </Form>
@@ -1405,8 +1330,8 @@
                 >
                 <DialogDescription
                     >{emergencyAction === "lockdown"
-                        ? "All non-owner sessions will end. Give a reason that will appear on the login page, then confirm with your password."
-                        : "Enter your password to confirm this emergency action."}</DialogDescription
+                        ? "All non-owner sessions will end. Give a reason that will appear on the login page."
+                        : "Confirm this emergency action."}</DialogDescription
                 >
                 <Form
                     action="/admin/configuration/emergency"
@@ -1438,26 +1363,7 @@
                                         >{/if}
                                 </Field.Field>
                             {/if}
-                            <Field.Field
-                                data-invalid={!!errors.current_password}
-                            >
-                                <Field.Label for="emergency_password"
-                                    >Current password</Field.Label
-                                >
-                                <PasswordInput
-                                    id="emergency_password"
-                                    name="current_password"
-                                    autocomplete="current-password"
-                                    required
-                                    aria-invalid={!!errors.current_password}
-                                />
-                                {#if errors.current_password}<Field.Error
-                                        >{errors.current_password}</Field.Error
-                                    >{/if}
-                                {#if errors.action}<Field.Error
-                                        >{errors.action}</Field.Error
-                                    >{/if}
-                            </Field.Field>
+                            {#if errors.action}<Field.Error>{errors.action}</Field.Error>{/if}
                             <div class="flex justify-end gap-2">
                                 <Button
                                     type="button"

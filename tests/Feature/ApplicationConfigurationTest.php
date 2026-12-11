@@ -177,10 +177,6 @@ class ApplicationConfigurationTest extends TestCase
         $this->actingAs($owner)->put(route('admin.configuration.update', 'smtp'), [
             'enabled' => '1', 'host' => 'smtp.example.com', 'port' => 465, 'scheme' => 'smtps',
             'username' => 'mailer', 'password' => 'secret-value', 'from_address' => 'mail@example.com',
-        ])->assertSessionHasErrors('current_password');
-        $this->put(route('admin.configuration.update', 'smtp'), [
-            'enabled' => '1', 'host' => 'smtp.example.com', 'port' => 465, 'scheme' => 'smtps',
-            'username' => 'mailer', 'password' => 'secret-value', 'from_address' => 'mail@example.com', 'current_password' => 'password',
         ])->assertSessionHasNoErrors();
         $this->assertNotSame('secret-value', AppSetting::where('key', 'smtp.password')->firstOrFail()->value);
         $this->assertSame('secret-value', app(SettingsService::class)->get('smtp.password'));
@@ -202,6 +198,8 @@ class ApplicationConfigurationTest extends TestCase
         $this->actingAs($normal)->get(route('admin.configuration.index'))->assertForbidden();
         $normal->groups()->attach($this->privilegedUser()->groups()->firstOrFail());
         $this->get(route('admin.configuration.index'))->assertForbidden();
+        $this->put(route('admin.configuration.update', 'general'), ['display_name' => 'Unauthorized'])->assertForbidden();
+        $this->post(route('admin.configuration.emergency'), ['action' => 'unlock'])->assertForbidden();
         $super = $this->installationOwner();
         $this->actingAs($super)->get(route('admin.configuration.index'))->assertOk();
     }
@@ -346,18 +344,11 @@ class ApplicationConfigurationTest extends TestCase
         $this->assertSame('', $settings->get('general.description'));
     }
 
-    public function test_sensitive_updates_require_password_every_time_and_initialization_is_idempotent(): void
+    public function test_configuration_updates_do_not_require_password_and_initialization_is_idempotent(): void
     {
-        $super = $this->installationOwner();
-        $this->actingAs($super)->put(route('admin.configuration.update', 'users'), ['registration_mode' => 'administrator_created'])
-            ->assertSessionHasErrors('current_password');
-        $this->put(route('admin.configuration.update', 'users'), ['registration_mode' => 'administrator_created', 'current_password' => 'wrong'])
-            ->assertSessionHasErrors('current_password');
-        $this->put(route('admin.configuration.update', 'users'), ['registration_mode' => 'administrator_created', 'current_password' => 'password'])
-            ->assertRedirect();
-        $this->withSession(['auth.password_confirmed_at' => time()])
-            ->put(route('admin.configuration.update', 'users'), ['registration_mode' => 'public'])
-            ->assertSessionHasErrors('current_password');
+        $this->actingAs($this->installationOwner())
+            ->put(route('admin.configuration.update', 'users'), ['registration_mode' => 'administrator_created'])
+            ->assertSessionHasNoErrors();
         $settings = app(SettingsService::class);
         $settings->initialize();
         $count = AppSetting::count();
@@ -366,20 +357,14 @@ class ApplicationConfigurationTest extends TestCase
         $this->assertSame('administrator_created', $settings->get('users.registration_mode'));
     }
 
-    public function test_general_configuration_requires_password_before_storing_images(): void
+    public function test_general_configuration_accepts_image_without_password(): void
     {
         Storage::fake('public');
         config(['filesystems.attachment_disk' => 'public']);
-        $this->actingAs($this->installationOwner());
-        $this->put(route('admin.configuration.update', 'general'), ['display_name' => 'Unconfirmed'])
-            ->assertSessionHasErrors('current_password');
-        $this->put(route('admin.configuration.update', 'general'), ['login_panel_image' => $this->panelImage(), 'current_password' => 'wrong'])
-            ->assertSessionHasErrors('current_password');
-        $this->assertSame([], Storage::disk('public')->files('branding'));
-        $this->assertNotSame('Unconfirmed', app(SettingsService::class)->get('general.display_name'));
-        $this->put(route('admin.configuration.update', 'general'), ['display_name' => 'Confirmed', 'current_password' => 'password'])
+        $this->actingAs($this->installationOwner())
+            ->put(route('admin.configuration.update', 'general'), ['login_panel_image' => $this->panelImage()])
             ->assertSessionHasNoErrors();
-        $this->assertSame('Confirmed', app(SettingsService::class)->get('general.display_name'));
+        $this->assertCount(1, Storage::disk('public')->files('branding'));
     }
 
     public function test_authentication_policies_are_validated_and_enforced(): void
@@ -434,11 +419,7 @@ class ApplicationConfigurationTest extends TestCase
             ['id' => 'normal-session', 'user_id' => $normal->id, 'payload' => 'data', 'last_activity' => time()],
         ]);
         $this->actingAs($super)->post(route('admin.configuration.emergency'), [
-            'action' => 'logout', 'current_password' => 'wrong',
-        ])->assertRedirect();
-        $this->assertDatabaseHas('sessions', ['id' => 'normal-session']);
-        $this->post(route('admin.configuration.emergency'), [
-            'action' => 'logout', 'current_password' => 'password',
+            'action' => 'logout',
         ])->assertRedirect();
         $this->assertDatabaseHas('sessions', ['id' => 'super-session']);
         $this->assertDatabaseMissing('sessions', ['id' => 'normal-session']);
@@ -482,16 +463,8 @@ class ApplicationConfigurationTest extends TestCase
         $this->actingAs($super)->put(route('admin.configuration.update', 'authentication'), [
             'mfa_enabled' => '0', 'reauthentication_minutes' => 15, 'current_password' => 'password',
         ])->assertSessionHasNoErrors();
-        $this->withSession(['auth.password_confirmed_at' => time()])
-            ->put(route('admin.configuration.update', 'authentication'), ['login_max_attempts' => 3])
+        $this->put(route('admin.configuration.update', 'authentication'), ['login_max_attempts' => 3])
             ->assertSessionHasNoErrors();
-        $this->withSession(['auth.password_confirmed_at' => time()])
-            ->put(route('admin.configuration.update', 'general'), ['display_name' => 'Recently confirmed'])
-            ->assertSessionHasNoErrors();
-        $this->withSession(['auth.password_confirmed_at' => time() - 901])
-            ->put(route('admin.configuration.update', 'general'), ['display_name' => 'Expired confirmation'])
-            ->assertSessionHasErrors('current_password');
-        $this->assertSame('Recently confirmed', app(SettingsService::class)->get('general.display_name'));
         $this->assertSame(3, app(SettingsService::class)->get('authentication.login_max_attempts'));
         $this->post(route('logout'));
         $this->post(route('login.store'), ['email' => $enrolled->email, 'password' => 'password'])

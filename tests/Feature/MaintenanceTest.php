@@ -45,7 +45,7 @@ class MaintenanceTest extends TestCase
         $admin = $this->installationOwner();
         $this->actingAs($admin)->put(route('admin.configuration.update', 'health_maintenance'), [
             'heading' => 'Planned work',
-        ])->assertSessionHasErrors('current_password');
+        ])->assertSessionHasNoErrors();
         $this->put(route('admin.configuration.update', 'health_maintenance'), [
             'heading' => 'Planned work', 'retry_after' => 86401, 'current_password' => 'password',
         ])->assertSessionHasErrors('retry_after');

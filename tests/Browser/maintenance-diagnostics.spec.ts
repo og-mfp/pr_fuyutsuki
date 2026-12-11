@@ -231,9 +231,6 @@ test('maintenance date and time pickers preserve values through create and edit 
 
     await end.fill('04/01/2030');
     await page.getByLabel('Estimated completion time').fill('11:30 AM');
-    await page
-        .getByLabel('Confirm current password', { exact: true })
-        .fill('catalog-test-password');
     await expect(page.getByRole('dialog')).toHaveCount(1);
     await page.getByRole('button', { name: 'Schedule', exact: true }).click();
 
@@ -260,9 +257,6 @@ test('maintenance date and time pickers preserve values through create and edit 
     ).toHaveValue('2030-01-04T11:30');
     await editEnd.fill('05/01/2030');
     await page.getByLabel('Estimated completion time').fill('11:30 AM');
-    await page
-        .getByLabel('Confirm current password', { exact: true })
-        .fill('catalog-test-password');
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(
         page.getByRole('dialog', { name: 'Edit Date picker schedule' }),

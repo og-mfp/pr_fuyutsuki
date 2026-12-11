@@ -24,7 +24,7 @@ test('untrusted restored window URLs fall back to local pages', async ({
         await page.evaluate(
             (path) =>
                 localStorage.setItem(
-                    'ovenoz.workspace-split',
+                    'fuyutsuki.workspace-split',
                     JSON.stringify({
                         enabled: true,
                         activePane: 0,
@@ -52,7 +52,7 @@ test('untrusted restored window URLs fall back to local pages', async ({
                 page.evaluate(
                     () =>
                         JSON.parse(
-                            localStorage.getItem('ovenoz.workspace-split')!,
+                            localStorage.getItem('fuyutsuki.workspace-split')!,
                         ).panes[0],
                 ),
             )
@@ -135,7 +135,7 @@ test('forged navigation reports cannot change a sibling window or its persisted 
     expect(
         await page.evaluate(
             () =>
-                JSON.parse(localStorage.getItem('ovenoz.workspace-split')!)
+                JSON.parse(localStorage.getItem('fuyutsuki.workspace-split')!)
                     .panes,
         ),
     ).toEqual(['/dashboard', '/dashboard']);

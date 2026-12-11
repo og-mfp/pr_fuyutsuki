@@ -96,4 +96,24 @@ class AuthenticationTest extends TestCase
 
         $response->assertTooManyRequests();
     }
+
+    public function test_rate_limited_inertia_login_renders_error_and_preserves_retry_headers(): void
+    {
+        $user = User::factory()->create();
+        $key = app(RiskCounterService::class)->key('login-identity-ip', $user->email.'|127.0.0.1');
+        RateLimiter::increment(md5('login'.$key), amount: 5);
+
+        foreach ([true, false] as $debug) {
+            config(['app.debug' => $debug]);
+            $this->withHeaders(['X-Inertia' => 'true', 'Accept' => 'text/html, application/xhtml+xml'])
+                ->post(route('login.store'), ['email' => $user->email, 'password' => 'wrong-password'])
+                ->assertTooManyRequests()
+                ->assertHeader('X-Inertia', 'true')
+                ->assertHeader('Retry-After')
+                ->assertHeader('X-RateLimit-Limit', '5')
+                ->assertHeader('X-RateLimit-Remaining', '0')
+                ->assertJsonPath('component', 'errors/Index')
+                ->assertJsonPath('props.status', 429);
+        }
+    }
 }

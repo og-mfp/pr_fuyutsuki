@@ -66,3 +66,15 @@ test('error references stay inside the card on narrow screens', async ({
         ),
     ).toBeLessThanOrEqual(320);
 });
+
+test('error page follows the selected dark theme', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('appearance', 'dark'));
+    await showError(page);
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    const colors = await page.locator('.error-page').evaluate((element) => ({
+        actual: getComputedStyle(element).backgroundColor,
+        theme: getComputedStyle(document.documentElement).getPropertyValue('--background').trim(),
+    }));
+    expect(colors.actual).not.toBe('rgb(255, 255, 255)');
+    expect(colors.theme).not.toBe('');
+});

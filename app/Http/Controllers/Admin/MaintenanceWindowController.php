@@ -88,7 +88,6 @@ class MaintenanceWindowController extends Controller
     public function store(Request $request, MaintenanceManagementService $service): RedirectResponse
     {
         Gate::authorize('manage-system-settings');
-        $request->validate(['current_password' => ['required', 'current_password']]);
         $service->create($this->validated($request), $request->user(), $request->user()->timezone);
 
         return back();
@@ -97,7 +96,6 @@ class MaintenanceWindowController extends Controller
     public function update(Request $request, MaintenanceWindow $window, MaintenanceManagementService $service): RedirectResponse
     {
         Gate::authorize('manage-system-settings');
-        $request->validate(['current_password' => ['required', 'current_password']]);
         $service->update($window, $this->validated($request), $request->user(), $request->user()->timezone);
 
         return back();
@@ -106,7 +104,6 @@ class MaintenanceWindowController extends Controller
     public function destroy(Request $request, MaintenanceWindow $window, MaintenanceManagementService $service): RedirectResponse
     {
         Gate::authorize('manage-system-settings');
-        $request->validate(['current_password' => ['required', 'current_password']]);
         $service->cancel($window, $request->user());
 
         return back();
@@ -117,7 +114,6 @@ class MaintenanceWindowController extends Controller
         Gate::authorize('manage-system-settings');
         $data = $request->validate([
             'explanation' => ['required', 'string', 'max:4000'],
-            'current_password' => ['required', 'current_password'],
         ]);
         $service->reconcile($data['explanation'], $request->user());
 

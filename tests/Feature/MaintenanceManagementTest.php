@@ -81,10 +81,26 @@ class MaintenanceManagementTest extends TestCase
         ]);
 
         $this->actingAs($actor)->get(route('admin.maintenance.index'))->assertForbidden();
+        $this->post(route('admin.maintenance.store'), [])->assertForbidden();
         $this->put(route('admin.maintenance.update', $window), ['current_password' => 'password'])->assertForbidden();
         $this->delete(route('admin.maintenance.destroy', $window), ['current_password' => 'password'])->assertForbidden();
         $this->post(route('admin.maintenance.reconcile'), ['explanation' => 'Accept', 'current_password' => 'password'])->assertForbidden();
         $this->assertSame('scheduled', $window->fresh()->status);
+    }
+
+    public function test_owner_can_create_update_and_cancel_without_password(): void
+    {
+        $this->actingAs($this->installationOwner());
+        $data = [
+            'title' => 'Release', 'type' => 'deployment', 'reason' => 'Upgrade', 'public_message' => 'Brief outage',
+            'scheduled_start_at' => now()->addDay()->toDateTimeString(),
+            'scheduled_end_at' => now()->addDays(2)->toDateTimeString(),
+        ];
+        $this->post(route('admin.maintenance.store'), $data)->assertSessionHasNoErrors();
+        $window = MaintenanceWindow::where('title', 'Release')->firstOrFail();
+        $this->put(route('admin.maintenance.update', $window), [...$data, 'title' => 'Updated'])->assertSessionHasNoErrors();
+        $this->delete(route('admin.maintenance.destroy', $window))->assertSessionHasNoErrors();
+        $this->assertSame('cancelled', $window->fresh()->status);
     }
 
     public function test_emergency_cli_requires_reason_and_completes_idempotently(): void

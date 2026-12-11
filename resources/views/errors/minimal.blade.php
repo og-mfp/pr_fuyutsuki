@@ -5,6 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>{{ $heading ?? 'Something Wrong' }}</title>
+    <script>
+        try {
+            const appearance = localStorage.getItem('appearance');
+            if (appearance === 'dark' || (appearance !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            }
+        } catch {}
+    </script>
+    <style>
+        .dark { --background: hsl(0 0% 3.9%); --foreground: hsl(0 0% 98%); --card: hsl(0 0% 3.9%); --muted: hsl(0 0% 16.08%); --muted-foreground: hsl(0 0% 63.9%); --border: hsl(0 0% 14.9%); color-scheme: dark; }
+    </style>
     <style>{!! file_get_contents(resource_path('css/error-page.css')) !!}</style>
 </head>
 <body style="margin: 0">

@@ -29,7 +29,7 @@ async function imageFile(page: Page) {
     };
 }
 
-test('general configuration save requires a password', async ({ page }) => {
+test('general configuration saves without a password', async ({ page }) => {
     await login(page);
     await page.goto('/admin/configuration');
     await page
@@ -38,10 +38,10 @@ test('general configuration save requires a password', async ({ page }) => {
     await page
         .getByRole('button', { name: 'Save changes', exact: true })
         .click();
-    const dialog = page.getByRole('dialog', { name: 'Confirm change' });
+    const dialog = page.getByRole('alertdialog');
     await expect(dialog).toBeVisible();
-    await dialog.getByLabel('Current password').fill('catalog-test-password');
-    await dialog.getByRole('button', { name: 'Confirm and save' }).click();
+    await expect(dialog.getByLabel('Current password')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Save changes' }).click();
     await expect(dialog).toBeHidden();
     await page.reload();
     await expect(page.getByLabel('Application name')).toHaveValue(
@@ -49,9 +49,7 @@ test('general configuration save requires a password', async ({ page }) => {
     );
 });
 
-test('sensitive configuration save asks for a password only once', async ({
-    page,
-}) => {
+test('SMTP configuration saves without a password', async ({ page }) => {
     await login(page);
     await page.goto('/admin/configuration');
     await page
@@ -62,14 +60,10 @@ test('sensitive configuration save asks for a password only once', async ({
         .getByRole('button', { name: 'Save changes', exact: true })
         .click();
 
-    const dialog = page.getByRole('dialog', { name: 'Confirm change' });
+    const dialog = page.getByRole('alertdialog');
     await expect(dialog).toBeVisible();
-    await expect(page.getByRole('alertdialog')).toHaveCount(0);
-    await dialog.getByLabel('Current password').fill('wrong-password');
-    await dialog.getByRole('button', { name: 'Confirm and save' }).click();
-    await expect(dialog.getByText('The password is incorrect.')).toBeVisible();
-    await dialog.getByLabel('Current password').fill('catalog-test-password');
-    await dialog.getByRole('button', { name: 'Confirm and save' }).click();
+    await expect(dialog.getByLabel('Current password')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Save changes' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText('Unsaved changes')).toBeHidden();
     await page.reload();
@@ -153,13 +147,8 @@ test('edited branding images persist after submitting and reloading', async ({
         .locator('#configuration-form')
         .getByRole('button', { name: 'Save changes' })
         .click();
-    const confirmation = page.getByRole('dialog', { name: 'Confirm change' });
-    await confirmation
-        .getByLabel('Current password')
-        .fill('catalog-test-password');
-    await confirmation
-        .getByRole('button', { name: 'Confirm and save' })
-        .click();
+    const confirmation = page.getByRole('alertdialog');
+    await confirmation.getByRole('button', { name: 'Save changes' }).click();
     expect((await response).status()).toBeLessThan(400);
     await page.reload();
     await expect(page.getByLabel('Application name')).toHaveValue(

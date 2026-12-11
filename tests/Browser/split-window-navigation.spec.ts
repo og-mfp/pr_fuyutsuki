@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 type WindowName = 'A' | 'B';
-const storageKey = 'ovenoz.workspace-split';
+const storageKey = 'fuyutsuki.workspace-split';
 const pageErrors = new WeakMap<Page, string[]>();
 
 function frame(page: Page, window: WindowName) {

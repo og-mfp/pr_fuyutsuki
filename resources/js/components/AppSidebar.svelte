@@ -63,7 +63,7 @@
                             href={toUrl(dashboard())}
                             class={props.class}
                         >
-                            <AppLogo />
+                            <AppLogo boxFallback />
                         </Link>
                     {/snippet}
                 </Sidebar.MenuButton>

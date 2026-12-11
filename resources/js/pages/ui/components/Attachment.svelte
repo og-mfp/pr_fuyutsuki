@@ -47,7 +47,7 @@
     </Attachment.Root>
     <Attachment.Root orientation="vertical" class="w-40">
         <Attachment.Media variant="image">
-            <img src="/apple-touch-icon.png" alt="Ovenoz app icon" />
+            <img src="/apple-touch-icon.png" alt="Fuyutsuki app icon" />
         </Attachment.Media>
         <Attachment.Content>
             <Attachment.Title>workspace.png</Attachment.Title>
@@ -166,7 +166,7 @@
                 </Attachment.Root>
                 <Attachment.Root orientation="vertical" class="w-40">
                     <Attachment.Media variant="image">
-                        <img src="/apple-touch-icon.png" alt="Ovenoz app icon" />
+                        <img src="/apple-touch-icon.png" alt="Fuyutsuki app icon" />
                     </Attachment.Media>
                     <Attachment.Content>
                         <Attachment.Title>workspace.png</Attachment.Title>

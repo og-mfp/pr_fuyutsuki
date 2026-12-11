@@ -1,4 +1,4 @@
-# Project Ovenoz UI — Codex Rules
+# Project Fuyutsuki UI — Codex Rules
 
 ## Scope
 
@@ -93,7 +93,7 @@ Dropdown
 Tabs
 ```
 
-Plugin-specific or feature-specific UI may remain inside its owning feature when it is not intended to be a global Ovenoz component.
+Plugin-specific or feature-specific UI may remain inside its owning feature when it is not intended to be a global Fuyutsuki component.
 
 Keep official shadcn-svelte primitives and reviewed compatibility fixes in `resources/js/components/ui`. Application compositions belong in `components/shared` or `components/features`; DataTable belongs in `components/shared`.
 
@@ -155,7 +155,7 @@ Do not add unnecessary font preloads.
 
 A preload path must match its corresponding `@font-face` source.
 
-Preserve the configured Ovenoz font stack unless the task explicitly changes typography.
+Preserve the configured Fuyutsuki font stack unless the task explicitly changes typography.
 
 Do not modify font-loading behavior as part of an unrelated UI task.
 

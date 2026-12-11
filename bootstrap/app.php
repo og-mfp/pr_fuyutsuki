@@ -83,7 +83,7 @@ return Application::configure(basePath: dirname(__DIR__))
             }
             // REMOVE BEFORE PRODUCTION // Begin custom rendering for simulated UI errors.
             $isErrorPreview = $request->routeIs('admin.ui.error-preview');
-            if (config('app.debug') && ! $isErrorPreview) {
+            if (config('app.debug') && ! $isErrorPreview && $status !== 429) {
                 return $response;
             }
 
@@ -100,12 +100,21 @@ return Application::configure(basePath: dirname(__DIR__))
                         'referenceId' => $diagnostic['reference_id'] ?? null,
                     ])->toResponse($request);
                     $page->setStatusCode($status);
+                    if ($status === 429) {
+                        foreach (['Retry-After', 'X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-RateLimit-Reset'] as $header) {
+                            if ($response->headers->has($header)) {
+                                $page->headers->set($header, $response->headers->get($header));
+                            }
+                        }
+                    }
                     if (is_array($diagnostic) && isset($diagnostic['reference_id'])) {
                         $page->headers->set('X-Error-Reference', $diagnostic['reference_id']);
                     }
 
                     return $page;
-                } catch (Throwable) {
+                } catch (Throwable $renderException) {
+                    Log::error('Failed to render the application error page.', ['exception' => $renderException]);
+
                     return response()->view('errors.minimal', [], $status);
                 }
             }

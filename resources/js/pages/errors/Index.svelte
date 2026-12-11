@@ -30,13 +30,12 @@
             <div class="error-icon">
                 <CircleAlertIcon aria-hidden="true" class="size-5" />
             </div>
-            <span>Ovenoz · Request error</span>
+            <p class="error-status">ERROR {status}</p>
         </div>
-        <p class="error-status">ERROR {status}</p>
         {#if errorCode}<p class="error-code">{errorCode}</p>{/if}
         <h1 id="error-title" class="error-title">{heading}</h1>
         <p class="error-description">{description}</p>
-        {#if referenceId}<p class="error-detail">Reference: <code>{referenceId}</code></p>{/if}
         <p class="error-notice">Please notify your administrator if the problem persists.</p>
+        {#if referenceId}<p class="error-detail">Reference: <code>{referenceId}</code></p>{/if}
     </section>
 </main>

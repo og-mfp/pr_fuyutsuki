@@ -433,7 +433,7 @@ test('each pane shows its own spinner while its page navigates', async ({
             page.evaluate(
                 () =>
                     JSON.parse(
-                        localStorage.getItem('ovenoz.workspace-split') ?? '{}',
+                        localStorage.getItem('fuyutsuki.workspace-split') ?? '{}',
                     ).panes?.[1],
             ),
         )
@@ -548,17 +548,16 @@ test('disabling split view in a pane closes it and prevents restoring it', async
         .getByRole('button', { name: 'Save changes' })
         .click();
     await pane
-        .getByRole('dialog', { name: 'Confirm change' })
-        .getByLabel('Current password')
-        .fill('catalog-test-password');
-    await pane.getByRole('button', { name: 'Confirm and save' }).click();
+        .getByRole('alertdialog')
+        .getByRole('button', { name: 'Save changes' })
+        .click();
     await expect(page.locator('[data-slot="workspace-main"]')).toHaveCount(0);
     await expect(
         page.getByRole('button', { name: 'Open split view' }),
     ).toHaveCount(0);
     await page.evaluate(() =>
         localStorage.setItem(
-            'ovenoz.workspace-split',
+            'fuyutsuki.workspace-split',
             JSON.stringify({ enabled: true }),
         ),
     );
@@ -573,10 +572,9 @@ test('disabling split view in a pane closes it and prevents restoring it', async
         .getByRole('button', { name: 'Save changes' })
         .click();
     await page
-        .getByRole('dialog', { name: 'Confirm change' })
-        .getByLabel('Current password')
-        .fill('catalog-test-password');
-    await page.getByRole('button', { name: 'Confirm and save' }).click();
+        .getByRole('alertdialog')
+        .getByRole('button', { name: 'Save changes' })
+        .click();
     await expect(
         page.getByRole('button', { name: 'Open split view' }),
     ).toBeVisible();
@@ -615,10 +613,9 @@ test('a setting change reaches other user sessions on reload', async ({
             .getByRole('button', { name: 'Save changes' })
             .click();
         await page
-            .getByRole('dialog', { name: 'Confirm change' })
-            .getByLabel('Current password')
-            .fill('catalog-test-password');
-        await page.getByRole('button', { name: 'Confirm and save' }).click();
+            .getByRole('alertdialog')
+            .getByRole('button', { name: 'Save changes' })
+            .click();
         await userPage.reload();
         await closedPage.reload();
         await expect(
@@ -637,10 +634,9 @@ test('a setting change reaches other user sessions on reload', async ({
             .getByRole('button', { name: 'Save changes' })
             .click();
         await page
-            .getByRole('dialog', { name: 'Confirm change' })
-            .getByLabel('Current password')
-            .fill('catalog-test-password');
-        await page.getByRole('button', { name: 'Confirm and save' }).click();
+            .getByRole('alertdialog')
+            .getByRole('button', { name: 'Save changes' })
+            .click();
         await userPage.reload();
         await closedPage.reload();
         await expect(

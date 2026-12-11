@@ -138,7 +138,7 @@ test('fragment navigation belongs to the addressed window and survives restoring
         .poll(() =>
             page.evaluate(
                 () =>
-                    JSON.parse(localStorage.getItem('ovenoz.workspace-split')!)
+                    JSON.parse(localStorage.getItem('fuyutsuki.workspace-split')!)
                         .panes[0],
             ),
         )
